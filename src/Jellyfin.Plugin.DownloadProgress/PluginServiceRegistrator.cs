@@ -19,12 +19,14 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
                 AllowAutoRedirect = false,
                 UseCookies = false,
                 PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-            });
+            })
+            .RemoveAllLoggers(); // the default request logging would print full URLs, SABnzbd's apikey included
 
         serviceCollection.AddSingleton<IConfigProvider, PluginConfigProvider>();
         serviceCollection.AddSingleton<SecretStore>();
         serviceCollection.AddSingleton<ServiceHttp>();
         serviceCollection.AddSingleton<ConnectionTester>();
         serviceCollection.AddSingleton<Placeholders.TargetedRefresh>();
+        serviceCollection.AddSingleton<Webhooks.IWebhookSink, Webhooks.LoggingWebhookSink>();
     }
 }
