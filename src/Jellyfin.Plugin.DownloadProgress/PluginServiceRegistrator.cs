@@ -25,5 +25,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<SecretStore>();
         serviceCollection.AddSingleton<ServiceHttp>();
         serviceCollection.AddSingleton<ConnectionTester>();
+        serviceCollection.AddSingleton<Placeholders.TargetedRefresh>();
     }
 }

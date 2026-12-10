@@ -88,8 +88,8 @@ def jellyfin_setup(env: dict[str, str]) -> str:
 
 
 def arr_setup() -> None:
-    for name, client_fn, roots in (("radarr", radarr, ["/data/movies", "/data/anime-movies"]),
-                                   ("sonarr", sonarr, ["/data/shows", "/data/anime-shows"])):
+    for name, client_fn, roots in (("radarr", radarr, ["/media/movies", "/media/anime-movies"]),
+                                   ("sonarr", sonarr, ["/media/shows", "/media/anime-shows"])):
         arr = wait_for(lambda: client_fn().get("/api/v3/system/status") and client_fn(), name)
         have = {r["path"].rstrip("/") for r in arr.get("/api/v3/rootfolder")}
         for root in roots:
@@ -139,7 +139,7 @@ def seerr_setup(env: dict[str, str], jf_key: str) -> None:
         s.post("/api/v1/settings/radarr", {
             "name": "Radarr", "hostname": "radarr", "port": 7878, "apiKey": arr_api_key("radarr"),
             "useSsl": False, "baseUrl": "", "activeProfileId": rp["id"], "activeProfileName": rp["name"],
-            "activeDirectory": "/data/movies", "tags": [], "is4k": False, "isDefault": True,
+            "activeDirectory": "/media/movies", "tags": [], "is4k": False, "isDefault": True,
             "externalUrl": "", "syncEnabled": True, "preventSearch": False, "tagRequests": False,
             "overrideRule": [], "minimumAvailability": "released",
         })
@@ -151,8 +151,8 @@ def seerr_setup(env: dict[str, str], jf_key: str) -> None:
         s.post("/api/v1/settings/sonarr", {
             "name": "Sonarr", "hostname": "sonarr", "port": 8989, "apiKey": arr_api_key("sonarr"),
             "useSsl": False, "baseUrl": "", "activeProfileId": sp["id"], "activeProfileName": sp["name"],
-            "activeDirectory": "/data/shows", "activeAnimeProfileId": sp["id"],
-            "activeAnimeProfileName": sp["name"], "activeAnimeDirectory": "/data/anime-shows",
+            "activeDirectory": "/media/shows", "activeAnimeProfileId": sp["id"],
+            "activeAnimeProfileName": sp["name"], "activeAnimeDirectory": "/media/anime-shows",
             "tags": [], "animeTags": [], "is4k": False, "isDefault": True, "externalUrl": "",
             "syncEnabled": True, "preventSearch": False, "tagRequests": False, "overrideRule": [],
             "seriesType": "standard", "animeSeriesType": "anime", "enableSeasonFolders": True,
@@ -217,8 +217,8 @@ __encoding__ = utf-8
 api_key = {env["SAB_API_KEY"]}
 nzb_key = {env["SAB_NZB_KEY"]}
 host_whitelist = sabnzbd, localhost
-download_dir = /data/downloads/usenet/incomplete
-complete_dir = /data/downloads/usenet/complete
+download_dir = /media/downloads/usenet/incomplete
+complete_dir = /media/downloads/usenet/complete
 direct_unpack = 0
 pause_on_post_processing = 0
 [servers]
@@ -264,7 +264,7 @@ def prepare_download_stack(env: dict[str, str]) -> None:
     """Pre-seed configs for SABnzbd and both qBittorrents, then start them (and build the fakes)."""
     for sub in ("downloads/usenet/incomplete", "downloads/usenet/complete", "downloads/torrents"):
         (DATA_DIR / "media" / sub).mkdir(parents=True, exist_ok=True)
-    for name, save, port in (("qbittorrent", "/data/downloads/torrents", 6882),
+    for name, save, port in (("qbittorrent", "/media/downloads/torrents", 6882),
                              ("seeder", "/fakes-data/seed", 6881)):
         conf = DATA_DIR / name / "qBittorrent" / "qBittorrent.conf"
         if not conf.exists():

@@ -1,5 +1,6 @@
 # Throwaway test stack for jellyfin-download-progress. Never point this at real media or a real server.
 # All state lives under ./data (gitignored). Host ports are in the 18xxx range.
+# Path translation on purpose: Jellyfin sees the media at /data, Radarr/Sonarr/SABnzbd/qBittorrent at /media.
 name: jdp-test
 
 x-common-env: &common-env
@@ -38,7 +39,7 @@ services:
     environment: *common-env
     volumes:
       - ./data/radarr:/config
-      - ./data/media:/data
+      - ./data/media:/media
     ports:
       - "18878:7878"
     restart: unless-stopped
@@ -48,7 +49,7 @@ services:
     environment: *common-env
     volumes:
       - ./data/sonarr:/config
-      - ./data/media:/data
+      - ./data/media:/media
     ports:
       - "18989:8989"
     restart: unless-stopped
@@ -95,7 +96,7 @@ services:
     environment: *common-env
     volumes:
       - ./data/sabnzbd:/config
-      - ./data/media:/data
+      - ./data/media:/media
     ports:
       - "18085:8080"
     restart: unless-stopped
@@ -108,7 +109,7 @@ services:
       TORRENTING_PORT: "6882"
     volumes:
       - ./data/qbittorrent:/config
-      - ./data/media:/data
+      - ./data/media:/media
     ports:
       - "18086:8080"
     restart: unless-stopped

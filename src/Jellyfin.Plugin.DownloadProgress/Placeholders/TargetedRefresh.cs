@@ -1,0 +1,107 @@
+using System.Diagnostics;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Providers;
+using MediaBrowser.Model.IO;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.DownloadProgress.Placeholders;
+
+/// <summary>Outcome of one targeted refresh.</summary>
+/// <param name="Found">Whether a known parent folder was found.</param>
+/// <param name="RefreshedPath">The folder that was validated.</param>
+/// <param name="Elapsed">How long it took.</param>
+public sealed record RefreshResult(bool Found, string? RefreshedPath, TimeSpan Elapsed);
+
+/// <summary>
+/// Refreshes only the folder that changed, in-process, instead of a library scan. Jellyfin's path-based
+/// report (<c>/Library/Media/Updated</c>) waits <c>LibraryMonitorDelay</c> (60 s by default); this does not.
+/// See docs/research/002-placeholder-spike.md (OQ3).
+/// </summary>
+public sealed class TargetedRefresh : IDisposable
+{
+    private readonly ILibraryManager _library;
+    private readonly IFileSystem _fileSystem;
+    private readonly ILogger<TargetedRefresh> _logger;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TargetedRefresh"/> class.
+    /// </summary>
+    /// <param name="library">Library manager.</param>
+    /// <param name="fileSystem">File system.</param>
+    /// <param name="logger">Logger.</param>
+    public TargetedRefresh(ILibraryManager library, IFileSystem fileSystem, ILogger<TargetedRefresh> logger)
+    {
+        _library = library;
+        _fileSystem = fileSystem;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _gate.Dispose();
+
+    /// <summary>
+    /// Makes Jellyfin notice a created, changed or deleted path. Validates the nearest folder Jellyfin knows
+    /// (without descending into its other children); if the path itself became a new folder, validates that
+    /// one fully so new seasons and episodes are found too.
+    /// </summary>
+    /// <param name="path">A path as Jellyfin sees it.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The result.</returns>
+    public async Task<RefreshResult> RefreshAsync(string path, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        var sw = Stopwatch.StartNew();
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var target = Path.TrimEndingDirectorySeparator(path);
+            var folder = FindNearestFolder(target);
+            if (folder is null)
+            {
+                _logger.LogWarning("No library folder contains {Path}; nothing refreshed", target);
+                return new RefreshResult(false, null, sw.Elapsed);
+            }
+
+            await folder.ValidateChildren(new Progress<double>(), Options(), recursive: false, allowRemoveRoot: false, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!string.Equals(folder.Path, target, StringComparison.Ordinal)
+                && _library.FindByPath(target, isFolder: true) is Folder created)
+            {
+                await created.ValidateChildren(new Progress<double>(), Options(), recursive: true, allowRemoveRoot: false, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            _logger.LogInformation("Refreshed {Folder} for {Path} in {Ms} ms", folder.Path, target, sw.ElapsedMilliseconds);
+            return new RefreshResult(true, folder.Path, sw.Elapsed);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private MetadataRefreshOptions Options() => new(new DirectoryService(_fileSystem))
+    {
+        MetadataRefreshMode = MetadataRefreshMode.Default,
+        ImageRefreshMode = MetadataRefreshMode.Default,
+    };
+
+    private Folder? FindNearestFolder(string path)
+    {
+        var current = path;
+        while (!string.IsNullOrEmpty(current))
+        {
+            if (_library.FindByPath(current, isFolder: true) is Folder folder)
+            {
+                return folder;
+            }
+
+            current = Path.GetDirectoryName(current);
+        }
+
+        return null;
+    }
+}

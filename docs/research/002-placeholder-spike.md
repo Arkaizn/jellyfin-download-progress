@@ -71,6 +71,25 @@ them). The provider-ID lookup must still exclude the placeholder paths, as the p
 - The real item after a Radarr import goes through the same path. A 60 s delay would directly delay the
   "ready to watch" alert, so the in-process folder refresh matters for that too.
 
+### In-process folder refresh, measured (plugin 0.1, 3,000 films)
+
+Measured with `test/spike/refresh_scale_spike.py`: the Movies library held 3,000 dummy films (locked NFOs,
+no internet lookups), and the plugin's scheduled task "Refresh download and placeholder folders" ran
+`TargetedRefresh` (`ILibraryManager.FindByPath` + `Folder.ValidateChildren(recursive: false)` on the
+nearest known folder, then a recursive validate of the new folder only).
+
+| Case | Time | Note |
+|---|---|---|
+| Full library scan, for comparison | 229 s | Jellyfin's "Scan Media Library" |
+| New placeholder in `/data/placeholders/movies` | **0.1 s** until visible (refresh 142 ms) | that folder only |
+| New film folder in the 3,000-title `/data/movies` (like a Radarr import) | **1.0–2.5 s** until visible | non-recursive: lists the root, does not open the other 3,000 titles |
+| Placeholder and imported film deleted | **1.7 s** until gone | the parent folder's validate removes them |
+| Same with realtime monitoring on, after waiting 70 s | 1 item, no duplicate | the monitor's later refresh finds nothing new |
+
+No "Scan Media Library" task ran in any of these cases. **OQ3 is closed:** the plugin refreshes the
+affected folder in-process. A refresh of the whole library stays only as the fallback when no known
+folder contains the path.
+
 ## OQ5: the plugin can add the placeholder path itself
 
 - `POST /Library/VirtualFolders/Paths` (`{"Name": "Movies", "PathInfo": {"Path": ...}}`,

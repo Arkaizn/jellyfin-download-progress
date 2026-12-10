@@ -11,6 +11,12 @@ public class LibraryMapping
     /// <summary>Gets or sets the root folder path as Radarr/Sonarr reports it.</summary>
     public string RootFolder { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Gets or sets the same folder as Jellyfin sees it (paths differ when the apps run in different
+    /// containers, for example /media/movies in Radarr and /data/movies in Jellyfin).
+    /// </summary>
+    public string JellyfinPath { get; set; } = string.Empty;
+
     /// <summary>Gets or sets an optional quality profile id that overrides the root folder rule.</summary>
     public int? QualityProfileId { get; set; }
 

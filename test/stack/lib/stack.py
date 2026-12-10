@@ -106,12 +106,21 @@ class Client:
         if body is not None:
             data = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
-        req = urllib.request.Request(url, data=data, method=method, headers=headers)
-        try:
-            with self.opener.open(req, timeout=timeout) as resp:
-                payload = resp.read()
-        except urllib.error.HTTPError as e:
-            raise HttpError(e.code, e.read().decode("utf-8", "replace"), path) from None
+        for attempt in range(5):
+            req = urllib.request.Request(url, data=data, method=method, headers=headers)
+            try:
+                with self.opener.open(req, timeout=timeout) as resp:
+                    payload = resp.read()
+                break
+            except urllib.error.HTTPError as e:
+                if e.code == 503 and attempt < 4:  # server still starting
+                    time.sleep(2)
+                    continue
+                raise HttpError(e.code, e.read().decode("utf-8", "replace"), path) from None
+            except (ConnectionResetError, ConnectionRefusedError, urllib.error.URLError):
+                if attempt == 4:
+                    raise
+                time.sleep(2)
         if raw:
             return payload
         if not payload:

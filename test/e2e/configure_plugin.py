@@ -45,6 +45,12 @@ def main() -> int:
         "SeerrUrl": "http://seerr:5055", "RadarrUrl": "http://radarr:7878", "SonarrUrl": "http://sonarr:8989",
         "SabnzbdUrl": "http://sabnzbd:8080", "QbittorrentUrl": "http://qbittorrent:8080",
         "QbittorrentUsername": env["QBIT_USER"], "PlaceholderRoot": "/data/placeholders",
+        "LibraryMappings": [
+            {"Source": "radarr", "RootFolder": "/media/movies", "JellyfinPath": "/data/movies", "LibraryName": "Movies"},
+            {"Source": "radarr", "RootFolder": "/media/anime-movies", "JellyfinPath": "/data/anime-movies", "LibraryName": "Anime Movies"},
+            {"Source": "sonarr", "RootFolder": "/media/shows", "JellyfinPath": "/data/shows", "LibraryName": "Shows"},
+            {"Source": "sonarr", "RootFolder": "/media/anime-shows", "JellyfinPath": "/data/anime-shows", "LibraryName": "Anime Shows"},
+        ],
     })
     for name, value in secrets.items():
         admin.post(f"{BASE}/Secrets/{name}", {"Value": value})

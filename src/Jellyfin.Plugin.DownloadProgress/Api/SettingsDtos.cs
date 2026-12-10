@@ -83,6 +83,7 @@ public sealed class SettingsDto
             {
                 Source = m.Source,
                 RootFolder = m.RootFolder,
+                JellyfinPath = m.JellyfinPath,
                 QualityProfileId = m.QualityProfileId,
                 LibraryName = m.LibraryName,
             }).ToList(),
@@ -182,9 +183,10 @@ public sealed class SettingsUpdateDto
 
         foreach (var m in updated.LibraryMappings)
         {
-            if (m.Source is not ("radarr" or "sonarr") || string.IsNullOrWhiteSpace(m.RootFolder) || string.IsNullOrWhiteSpace(m.LibraryName))
+            if (m.Source is not ("radarr" or "sonarr") || string.IsNullOrWhiteSpace(m.RootFolder) || string.IsNullOrWhiteSpace(m.LibraryName)
+                || !Path.IsPathFullyQualified(m.JellyfinPath ?? string.Empty))
             {
-                errors.Add("Each library mapping needs radarr/sonarr, a root folder and a library.");
+                errors.Add("Each library mapping needs radarr/sonarr, a root folder, a library and the folder's absolute path in Jellyfin.");
                 break;
             }
         }
