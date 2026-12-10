@@ -35,6 +35,15 @@ public class CapturedStatesTests
     }
 
     [Fact]
+    public void Release_without_the_movie_needs_attention_also_with_its_client_job()
+    {
+        var job = new ClientDownload("0A253B93-64E2-433C-922D-B7CEC5758BD1", ClientKind.Sabnzbd, ClientPhase.Completed, 1, 68588283, 0, null, null);
+        var item = Assert.Single(FromRadarrQueue("queue-radarr-importpending-notfound.json", [job]));
+        Assert.Equal(AttentionReason.ImportBlocked, item.Attention);
+        Assert.Contains("was not found in the grabbed release", item.AttentionDetail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Manual_import_required_needs_attention_with_the_reason()
     {
         var items = FromRadarrQueue("queue-radarr-importblocked-manual.json");
