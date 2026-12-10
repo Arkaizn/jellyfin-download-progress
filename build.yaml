@@ -1,0 +1,17 @@
+name: "Download Progress"
+guid: "dc5f335b-3705-44fb-af5a-0537c88d8b7e"
+version: "0.1.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Follow every request and download inside Jellyfin"
+description: >
+  Shows where every requested film or show stands, from the Seerr request through
+  Radarr/Sonarr, SABnzbd/qBittorrent and the import, up to "ready to watch", inside Jellyfin.
+  Placeholders with a progress bar on the poster, a Downloads page, an "On its way" home row
+  and "ready to watch" alerts. API keys never leave the server.
+category: "General"
+owner: "jellyfin-download-progress"
+artifacts:
+  - "Jellyfin.Plugin.DownloadProgress.dll"
+changelog: >
+  First development version.

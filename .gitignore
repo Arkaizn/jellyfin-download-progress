@@ -2,7 +2,8 @@
 bin/
 obj/
 node_modules/
-web/dist/
+src/Jellyfin.Plugin.DownloadProgress/Web/dist/
+dist/
 *.user
 
 # test stack state and throwaway credentials

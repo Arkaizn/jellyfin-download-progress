@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Build and test the plugin inside the .NET SDK container (no SDK needed on the host).
+#   scripts/build.sh            web bundle + build + tests
+#   scripts/build.sh build      web bundle + Release publish into dist/
+#   scripts/build.sh test       tests only
+set -euo pipefail
+cd "$(dirname "$0")/.."
+MODE="${1:-all}"
+SDK_IMAGE="mcr.microsoft.com/dotnet/sdk:10.0"
+
+if [ -f web/package.json ] && [ "$MODE" != "test" ]; then
+  (cd web && { [ -d node_modules ] || npm ci --silent; } && npm run --silent build)
+fi
+
+dotnet_run() {
+  docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    -e NUGET_PACKAGES=/nuget -v jdp-nuget:/nuget -v "$PWD":/src -w /src "$SDK_IMAGE" "$@"
+}
+
+docker volume inspect jdp-nuget >/dev/null 2>&1 || {
+  docker volume create jdp-nuget >/dev/null
+  docker run --rm -v jdp-nuget:/nuget alpine chown "$(id -u):$(id -g)" /nuget
+}
+
+case "$MODE" in
+  all)
+    dotnet_run dotnet build Jellyfin.Plugin.DownloadProgress.sln -c Release -nologo -v q
+    dotnet_run dotnet test Jellyfin.Plugin.DownloadProgress.sln -c Release --no-build -nologo -v q ;;
+  test)
+    dotnet_run dotnet test Jellyfin.Plugin.DownloadProgress.sln -c Release -nologo -v q ;;
+  build)
+    rm -rf dist
+    dotnet_run dotnet publish src/Jellyfin.Plugin.DownloadProgress/Jellyfin.Plugin.DownloadProgress.csproj \
+      -c Release -o dist/plugin -nologo -v q
+    echo "plugin in dist/plugin" ;;
+  *) echo "unknown mode $MODE" >&2; exit 2 ;;
+esac

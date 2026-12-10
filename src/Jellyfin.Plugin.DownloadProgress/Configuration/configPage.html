@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Download Progress</title>
+</head>
+<body>
+<div class="page type-interior pluginConfigurationPage" data-role="page" id="DownloadProgressConfigPage" data-jdp-config
+     data-require="emby-input,emby-button,emby-checkbox,emby-select">
+    <style>
+        [data-jdp-config] .jdp-row { display: flex; gap: .75em; align-items: flex-end; flex-wrap: wrap; }
+        [data-jdp-config] .jdp-row > .inputContainer { flex: 1 1 18em; margin-bottom: 0; }
+        [data-jdp-config] .jdp-row > button { margin: 0 0 .2em 0; }
+        [data-jdp-config] .jdp-status { opacity: .75; font-size: .9em; margin: .3em 0 1.2em; min-height: 1.2em; }
+        [data-jdp-config] .jdp-status.jdp-ok::before { content: "\2713  "; }
+        [data-jdp-config] .jdp-status.jdp-bad::before { content: "\26A0  "; }
+        [data-jdp-config] .jdp-service { margin-bottom: 1.5em; }
+        [data-jdp-config] code.jdp-copy { user-select: all; word-break: break-all; }
+        [data-jdp-config] .jdp-risk { border-left: 3px solid currentColor; padding-left: .8em; opacity: .85; }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+            <h2 class="sectionTitle">Download Progress</h2>
+            <p class="fieldDescription">
+                Keys and passwords are write-only: once saved, this page only shows whether they are set.
+                They stay on the server and are never sent to a browser.
+            </p>
+
+            <div class="verticalSection">
+                <h3 class="sectionTitle">Connections</h3>
+                <div class="jdp-services"></div>
+            </div>
+
+            <form class="jdp-general verticalSection">
+                <h3 class="sectionTitle">General</h3>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" min="0" max="3600" name="GracePeriodSeconds" label="Grace period for downloads without a request (seconds)" />
+                    <div class="fieldDescription">A download added directly in Radarr/Sonarr gets a placeholder only if it is still running after this time.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" min="1" max="720" name="ReadyRetentionHours" label="Keep finished items on the Ready tab (hours)" />
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" name="PlaceholderRoot" label="Placeholder folder (absolute path on the Jellyfin server)" />
+                    <div class="fieldDescription">A folder only this plugin writes to, never inside a Radarr/Sonarr root folder.</div>
+                </div>
+                <h4>Who gets the "ready to watch" alert</h4>
+                <div class="checkboxContainer">
+                    <label><input is="emby-checkbox" type="checkbox" name="NotifyRequester" /><span>The requester</span></label>
+                </div>
+                <div class="checkboxContainer">
+                    <label><input is="emby-checkbox" type="checkbox" name="NotifyAdmins" /><span>All admins</span></label>
+                </div>
+                <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                <div class="jdp-status jdp-general-status" role="status"></div>
+            </form>
+
+            <div class="verticalSection">
+                <h3 class="sectionTitle">Webhooks from Seerr, Radarr and Sonarr</h3>
+                <p class="fieldDescription">
+                    Step changes reach the Downloads page within seconds when these apps call the plugin.
+                    Use the secret below as the password (Radarr/Sonarr: Connect, Webhook, user name any,
+                    password = secret) or as the authorization header <code>Bearer &lt;secret&gt;</code> (Seerr: Notifications, Webhook).
+                    A call never changes anything by itself: the plugin only re-checks the real state.
+                </p>
+                <div class="jdp-webhook-urls"></div>
+                <p>Secret: <code class="jdp-copy jdp-inbound-secret"></code></p>
+                <button is="emby-button" type="button" class="raised jdp-regenerate"><span>Generate a new secret</span></button>
+                <div class="jdp-status jdp-inbound-status" role="status"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            'use strict';
+            var copies = document.querySelectorAll('[data-jdp-config]');
+            var page = copies[copies.length - 1];
+            var base = 'DownloadProgress/Admin/';
+            var SERVICES = [
+                { id: 'Seerr', label: 'Seerr', url: 'SeerrUrl', secret: 'SeerrApiKey', secretLabel: 'API key' },
+                { id: 'Radarr', label: 'Radarr', url: 'RadarrUrl', secret: 'RadarrApiKey', secretLabel: 'API key' },
+                { id: 'Sonarr', label: 'Sonarr', url: 'SonarrUrl', secret: 'SonarrApiKey', secretLabel: 'API key' },
+                { id: 'Sabnzbd', label: 'SABnzbd', url: 'SabnzbdUrl', secret: 'SabnzbdApiKey', secretLabel: 'API key (the full key, not the NZB key)' },
+                { id: 'QBittorrent', label: 'qBittorrent', url: 'QbittorrentUrl', secret: 'QbittorrentPassword', secretLabel: 'Password', user: 'QbittorrentUsername' }
+            ];
+            var settings = null;
+
+            function q(sel) { return page.querySelector(sel); }
+
+            function el(tag, attrs, text) {
+                var e = document.createElement(tag);
+                Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+                if (text !== undefined) { e.textContent = text; }
+                return e;
+            }
+
+            function setStatus(node, ok, text) {
+                node.textContent = text;
+                node.classList.toggle('jdp-ok', ok === true);
+                node.classList.toggle('jdp-bad', ok === false);
+            }
+
+            function request(method, path, body) {
+                var opts = { type: method, url: ApiClient.getUrl(base + path), dataType: 'json' };
+                if (body !== undefined) {
+                    opts.data = JSON.stringify(body);
+                    opts.contentType = 'application/json';
+                }
+                return ApiClient.ajax(opts);
+            }
+
+            function errorText(err) {
+                return new Promise(function (resolve) {
+                    if (err && typeof err.json === 'function') {
+                        err.json().then(function (j) { resolve((j.errors || ['Failed.']).join(' ')); }, function () { resolve('Failed.'); });
+                    } else {
+                        resolve('Failed.');
+                    }
+                });
+            }
+
+            function input(name, label, type, value) {
+                var wrap = el('div', { 'class': 'inputContainer' });
+                var i = el('input', { is: 'emby-input', type: type || 'text', name: name, label: label, autocomplete: 'off' });
+                i.value = value || '';
+                wrap.appendChild(i);
+                return { wrap: wrap, input: i };
+            }
+
+            function buildServices() {
+                var host = q('.jdp-services');
+                host.replaceChildren();
+                SERVICES.forEach(function (svc) {
+                    var box = el('div', { 'class': 'jdp-service' });
+                    box.appendChild(el('h4', {}, svc.label));
+                    var row = el('div', { 'class': 'jdp-row' });
+                    var url = input(svc.url, 'URL', 'url', settings[svc.url]);
+                    row.appendChild(url.wrap);
+                    var user = null;
+                    if (svc.user) {
+                        user = input(svc.user, 'User name', 'text', settings[svc.user]);
+                        row.appendChild(user.wrap);
+                    }
+                    var isSet = settings.SecretsSet[svc.secret] === true;
+                    var secret = input(svc.secret, svc.secretLabel + (isSet ? ' (set)' : ' (not set)'), 'password', '');
+                    secret.input.setAttribute('placeholder', isSet ? 'set: enter a new value to replace it' : 'not set');
+                    row.appendChild(secret.wrap);
+                    var save = el('button', { is: 'emby-button', type: 'button', 'class': 'raised button-submit' }, 'Save');
+                    var test = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }, 'Test connection');
+                    row.appendChild(save);
+                    row.appendChild(test);
+                    box.appendChild(row);
+                    var status = el('div', { 'class': 'jdp-status', role: 'status' });
+                    box.appendChild(status);
+                    host.appendChild(box);
+
+                    save.addEventListener('click', function () {
+                        var update = {};
+                        update[svc.url] = url.input.value;
+                        if (user) { update[svc.user] = user.input.value; }
+                        setStatus(status, null, 'Saving...');
+                        request('POST', 'Settings', update).then(function (s) {
+                            settings = s;
+                            var value = secret.input.value;
+                            if (!value) { return null; }
+                            return request('POST', 'Secrets/' + svc.secret, { Value: value });
+                        }).then(function () {
+                            secret.input.value = '';
+                            return load();
+                        }).then(function () {
+                            setStatus(q('.jdp-services').children[SERVICES.indexOf(svc)].querySelector('.jdp-status'), true, 'Saved.');
+                        }, function (err) {
+                            errorText(err).then(function (t) { setStatus(status, false, t); });
+                        });
+                    });
+
+                    test.addEventListener('click', function () {
+                        setStatus(status, null, 'Testing...');
+                        request('POST', 'Test/' + svc.id).then(function (r) {
+                            setStatus(status, r.Ok, r.Message);
+                        }, function () { setStatus(status, false, 'Test failed.'); });
+                    });
+                });
+            }
+
+            function fillGeneral() {
+                var form = q('.jdp-general');
+                ['GracePeriodSeconds', 'ReadyRetentionHours', 'PlaceholderRoot'].forEach(function (n) {
+                    form.querySelector('[name="' + n + '"]').value = settings[n];
+                });
+                ['NotifyRequester', 'NotifyAdmins'].forEach(function (n) {
+                    form.querySelector('[name="' + n + '"]').checked = settings[n] === true;
+                });
+            }
+
+            function fillWebhooks() {
+                var host = q('.jdp-webhook-urls');
+                host.replaceChildren();
+                var root = ApiClient.serverAddress() + '/DownloadProgress/Webhook/';
+                ['Seerr', 'Radarr', 'Sonarr'].forEach(function (app) {
+                    var p = el('p');
+                    p.appendChild(document.createTextNode(app + ': '));
+                    p.appendChild(el('code', { 'class': 'jdp-copy' }, root + app));
+                    host.appendChild(p);
+                });
+                q('.jdp-inbound-secret').textContent = settings.InboundWebhookSecret;
+            }
+
+            function load() {
+                return ApiClient.getJSON(ApiClient.getUrl(base + 'Settings')).then(function (s) {
+                    settings = s;
+                    buildServices();
+                    fillGeneral();
+                    fillWebhooks();
+                });
+            }
+
+            q('.jdp-general').addEventListener('submit', function (e) {
+                e.preventDefault();
+                var form = e.target;
+                var status = q('.jdp-general-status');
+                var body = {
+                    GracePeriodSeconds: parseInt(form.querySelector('[name="GracePeriodSeconds"]').value, 10),
+                    ReadyRetentionHours: parseInt(form.querySelector('[name="ReadyRetentionHours"]').value, 10),
+                    PlaceholderRoot: form.querySelector('[name="PlaceholderRoot"]').value,
+                    NotifyRequester: form.querySelector('[name="NotifyRequester"]').checked,
+                    NotifyAdmins: form.querySelector('[name="NotifyAdmins"]').checked
+                };
+                request('POST', 'Settings', body).then(function (s) {
+                    settings = s;
+                    setStatus(status, true, 'Saved.');
+                }, function (err) {
+                    errorText(err).then(function (t) { setStatus(status, false, t); });
+                });
+                return false;
+            });
+
+            q('.jdp-regenerate').addEventListener('click', function () {
+                if (!window.confirm('Generate a new secret? Seerr, Radarr and Sonarr must then be updated.')) { return; }
+                request('POST', 'InboundSecret/Regenerate').then(function (s) {
+                    settings = s;
+                    fillWebhooks();
+                    setStatus(q('.jdp-inbound-status'), true, 'New secret generated.');
+                });
+            });
+
+            page.addEventListener('pageshow', load);
+            if (window.ApiClient) { load(); }
+        })();
+    </script>
+</div>
+</body>
+</html>
