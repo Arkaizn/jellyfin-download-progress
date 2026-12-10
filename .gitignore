@@ -1,0 +1,11 @@
+# build
+bin/
+obj/
+node_modules/
+web/dist/
+*.user
+
+# test stack state and throwaway credentials
+test/stack/data/
+test/stack/.env
+test/**/out/

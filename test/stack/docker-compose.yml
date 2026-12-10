@@ -1,0 +1,65 @@
+# Throwaway test stack for jellyfin-download-progress. Never point this at real media or a real server.
+# All state lives under ./data (gitignored). Host ports are in the 18xxx range.
+name: jdp-test
+
+x-common-env: &common-env
+  PUID: "${PUID:-1000}"
+  PGID: "${PGID:-1000}"
+  TZ: "${TZ:-Etc/UTC}"
+
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      JELLYFIN_PublishedServerUrl: "http://localhost:18096"
+    volumes:
+      - ./data/jellyfin/config:/config
+      - ./data/jellyfin/cache:/cache
+      - ./data/media:/data
+    ports:
+      - "18096:8096"
+    restart: unless-stopped
+
+  seerr:
+    image: seerr/seerr:v3.5.2
+    init: true
+    environment:
+      LOG_LEVEL: debug
+      TZ: "${TZ:-Etc/UTC}"
+    volumes:
+      - ./data/seerr:/app/config
+    ports:
+      - "18055:5055"
+    restart: unless-stopped
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls330
+    environment: *common-env
+    volumes:
+      - ./data/radarr:/config
+      - ./data/media:/data
+    ports:
+      - "18878:7878"
+    restart: unless-stopped
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls8
+    environment: *common-env
+    volumes:
+      - ./data/sonarr:/config
+      - ./data/media:/data
+    ports:
+      - "18989:8989"
+    restart: unless-stopped
+
+  # Records every HTTP request it receives (webhook payloads from Seerr, Radarr, Sonarr).
+  catcher:
+    image: python:3.13-alpine
+    command: ["python", "-u", "/app/catcher.py", "/log/requests.jsonl"]
+    volumes:
+      - ./fakes/catcher:/app:ro
+      - ./data/catcher:/log
+    ports:
+      - "18099:8000"
+    restart: unless-stopped

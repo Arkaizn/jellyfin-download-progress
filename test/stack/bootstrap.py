@@ -1,0 +1,191 @@
+"""Wire up the throwaway test stack: Jellyfin wizard, libraries, users, Radarr/Sonarr root folders, Seerr.
+
+Run from the repo root:  python3 -I test/stack/bootstrap.py
+Idempotent enough to re-run after a partial failure.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+
+from stack import (  # noqa: E402
+    AUTH_CLIENT, CATCHER, DATA_DIR, JELLYFIN, Client, HttpError, arr_api_key, ensure_env, jellyfin_admin,
+    jellyfin_login, radarr, save_env, seerr_admin, sonarr, wait_for,
+)
+
+LIBRARIES = [
+    # name, collection type, path inside the containers
+    ("Movies", "movies", "/data/movies"),
+    ("Anime Movies", "movies", "/data/anime-movies"),
+    ("Shows", "tvshows", "/data/shows"),
+    ("Anime Shows", "tvshows", "/data/anime-shows"),
+]
+
+
+def log(msg: str) -> None:
+    print(f"[bootstrap] {msg}", flush=True)
+
+
+def jellyfin_wizard(env: dict[str, str]) -> None:
+    anon = Client(JELLYFIN, {"Authorization": AUTH_CLIENT})
+    info = wait_for(lambda: anon.get("/System/Info/Public"), "Jellyfin")
+    if info.get("StartupWizardCompleted"):
+        log("Jellyfin wizard already done")
+        return
+    anon.post("/Startup/Configuration", {"UICulture": "en-US", "MetadataCountryCode": "US",
+                                         "PreferredMetadataLanguage": "en"})
+    anon.get("/Startup/User")
+    anon.post("/Startup/User", {"Name": env["JF_ADMIN_USER"], "Password": env["JF_ADMIN_PASS"]})
+    anon.post("/Startup/RemoteAccess", {"EnableRemoteAccess": True})
+    anon.post("/Startup/Complete")
+    log("Jellyfin wizard completed")
+
+
+def jellyfin_setup(env: dict[str, str]) -> str:
+    # Jellyfin skips empty library folders during a scan ("inaccessible or empty"), and a folder it
+    # skipped is unknown to later path-based refreshes. Keep every root non-empty.
+    for sub in ("movies", "anime-movies", "shows", "anime-shows", "placeholders/movies",
+                "placeholders/shows", "downloads"):
+        d = DATA_DIR / "media" / sub
+        d.mkdir(parents=True, exist_ok=True)
+        (d / ".jdp-keep").write_text("Keeps this library folder non-empty so Jellyfin registers it.\n")
+    jf = wait_for(lambda: jellyfin_admin(), "Jellyfin admin login")
+    existing = {f["Name"] for f in jf.get("/Library/VirtualFolders")}
+    for name, ctype, path in LIBRARIES:
+        if name in existing:
+            continue
+        jf.post("/Library/VirtualFolders",
+                {"LibraryOptions": {
+                    "EnableRealtimeMonitor": False,  # refreshes in tests must come from explicit calls
+                    "PathInfos": [{"Path": path}],
+                    "EnableInternetProviders": True,
+                    "SaveLocalMetadata": False,
+                }},
+                params={"name": name, "collectionType": ctype, "refreshLibrary": "false"})
+        log(f"library {name} -> {path}")
+
+    users = {u["Name"] for u in jf.get("/Users")}
+    for key in ("JF_USER1", "JF_USER2"):
+        if env[key] not in users:
+            jf.post("/Users/New", {"Name": env[key], "Password": env[key + "_PASS"]})
+            log(f"user {env[key]}")
+
+    keys = jf.get("/Auth/Keys")["Items"]
+    seerr_key = next((k["AccessToken"] for k in keys if k.get("AppName") == "seerr"), None)
+    if not seerr_key:
+        jf.post("/Auth/Keys", params={"app": "seerr"})
+        keys = jf.get("/Auth/Keys")["Items"]
+        seerr_key = next(k["AccessToken"] for k in keys if k.get("AppName") == "seerr")
+    return seerr_key
+
+
+def arr_setup() -> None:
+    for name, client_fn, roots in (("radarr", radarr, ["/data/movies", "/data/anime-movies"]),
+                                   ("sonarr", sonarr, ["/data/shows", "/data/anime-shows"])):
+        arr = wait_for(lambda: client_fn().get("/api/v3/system/status") and client_fn(), name)
+        have = {r["path"].rstrip("/") for r in arr.get("/api/v3/rootfolder")}
+        for root in roots:
+            if root not in have:
+                arr.post("/api/v3/rootfolder", {"path": root})
+                log(f"{name} root folder {root}")
+        # Generated test films are tiny; let every size pass the quality size limits.
+        defs = arr.get("/api/v3/qualitydefinition")
+        if any(d.get("minSize") for d in defs):
+            for d in defs:
+                d["minSize"] = 0
+                d["preferredSize"] = None
+                d["maxSize"] = None
+            arr.put("/api/v3/qualitydefinition/update", defs)
+            log(f"{name} quality size limits removed")
+
+
+def seerr_setup(env: dict[str, str], jf_key: str) -> None:
+    public = wait_for(lambda: Client("http://localhost:18055").get("/api/v1/settings/public"), "Seerr")
+    anon = Client("http://localhost:18055", cookies=True)
+    if not public.get("initialized"):
+        try:
+            anon.post("/api/v1/auth/jellyfin", {
+                "username": env["JF_ADMIN_USER"], "password": env["JF_ADMIN_PASS"],
+                "hostname": "jellyfin", "port": 8096, "useSsl": False, "urlBase": "",
+                "email": "admin@example.invalid", "serverType": 2,
+            })
+        except HttpError as e:
+            if e.status != 500:
+                raise
+        log("Seerr admin created")
+    s = seerr_admin()
+    s.post("/api/v1/settings/jellyfin", {"apiKey": jf_key, "ip": "jellyfin", "port": 8096,
+                                          "useSsl": False, "urlBase": "",
+                                          "externalHostname": "http://localhost:18096"})
+    s.post("/api/v1/settings/jellyfin/library/sync")
+    libs = s.get("/api/v1/settings/jellyfin/library")
+    for lib in libs:
+        if not lib.get("enabled"):
+            s.put(f"/api/v1/settings/jellyfin/library/{lib['id']}", {"enabled": True})
+    log(f"Seerr libraries enabled: {[l['name'] for l in libs]}")
+
+    r = radarr()
+    rprofiles = r.get("/api/v3/qualityprofile")
+    rp = next((p for p in rprofiles if p["name"] == "Any"), rprofiles[0])
+    if not s.get("/api/v1/settings/radarr"):
+        s.post("/api/v1/settings/radarr", {
+            "name": "Radarr", "hostname": "radarr", "port": 7878, "apiKey": arr_api_key("radarr"),
+            "useSsl": False, "baseUrl": "", "activeProfileId": rp["id"], "activeProfileName": rp["name"],
+            "activeDirectory": "/data/movies", "tags": [], "is4k": False, "isDefault": True,
+            "externalUrl": "", "syncEnabled": True, "preventSearch": False, "tagRequests": False,
+            "overrideRule": [], "minimumAvailability": "released",
+        })
+        log("Seerr -> Radarr")
+    so = sonarr()
+    sprofiles = so.get("/api/v3/qualityprofile")
+    sp = next((p for p in sprofiles if p["name"] == "Any"), sprofiles[0])
+    if not s.get("/api/v1/settings/sonarr"):
+        s.post("/api/v1/settings/sonarr", {
+            "name": "Sonarr", "hostname": "sonarr", "port": 8989, "apiKey": arr_api_key("sonarr"),
+            "useSsl": False, "baseUrl": "", "activeProfileId": sp["id"], "activeProfileName": sp["name"],
+            "activeDirectory": "/data/shows", "activeAnimeProfileId": sp["id"],
+            "activeAnimeProfileName": sp["name"], "activeAnimeDirectory": "/data/anime-shows",
+            "tags": [], "animeTags": [], "is4k": False, "isDefault": True, "externalUrl": "",
+            "syncEnabled": True, "preventSearch": False, "tagRequests": False, "overrideRule": [],
+            "seriesType": "standard", "animeSeriesType": "anime", "enableSeasonFolders": True,
+            "monitorNewItems": "none",
+        })
+        log("Seerr -> Sonarr")
+
+    # Import the normal Jellyfin users so they can request.
+    jf_users = s.get("/api/v1/settings/jellyfin/users")
+    seerr_users = {u.get("jellyfinUsername") for u in s.get("/api/v1/user", params={"take": 100})["results"]}
+    to_import = [u["id"] for u in jf_users if u["username"] in (env["JF_USER1"], env["JF_USER2"])
+                 and u["username"] not in seerr_users]
+    if to_import:
+        s.post("/api/v1/user/import-from-jellyfin", {"jellyfinUserIds": to_import})
+        log(f"Seerr imported {len(to_import)} users")
+
+    # Webhook notifications to the catcher, all types, so MEDIA_AVAILABLE can be observed.
+    hook = s.get("/api/v1/settings/notifications/webhook")
+    hook["enabled"] = True
+    hook["types"] = 2 + 4 + 8 + 16 + 64 + 128
+    hook["options"]["webhookUrl"] = "http://catcher:8000/seerr"
+    s.post("/api/v1/settings/notifications/webhook", hook)
+
+    if not s.get("/api/v1/settings/public").get("initialized"):
+        s.post("/api/v1/settings/initialize")
+    log("Seerr initialized")
+
+
+def main() -> None:
+    env = ensure_env()
+    jellyfin_wizard(env)
+    jf_key = jellyfin_setup(env)
+    arr_setup()
+    seerr_setup(env, jf_key)
+    save_env({"CATCHER": CATCHER})
+    # Smoke check: the normal user can log in to Jellyfin.
+    jellyfin_login(env["JF_USER1"], env["JF_USER1_PASS"])
+    log("done")
+
+
+if __name__ == "__main__":
+    main()

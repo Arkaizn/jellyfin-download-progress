@@ -1,0 +1,186 @@
+"""Shared helpers for the throwaway test stack: credentials, HTTP clients for Jellyfin, Seerr and arr apps.
+
+Only for the Docker test stack in test/stack. Credentials are generated locally into test/stack/.env
+(gitignored) and never belong to a real server.
+"""
+from __future__ import annotations
+
+import http.cookiejar
+import json
+import os
+import re
+import secrets
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+STACK_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = STACK_DIR / ".env"
+DATA_DIR = STACK_DIR / "data"
+
+JELLYFIN = os.environ.get("JDP_JELLYFIN", "http://localhost:18096")
+SEERR = os.environ.get("JDP_SEERR", "http://localhost:18055")
+RADARR = os.environ.get("JDP_RADARR", "http://localhost:18878")
+SONARR = os.environ.get("JDP_SONARR", "http://localhost:18989")
+CATCHER = os.environ.get("JDP_CATCHER", "http://localhost:18099")
+
+AUTH_CLIENT = 'MediaBrowser Client="jdp-test", Device="script", DeviceId="jdp-test-script", Version="1.0"'
+
+
+def load_env() -> dict[str, str]:
+    env: dict[str, str] = {}
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text().splitlines():
+            if "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                env[k.strip()] = v.strip()
+    return env
+
+
+def ensure_env() -> dict[str, str]:
+    """Create throwaway test credentials once; keep them stable across runs."""
+    env = load_env()
+    defaults = {
+        "PUID": str(os.getuid()),
+        "PGID": str(os.getgid()),
+        "JF_ADMIN_USER": "jdpadmin",
+        "JF_ADMIN_PASS": secrets.token_urlsafe(12),
+        "JF_USER1": "alice",
+        "JF_USER1_PASS": secrets.token_urlsafe(12),
+        "JF_USER2": "bob",
+        "JF_USER2_PASS": secrets.token_urlsafe(12),
+    }
+    changed = False
+    for k, v in defaults.items():
+        if k not in env:
+            env[k] = v
+            changed = True
+    if changed:
+        ENV_FILE.write_text("# Throwaway credentials for the local test stack only.\n" +
+                            "".join(f"{k}={v}\n" for k, v in env.items()))
+        ENV_FILE.chmod(0o600)
+    return env
+
+
+def save_env(updates: dict[str, str]) -> dict[str, str]:
+    env = load_env()
+    env.update(updates)
+    ENV_FILE.write_text("# Throwaway credentials for the local test stack only.\n" +
+                        "".join(f"{k}={v}\n" for k, v in env.items()))
+    ENV_FILE.chmod(0o600)
+    return env
+
+
+class HttpError(Exception):
+    def __init__(self, status: int, body: str, url: str):
+        super().__init__(f"HTTP {status} for {url}: {body[:300]}")
+        self.status = status
+        self.body = body
+
+
+class Client:
+    def __init__(self, base: str, headers: dict[str, str] | None = None, cookies: bool = False):
+        self.base = base.rstrip("/")
+        self.headers = headers or {}
+        handlers = []
+        if cookies:
+            handlers.append(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.opener = urllib.request.build_opener(*handlers)
+
+    def call(self, method: str, path: str, body=None, params: dict | None = None, raw: bool = False,
+             timeout: float = 60):
+        url = self.base + path
+        if params:
+            url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params, doseq=True, quote_via=urllib.parse.quote)
+        data = None
+        headers = dict(self.headers)
+        if body is not None:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(url, data=data, method=method, headers=headers)
+        try:
+            with self.opener.open(req, timeout=timeout) as resp:
+                payload = resp.read()
+        except urllib.error.HTTPError as e:
+            raise HttpError(e.code, e.read().decode("utf-8", "replace"), path) from None
+        if raw:
+            return payload
+        if not payload:
+            return None
+        try:
+            return json.loads(payload)
+        except json.JSONDecodeError:
+            return payload.decode("utf-8", "replace")
+
+    def get(self, path, **kw):
+        return self.call("GET", path, **kw)
+
+    def post(self, path, body=None, **kw):
+        return self.call("POST", path, body=body, **kw)
+
+    def put(self, path, body=None, **kw):
+        return self.call("PUT", path, body=body, **kw)
+
+    def delete(self, path, **kw):
+        return self.call("DELETE", path, **kw)
+
+
+def wait_for(fn, what: str, timeout: float = 120, interval: float = 1.0):
+    deadline = time.time() + timeout
+    last = None
+    while time.time() < deadline:
+        try:
+            result = fn()
+            if result:
+                return result
+        except Exception as e:  # noqa: BLE001 - retry until timeout
+            last = e
+        time.sleep(interval)
+    raise TimeoutError(f"timed out waiting for {what}" + (f" (last error: {last})" if last else ""))
+
+
+def jellyfin_login(user: str, password: str) -> Client:
+    anon = Client(JELLYFIN, {"Authorization": AUTH_CLIENT})
+    res = anon.post("/Users/AuthenticateByName", {"Username": user, "Pw": password})
+    token = res["AccessToken"]
+    c = Client(JELLYFIN, {"Authorization": AUTH_CLIENT + f', Token="{token}"'})
+    c.user_id = res["User"]["Id"]  # type: ignore[attr-defined]
+    return c
+
+
+def jellyfin_admin() -> Client:
+    env = load_env()
+    return jellyfin_login(env["JF_ADMIN_USER"], env["JF_ADMIN_PASS"])
+
+
+def arr_api_key(app: str) -> str:
+    text = (DATA_DIR / app / "config.xml").read_text()
+    m = re.search(r"<ApiKey>([^<]+)</ApiKey>", text)
+    if not m:
+        raise RuntimeError(f"no ApiKey in {app} config.xml")
+    return m.group(1)
+
+
+def radarr() -> Client:
+    return Client(RADARR, {"X-Api-Key": arr_api_key("radarr")})
+
+
+def sonarr() -> Client:
+    return Client(SONARR, {"X-Api-Key": arr_api_key("sonarr")})
+
+
+def seerr_login(user: str, password: str) -> Client:
+    c = Client(SEERR, cookies=True)
+    c.post("/api/v1/auth/jellyfin", {"username": user, "password": password})
+    return c
+
+
+def seerr_admin() -> Client:
+    env = load_env()
+    return seerr_login(env["JF_ADMIN_USER"], env["JF_ADMIN_PASS"])
+
+
+def catcher() -> Client:
+    return Client(CATCHER)
