@@ -94,7 +94,14 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
     /// <param name="key">Item key.</param>
     /// <param name="change">Change.</param>
     /// <returns>Whether the item exists.</returns>
-    public bool UpdateMemory(string key, Action<ItemMemory> change)
+    public bool UpdateMemory(string key, Action<ItemMemory> change) => UpdateMemory(key, change, readAgain: true);
+
+    /// <summary>Runs <paramref name="change"/> on an item's memory under the loop's lock.</summary>
+    /// <param name="key">Item key.</param>
+    /// <param name="change">Change.</param>
+    /// <param name="readAgain">Ask for a full read afterwards.</param>
+    /// <returns>Whether the item exists.</returns>
+    public bool UpdateMemory(string key, Action<ItemMemory> change, bool readAgain)
     {
         ArgumentNullException.ThrowIfNull(change);
         lock (_lock)
@@ -105,9 +112,14 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
             }
 
             change(mem);
+            _store.Save(_memory);
         }
 
-        RequestFullRead();
+        if (readAgain)
+        {
+            RequestFullRead();
+        }
+
         return true;
     }
 

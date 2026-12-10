@@ -20,6 +20,12 @@ public sealed class TrackedItem
     /// <summary>Gets or sets the public TMDB poster path.</summary>
     public string? PosterPath { get; set; }
 
+    /// <summary>Gets or sets the plot.</summary>
+    public string? Overview { get; set; }
+
+    /// <summary>Gets or sets the movie or series folder as the arr app sees it.</summary>
+    public string? ArrPath { get; set; }
+
     /// <summary>Gets or sets the season number (shows).</summary>
     public int? SeasonNumber { get; set; }
 

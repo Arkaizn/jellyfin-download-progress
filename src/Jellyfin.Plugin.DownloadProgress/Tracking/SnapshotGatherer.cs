@@ -351,12 +351,12 @@ public sealed class SnapshotGatherer
                 if (movie)
                 {
                     var d = await _api.GetAsync<SeerrMovieDetails>(ServiceKind.Seerr, "/api/v1/movie/" + tmdb.ToString(CultureInfo.InvariantCulture), null, ct).ConfigureAwait(false);
-                    info = new TitleInfo(d.Title ?? string.Empty, Year(d.ReleaseDate), d.PosterPath, Date(d.ReleaseDate));
+                    info = new TitleInfo(d.Title ?? string.Empty, Year(d.ReleaseDate), d.PosterPath, Date(d.ReleaseDate), d.Overview);
                 }
                 else
                 {
                     var d = await _api.GetAsync<SeerrTvDetails>(ServiceKind.Seerr, "/api/v1/tv/" + tmdb.ToString(CultureInfo.InvariantCulture), null, ct).ConfigureAwait(false);
-                    info = new TitleInfo(d.Name ?? string.Empty, Year(d.FirstAirDate), d.PosterPath, null);
+                    info = new TitleInfo(d.Name ?? string.Empty, Year(d.FirstAirDate), d.PosterPath, null, d.Overview);
                 }
 
                 lock (_lock)

@@ -46,7 +46,8 @@ public sealed class ServiceSnapshot
 /// <param name="Year">Year.</param>
 /// <param name="PosterPath">TMDB poster path (for example /abc.jpg), public.</param>
 /// <param name="ReleaseDate">Expected release, when known.</param>
-public sealed record TitleInfo(string Title, int? Year, string? PosterPath, DateTimeOffset? ReleaseDate);
+/// <param name="Overview">Plot (for the placeholder NFO).</param>
+public sealed record TitleInfo(string Title, int? Year, string? PosterPath, DateTimeOffset? ReleaseDate, string? Overview = null);
 
 /// <summary>Names used in <see cref="ServiceSnapshot.Unavailable"/>.</summary>
 public static class ServiceNames

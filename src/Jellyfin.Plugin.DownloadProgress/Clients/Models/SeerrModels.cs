@@ -159,6 +159,9 @@ public sealed class SeerrMovieDetails
 
     /// <summary>Gets or sets the TMDB poster path.</summary>
     public string? PosterPath { get; set; }
+
+    /// <summary>Gets or sets the plot.</summary>
+    public string? Overview { get; set; }
 }
 
 /// <summary>Seerr series details.</summary>
@@ -172,4 +175,7 @@ public sealed class SeerrTvDetails
 
     /// <summary>Gets or sets the TMDB poster path.</summary>
     public string? PosterPath { get; set; }
+
+    /// <summary>Gets or sets the plot.</summary>
+    public string? Overview { get; set; }
 }
