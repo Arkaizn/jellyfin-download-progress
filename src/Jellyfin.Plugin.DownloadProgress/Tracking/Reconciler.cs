@@ -165,6 +165,7 @@ public static class Reconciler
             item.ImdbId = movie.ImdbId;
             item.ArrId = movie.Id;
             item.RootFolder = movie.RootFolderPath;
+            item.ArrPath = movie.Path;
             item.QualityProfileId = movie.QualityProfileId;
             item.ExpectedRelease = NextRelease(movie, s.Now) ?? item.ExpectedRelease;
         }
@@ -247,6 +248,7 @@ public static class Reconciler
             item.ImdbId = series.ImdbId;
             item.ArrId = series.Id;
             item.RootFolder = series.RootFolderPath;
+            item.ArrPath = series.Path;
             item.QualityProfileId = series.QualityProfileId;
             item.IsAnime = string.Equals(series.SeriesType, "anime", StringComparison.OrdinalIgnoreCase);
         }
@@ -382,6 +384,7 @@ public static class Reconciler
             item.Title = t.Title;
             item.Year = t.Year ?? item.Year;
             item.PosterPath = t.PosterPath ?? item.PosterPath;
+            item.Overview = t.Overview;
             item.ExpectedRelease = t.ReleaseDate > s.Now ? t.ReleaseDate : null;
         }
 
@@ -468,7 +471,10 @@ public static class Reconciler
                 AttentionReason.DownloadFailed, job?.Detail ?? detail);
         }
 
-        if (tracked == "importBlocked")
+        // Radarr reports some refusals as importPending with a warning (for example "Sample"), others as importBlocked.
+        var refused = tracked == "importBlocked"
+            || (tracked is "importPending" or "importing" && rec.TrackedDownloadStatus is "warning" or "error" && rec.StatusMessages.Count > 0);
+        if (refused)
         {
             return new Snapshot(id, Step.Importing, 1, (long)rec.Size, 0, null, false, false, AttentionReason.ImportBlocked, detail);
         }
@@ -505,8 +511,9 @@ public static class Reconciler
             "completed" => Step.Importing,
             _ => Step.Downloading,
         };
+        var stalled = status == "warning" && (rec.ErrorMessage?.Contains("stalled", StringComparison.OrdinalIgnoreCase) ?? false);
         return new Snapshot(id, fromQueue, size > 0 ? Math.Clamp(1 - ((double)left / size), 0, 1) : 0, size, left,
-            ClientDownloadMapper.ParseClock(rec.Timeleft), true, false, AttentionReason.None, null);
+            ClientDownloadMapper.ParseClock(rec.Timeleft), true, stalled, AttentionReason.None, null);
     }
 
     private static List<DownloadRef> Refs(IEnumerable<ArrQueueRecord> recs, ServiceSnapshot s) => recs

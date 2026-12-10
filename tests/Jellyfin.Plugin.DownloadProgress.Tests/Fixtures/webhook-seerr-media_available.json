@@ -1,0 +1,25 @@
+{
+ "notification_type": "MEDIA_AVAILABLE",
+ "event": "Movie Request Now Available",
+ "subject": "Elephants Dream (2006)",
+ "message": "Elephants Dream is the story of two strange characters exploring a capricious and seemingly infinite machine. The elder, Proog, acts as a tour-guide and protector, happily showing off the sights and dangers of the machine to his initially curious but increasingly skeptical protege Emo. As their journey unfolds we discover signs that the machine is not all Proog thinks it is, and his guiding takes on a more desperate aspect.  Elephants Dream is a story about communication and fiction, made\u2026",
+ "image": "https://image.tmdb.org/t/p/w600_and_h900_bestv2/9zROtU9TkpZQrOuEaMAp68FOWLK.jpg",
+ "media": {
+  "media_type": "movie",
+  "tmdbId": "9761",
+  "tvdbId": "",
+  "status": "AVAILABLE",
+  "status4k": "UNKNOWN"
+ },
+ "request": {
+  "request_id": "3",
+  "requestedBy_email": "alice",
+  "requestedBy_username": "alice",
+  "requestedBy_avatar": "/avatarproxy/40babe3032354c67b659681ba7251fe2?v=null",
+  "requestedBy_settings_discordId": "{{requestedBy_settings_discordId}}",
+  "requestedBy_settings_telegramChatId": ""
+ },
+ "issue": null,
+ "comment": null,
+ "extra": []
+}

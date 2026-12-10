@@ -171,6 +171,27 @@ fixtures in `tests/Jellyfin.Plugin.DownloadProgress.Tests/Fixtures`.
   one includes `media.tmdbId`, `media.tvdbId` and `request.request_id`).
 - Radarr payload `eventType` values seen: `MovieAdded`, `Grab`, `Download`. Sonarr: `Grab`, `Download`.
 
+## States captured for the step mapping (`test/spike/states_probe.py`)
+
+Captured from real runs (SABnzbd 5.1.3, qBittorrent 5.3.1, Radarr 7.0.3, Sonarr 4.0.20); the files that the
+tests use are in `tests/.../Fixtures`.
+
+| Situation | What the services report | Card |
+|---|---|---|
+| SABnzbd unpacking (80 MB PPMd archive) | history `Extracting`, action line `Unpacking: <name>`, about 25 s | Unpacking |
+| SABnzbd job paused | queue slot `Paused`; Radarr queue `status: paused`, state `downloading` | Paused |
+| qBittorrent stopped | `stoppedDL`; `/api/v2/torrents/pause` and `/resume` answer **404**, `stop`/`start` work | Paused |
+| Torrent without peers | qBittorrent `stalledDL`; Radarr `status: warning`, error "The download is stalled with no connections" | Downloading, stalled |
+| Download failed | SABnzbd history `Failed`; Radarr drops the queue entry within seconds, history `downloadFailed`, release blocklisted | Needs attention (kept in memory until a new download starts) |
+| Sample refused | Radarr state **`importPending`** with status `warning` and message "Sample" (not `importBlocked`) | Needs attention: import |
+| Matched by id only | Radarr `importBlocked`, "Manual Import required" (fake release with the wrong year) | Needs attention: import |
+| Season pack | one Sonarr queue record per episode, all with the same `downloadId` | one download on the season card |
+
+Webhook event types seen: Radarr `Grab`, `Download`, `ManualInteractionRequired`, `MovieAdded`, `MovieDelete`;
+Sonarr `Grab`, `Download`, `SeriesAdd`; Seerr `MEDIA_PENDING`, `MEDIA_APPROVED`, `MEDIA_DECLINED`,
+`MEDIA_AVAILABLE`. Radarr 7 and Sonarr 4 send **no failure webhook**: failures are found by the next read of the
+queue and the client, which the plugin does at most 30 s apart while a download is active.
+
 ## Fake stack notes
 
 - The fake indexer returns one "canary" release for empty RSS queries, because Radarr/Sonarr reject an

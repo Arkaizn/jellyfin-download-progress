@@ -1,0 +1,25 @@
+{
+ "notification_type": "MEDIA_DECLINED",
+ "event": "Movie Request Declined",
+ "subject": "Sintel (2010)",
+ "message": "A wandering warrior finds an unlikely friend in the form of a young dragon. The two develop a close bond, until one day the dragon is snatched away. She then sets out on a relentless quest to reclaim her friend, finding in the end that her quest exacts a far greater price than she had ever imagined.",
+ "image": "https://image.tmdb.org/t/p/w600_and_h900_bestv2/l98Zns4oQe1BSvbF4hJ8oL6VSf0.jpg",
+ "media": {
+  "media_type": "movie",
+  "tmdbId": "45745",
+  "tvdbId": "",
+  "status": "PENDING",
+  "status4k": "UNKNOWN"
+ },
+ "request": {
+  "request_id": "7",
+  "requestedBy_email": "bob",
+  "requestedBy_username": "bob",
+  "requestedBy_avatar": "/avatarproxy/81c7b8de9aaf42168ccc39898307d43d?v=null",
+  "requestedBy_settings_discordId": "{{requestedBy_settings_discordId}}",
+  "requestedBy_settings_telegramChatId": ""
+ },
+ "issue": null,
+ "comment": null,
+ "extra": []
+}

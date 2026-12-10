@@ -1,0 +1,66 @@
+{
+ "movie": {
+  "id": 1,
+  "title": "Sprite Fright",
+  "year": 2024,
+  "releaseDate": "2024-07-05",
+  "folderPath": "/media/movies/Sprite Fright (2024)",
+  "tmdbId": 891761,
+  "imdbId": "tt15804252",
+  "overview": "Set in 80\u2019s-Britain, when a group of rowdy teenagers trek into an isolated forest, they discover peaceful mushroom creatures that turn out to be an unexpected force of nature.",
+  "genres": [
+   "Animation",
+   "Horror",
+   "Comedy",
+   "Fantasy"
+  ],
+  "images": [
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/1/poster.jpg?h=8718adda8db6760e958c",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/AjWJQOogG4Irpff6K49tzrUTb1s.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/1/fanart.jpg?h=66f7f46dced85865a331",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/aCMT1okuiKFnyKHdCOez66rJKyT.jpg"
+   }
+  ],
+  "tags": [],
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  }
+ },
+ "downloadInfo": {
+  "quality": "WEBDL-1080p",
+  "qualityVersion": 1,
+  "title": "Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST",
+  "size": 86734107
+ },
+ "downloadClient": "SABnzbd",
+ "downloadClientType": "SABnzbd",
+ "downloadId": "c2c12923-2911-410f-802b-f120c3fddc3c",
+ "downloadStatus": "Warning",
+ "downloadStatusMessages": [
+  {
+   "title": "Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST",
+   "messages": [
+    "Found matching movie via grab history, but release was matched to movie by ID. Manual Import required."
+   ]
+  }
+ ],
+ "customFormatInfo": {
+  "customFormats": [],
+  "customFormatScore": 0
+ },
+ "release": {
+  "releaseTitle": "Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST",
+  "indexer": "Fake Usenet",
+  "size": 91041301,
+  "indexerFlags": []
+ },
+ "eventType": "ManualInteractionRequired",
+ "instanceName": "Radarr",
+ "applicationUrl": ""
+}

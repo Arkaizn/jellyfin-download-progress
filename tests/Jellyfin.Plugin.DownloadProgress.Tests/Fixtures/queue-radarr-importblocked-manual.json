@@ -1,0 +1,109 @@
+{
+ "page": 1,
+ "pageSize": 50,
+ "sortKey": "timeleft",
+ "sortDirection": "descending",
+ "totalRecords": 2,
+ "records": [
+  {
+   "movieId": 1,
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "size": 86734107,
+   "title": "Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST",
+   "estimatedCompletionTime": "2026-12-10T21:55:00Z",
+   "added": "2026-12-10T21:38:13Z",
+   "status": "completed",
+   "trackedDownloadStatus": "warning",
+   "trackedDownloadState": "importBlocked",
+   "statusMessages": [
+    {
+     "title": "Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST",
+     "messages": [
+      "Found matching movie via grab history, but release was matched to movie by ID. Manual Import required."
+     ]
+    }
+   ],
+   "errorMessage": "",
+   "downloadId": "c2c12923-2911-410f-802b-f120c3fddc3c",
+   "protocol": "usenet",
+   "downloadClient": "SABnzbd",
+   "downloadClientHasPostImportCategory": false,
+   "indexer": "Fake Usenet",
+   "outputPath": "/media/downloads/usenet/complete/movies/Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST/",
+   "sizeleft": 0,
+   "timeleft": "00:00:00",
+   "id": 1146644032
+  },
+  {
+   "movieId": 5,
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "size": 23167709,
+   "title": "Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST",
+   "estimatedCompletionTime": "2026-12-10T21:55:00Z",
+   "added": "2026-12-10T21:54:06Z",
+   "status": "completed",
+   "trackedDownloadStatus": "warning",
+   "trackedDownloadState": "importPending",
+   "statusMessages": [
+    {
+     "title": "Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST",
+     "messages": [
+      "Sample"
+     ]
+    }
+   ],
+   "errorMessage": "",
+   "downloadId": "c7707766-b8ab-405a-abc8-9eec05ac15f9",
+   "protocol": "usenet",
+   "downloadClient": "SABnzbd",
+   "downloadClientHasPostImportCategory": false,
+   "indexer": "Fake Usenet",
+   "outputPath": "/media/downloads/usenet/complete/movies/Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST/",
+   "sizeleft": 0,
+   "timeleft": "00:00:00",
+   "id": 353725208
+  }
+ ]
+}

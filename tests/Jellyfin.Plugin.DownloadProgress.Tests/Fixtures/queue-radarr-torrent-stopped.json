@@ -1,0 +1,139 @@
+{
+ "page": 1,
+ "pageSize": 50,
+ "sortKey": "timeleft",
+ "sortDirection": "descending",
+ "totalRecords": 3,
+ "records": [
+  {
+   "movieId": 3,
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "size": 62914661,
+   "title": "Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "added": "2026-12-10T21:53:23Z",
+   "status": "paused",
+   "trackedDownloadStatus": "ok",
+   "trackedDownloadState": "downloading",
+   "statusMessages": [],
+   "downloadId": "966F3B8D450FD589AB757C561707918EA919589F",
+   "protocol": "torrent",
+   "downloadClient": "qBittorrent",
+   "downloadClientHasPostImportCategory": false,
+   "indexer": "Fake Torrents",
+   "sizeleft": 62914661,
+   "id": 1532304629
+  },
+  {
+   "movieId": 2,
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "size": 73211576,
+   "title": "Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST",
+   "estimatedCompletionTime": "2026-12-10T21:53:51Z",
+   "added": "2026-12-10T21:53:15Z",
+   "status": "downloading",
+   "trackedDownloadStatus": "ok",
+   "trackedDownloadState": "downloading",
+   "statusMessages": [],
+   "downloadId": "7968ed64-bb27-4cab-af39-e0362ebb8706",
+   "protocol": "usenet",
+   "downloadClient": "SABnzbd",
+   "downloadClientHasPostImportCategory": false,
+   "indexer": "Fake Usenet",
+   "sizeleft": 50153390,
+   "timeleft": "00:00:23",
+   "id": 42510062
+  },
+  {
+   "movieId": 1,
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "size": 86734107,
+   "title": "Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST",
+   "estimatedCompletionTime": "2026-12-10T21:53:28Z",
+   "added": "2026-12-10T21:38:13Z",
+   "status": "completed",
+   "trackedDownloadStatus": "warning",
+   "trackedDownloadState": "importBlocked",
+   "statusMessages": [
+    {
+     "title": "Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST",
+     "messages": [
+      "Found matching movie via grab history, but release was matched to movie by ID. Manual Import required."
+     ]
+    }
+   ],
+   "errorMessage": "",
+   "downloadId": "c2c12923-2911-410f-802b-f120c3fddc3c",
+   "protocol": "usenet",
+   "downloadClient": "SABnzbd",
+   "downloadClientHasPostImportCategory": false,
+   "indexer": "Fake Usenet",
+   "outputPath": "/media/downloads/usenet/complete/movies/Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST/",
+   "sizeleft": 0,
+   "timeleft": "00:00:00",
+   "id": 1146644032
+  }
+ ]
+}

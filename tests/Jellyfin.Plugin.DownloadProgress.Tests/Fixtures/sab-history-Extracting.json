@@ -1,0 +1,74 @@
+{
+ "history": {
+  "total_size": "82.7 M",
+  "month_size": "82.7 M",
+  "week_size": "82.7 M",
+  "day_size": "82.7 M",
+  "slots": [
+   {
+    "completed": 1796938734,
+    "name": "Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST",
+    "nzb_name": "Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST.nzb",
+    "category": "movies",
+    "pp": "D",
+    "script": "None",
+    "report": "",
+    "url": null,
+    "status": "Extracting",
+    "nzo_id": "c2c12923-2911-410f-802b-f120c3fddc3c",
+    "storage": "",
+    "path": "/media/downloads/usenet/incomplete/Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST",
+    "script_line": "",
+    "download_time": 37,
+    "postproc_time": 0,
+    "stage_log": [
+     {
+      "name": "Source",
+      "actions": [
+       "Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST.nzb"
+      ]
+     },
+     {
+      "name": "Download",
+      "actions": [
+       "Downloaded in 37 seconds at an average of 2.2 MB/s<br/>Age: 2m"
+      ]
+     },
+     {
+      "name": "Servers",
+      "actions": [
+       "fakes=82.7 MB"
+      ]
+     },
+     {
+      "name": "Repair",
+      "actions": [
+       "[Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST] Quick Check OK",
+       "Trying RAR renamer"
+      ]
+     }
+    ],
+    "downloaded": 86734107,
+    "completeness": null,
+    "fail_message": "",
+    "url_info": "",
+    "bytes": 86734107,
+    "size": "82.7 MB",
+    "meta": null,
+    "series": "",
+    "duplicate_key": null,
+    "md5sum": "",
+    "password": null,
+    "action_line": "Unpacking: Sprite.Fright.2021.1080p.WEB-DL.x264-JDPTEST",
+    "loaded": true,
+    "retry": false,
+    "archive": false,
+    "time_added": 1796938693
+   }
+  ],
+  "ppslots": 1,
+  "noofslots": 1,
+  "last_history_update": 5,
+  "version": "5.1.3"
+ }
+}
