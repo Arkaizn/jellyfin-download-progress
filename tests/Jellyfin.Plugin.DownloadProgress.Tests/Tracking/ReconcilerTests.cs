@@ -1,0 +1,293 @@
+using System.Text.Json;
+using Jellyfin.Plugin.DownloadProgress.Clients.Models;
+using Jellyfin.Plugin.DownloadProgress.Tracking;
+using Xunit;
+
+namespace Jellyfin.Plugin.DownloadProgress.Tests.Tracking;
+
+public class ReconcilerTests
+{
+    private const int Tmdb = 133701;
+    private const int MovieId = 7;
+    private const string Alice = "fc38b7bd08fc45a7bd1e66842125bce1";
+    private const string Bob = "0b2a9c5e6d7f4e1a9b3c2d1e0f9a8b7c";
+    private static readonly DateTimeOffset T0 = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly string Key = ItemKeys.Movie(Tmdb);
+
+    private readonly Dictionary<string, ItemMemory> _memory = new(StringComparer.Ordinal);
+    private readonly ReconcileOptions _options = new();
+
+    private static SeerrRequest Request(int id, SeerrRequestStatus status, string user = Alice, string type = "movie", int? tvdb = null, params int[] seasons) => new()
+    {
+        Id = id,
+        Status = status,
+        Type = type,
+        Media = new SeerrMedia { TmdbId = type == "movie" ? Tmdb : 33050, TvdbId = tvdb, Status = SeerrMediaStatus.Processing },
+        RequestedBy = new SeerrUser { Id = id, JellyfinUserId = user, DisplayName = user == Alice ? "alice" : "bob" },
+        Seasons = seasons.Select(n => new SeerrSeason { SeasonNumber = n, Status = status }).ToList(),
+    };
+
+    private static RadarrMovie Movie(bool available = true, bool hasFile = false) => new()
+    {
+        Id = MovieId, TmdbId = Tmdb, Title = "Tears of Steel", Year = 2012, IsAvailable = available, HasFile = hasFile,
+        RootFolderPath = "/media/movies", QualityProfileId = 1,
+    };
+
+    private static ArrQueueRecord Record(string downloadId, string state = "downloading", string status = "downloading", double size = 100, double left = 60, int? movieId = MovieId) => new()
+    {
+        Id = downloadId.GetHashCode(StringComparison.Ordinal), MovieId = movieId, DownloadId = downloadId, TrackedDownloadState = state,
+        Status = status, Size = size, Sizeleft = left, Title = "Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST", Indexer = "Fake Usenet",
+        Protocol = "usenet", DownloadClient = "SABnzbd", Timeleft = "00:01:00",
+    };
+
+    private static ClientDownload Job(string id, ClientPhase phase, double progress = 0.5, string? detail = null) =>
+        new(id, ClientKind.Sabnzbd, phase, progress, 1000, (long)(1000 * (1 - progress)), TimeSpan.FromSeconds(30), detail);
+
+    private static ServiceSnapshot Snap(DateTimeOffset now, IEnumerable<SeerrRequest>? requests = null, RadarrMovie? movie = null,
+        IEnumerable<ArrQueueRecord>? queue = null, IEnumerable<ClientDownload>? jobs = null, bool inJellyfin = false, params string[] unavailable) => new()
+    {
+        Now = now,
+        Requests = (requests ?? []).ToList(),
+        Movies = movie is null ? new Dictionary<int, RadarrMovie>() : new Dictionary<int, RadarrMovie> { [movie.Id] = movie },
+        RadarrQueue = (queue ?? []).ToList(),
+        Jobs = (jobs ?? []).ToDictionary(j => j.DownloadId),
+        InJellyfin = inJellyfin ? new Dictionary<string, Guid> { [Key] = Guid.Parse("11111111-2222-3333-4444-555555555555") } : new Dictionary<string, Guid>(),
+        Titles = new Dictionary<string, TitleInfo> { [Key] = new("Tears of Steel", 2012, "/poster.jpg", null) },
+        Unavailable = new HashSet<string>(unavailable, StringComparer.Ordinal),
+    };
+
+    private ReconcileResult Run(ServiceSnapshot s) => Reconciler.Build(s, _memory, _options);
+
+    private TrackedItem One(ServiceSnapshot s) => Assert.Single(Run(s).Items);
+
+    [Fact]
+    public void Pending_request_is_on_the_requested_tab_with_its_requester()
+    {
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Pending)]));
+        Assert.Equal(Step.PendingApproval, item.Step);
+        Assert.Equal(Tab.Requested, item.Tab);
+        Assert.Equal("Tears of Steel", item.Title);
+        Assert.Equal("/poster.jpg", item.PosterPath);
+        Assert.Equal(Guid.ParseExact(Alice, "N"), Assert.Single(item.Requesters).JellyfinUserId);
+        Assert.False(item.ArrOnly);
+    }
+
+    [Fact]
+    public void Approved_and_released_without_a_download_is_searching_then_needs_attention()
+    {
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie()));
+        Assert.Equal(Step.Searching, item.Step);
+        Assert.Equal(AttentionReason.None, item.Attention);
+
+        item = One(Snap(T0.AddHours(25), [Request(1, SeerrRequestStatus.Approved)], Movie()));
+        Assert.Equal(AttentionReason.NoReleaseFound, item.Attention);
+        Assert.Equal(Tab.Active, item.Tab);
+    }
+
+    [Fact]
+    public void Approved_but_not_released_waits_with_the_release_date()
+    {
+        var movie = Movie(available: false);
+        movie.DigitalRelease = T0.AddDays(40);
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie));
+        Assert.Equal(Step.WaitingForRelease, item.Step);
+        Assert.Equal(Tab.Waiting, item.Tab);
+        Assert.Equal(T0.AddDays(40), item.ExpectedRelease);
+    }
+
+    [Fact]
+    public void Download_in_sabnzbd_uses_the_client_progress()
+    {
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading, 0.25)]));
+        Assert.Equal(Step.Downloading, item.Step);
+        Assert.Equal(0.25, item.Progress, 3);
+        Assert.Equal(750, item.LeftBytes);
+        Assert.False(item.SlowUpdates);
+        var dl = Assert.Single(item.Downloads);
+        Assert.Equal(ClientKind.Sabnzbd, dl.Client);
+        Assert.Equal("Fake Usenet", dl.Indexer);
+    }
+
+    [Fact]
+    public void Download_in_a_client_the_plugin_does_not_read_uses_the_queue_and_says_so()
+    {
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie(), [Record("NZBGET1", size: 200, left: 50)]));
+        Assert.Equal(Step.Downloading, item.Step);
+        Assert.Equal(0.75, item.Progress, 3);
+        Assert.True(item.SlowUpdates);
+        Assert.Equal(TimeSpan.FromMinutes(1), item.Eta);
+    }
+
+    [Theory]
+    [InlineData(ClientPhase.Queued, Step.Grabbed)]
+    [InlineData(ClientPhase.Paused, Step.Paused)]
+    [InlineData(ClientPhase.Verifying, Step.Verifying)]
+    [InlineData(ClientPhase.Repairing, Step.Repairing)]
+    [InlineData(ClientPhase.Unpacking, Step.Unpacking)]
+    [InlineData(ClientPhase.Moving, Step.Importing)]
+    [InlineData(ClientPhase.Completed, Step.Importing)]
+    public void Client_phases_map_to_steps(ClientPhase phase, Step step)
+    {
+        Assert.Equal(step, One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie(), [Record("SAB1")], [Job("SAB1", phase)])).Step);
+    }
+
+    [Fact]
+    public void Blocked_import_needs_attention_with_the_arr_reason()
+    {
+        var rec = Record("SAB1", state: "importBlocked", status: "completed", left: 0);
+        rec.StatusMessages.Add(new ArrStatusMessage { Title = "x.mkv", Messages = ["Sample"] });
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie(), [rec], [Job("SAB1", ClientPhase.Completed, 1)]));
+        Assert.Equal(Step.Importing, item.Step);
+        Assert.Equal(AttentionReason.ImportBlocked, item.Attention);
+        Assert.Equal("Sample", item.AttentionDetail);
+        Assert.Equal(Tab.Active, item.Tab);
+    }
+
+    [Fact]
+    public void Failure_stays_after_radarr_drops_the_download_until_a_new_one_starts()
+    {
+        var req = Request(1, SeerrRequestStatus.Approved);
+        var item = One(Snap(T0, [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Failed, 0.3, "Aborted, cannot be completed")]));
+        Assert.Equal(AttentionReason.DownloadFailed, item.Attention);
+        Assert.Equal("Aborted, cannot be completed", item.AttentionDetail);
+
+        item = One(Snap(T0.AddMinutes(1), [req], Movie())); // Radarr removed it, history only
+        Assert.Equal(Step.Searching, item.Step);
+        Assert.Equal(AttentionReason.DownloadFailed, item.Attention);
+
+        item = One(Snap(T0.AddMinutes(2), [req], Movie(), [Record("SAB2")], [Job("SAB2", ClientPhase.Downloading)]));
+        Assert.Equal(AttentionReason.None, item.Attention);
+        Assert.Null(_memory[Key].FailedAt);
+    }
+
+    [Fact]
+    public void Import_then_jellyfin_then_ready_then_gone_after_retention()
+    {
+        var req = Request(1, SeerrRequestStatus.Approved);
+        One(Snap(T0, [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading)]));
+
+        var item = One(Snap(T0.AddMinutes(1), [req], Movie(hasFile: true)));
+        Assert.Equal(Step.WaitingForJellyfin, item.Step);
+        Assert.Equal(AttentionReason.None, item.Attention);
+
+        item = One(Snap(T0.AddMinutes(20), [req], Movie(hasFile: true)));
+        Assert.Equal(AttentionReason.NotInJellyfin, item.Attention);
+
+        item = One(Snap(T0.AddMinutes(21), [req], Movie(hasFile: true), inJellyfin: true));
+        Assert.Equal(Step.Ready, item.Step);
+        Assert.Equal(Tab.Ready, item.Tab);
+        Assert.Equal(T0.AddMinutes(21), item.ReadyAt);
+        Assert.NotNull(item.JellyfinItemId);
+
+        // Seerr marks it available and the request leaves the open list: the Ready card stays for 24 h.
+        item = One(Snap(T0.AddHours(5), [], Movie(hasFile: true), inJellyfin: true));
+        Assert.Equal(Step.Ready, item.Step);
+        Assert.Equal(Guid.ParseExact(Alice, "N"), Assert.Single(item.Requesters).JellyfinUserId);
+
+        var gone = Run(Snap(T0.AddHours(25), [], Movie(hasFile: true), inJellyfin: true));
+        Assert.Empty(gone.Items);
+        Assert.Equal(Key, Assert.Single(gone.Removed).Key);
+        Assert.Empty(_memory);
+    }
+
+    [Fact]
+    public void Declined_or_deleted_before_finishing_removes_the_item_and_returns_its_memory()
+    {
+        One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie()));
+        _memory[Key].PlaceholderPath = "/data/placeholders/movies/Tears of Steel (2012)";
+        var result = Run(Snap(T0.AddMinutes(1), [], null));
+        Assert.Empty(result.Items);
+        Assert.Equal("/data/placeholders/movies/Tears of Steel (2012)", Assert.Single(result.Removed).PlaceholderPath);
+    }
+
+    [Fact]
+    public void Two_requesters_share_one_card()
+    {
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved), Request(2, SeerrRequestStatus.Approved, Bob)], Movie()));
+        Assert.Equal(2, item.Requesters.Count);
+        Assert.Equal([1, 2], item.SeerrRequestIds);
+    }
+
+    [Fact]
+    public void Unlinked_seerr_user_has_no_jellyfin_id()
+    {
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved, "not-a-jellyfin-id")], Movie()));
+        Assert.Null(Assert.Single(item.Requesters).JellyfinUserId);
+    }
+
+    [Fact]
+    public void Arr_only_download_is_followed_and_old_content_is_ignored()
+    {
+        var item = One(Snap(T0, null, Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading)]));
+        Assert.True(item.ArrOnly);
+        Assert.Equal(T0, item.FirstSeen);
+        Assert.Empty(item.Requesters);
+
+        _memory.Clear();
+        Assert.Empty(Run(Snap(T0, [Request(1, SeerrRequestStatus.Completed)], Movie(hasFile: true), inJellyfin: true)).Items);
+    }
+
+    [Fact]
+    public void Upgrade_of_a_title_in_the_library_gets_no_placeholder_flag()
+    {
+        var item = One(Snap(T0, null, Movie(hasFile: true), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading)], inJellyfin: true));
+        Assert.True(item.AlreadyInLibrary);
+        Assert.True(_memory[Key].AlreadyInLibrary);
+    }
+
+    [Fact]
+    public void Waiting_mark_holds_until_the_retry_date_or_an_early_release()
+    {
+        var req = Request(1, SeerrRequestStatus.Approved);
+        One(Snap(T0, [req], Movie()));
+        _memory[Key].WaitingUntil = T0.AddDays(20);
+
+        var item = One(Snap(T0.AddDays(1), [req], Movie()));
+        Assert.Equal(Step.WaitingForRelease, item.Step);
+        Assert.Equal(T0.AddDays(20), item.RetryAt);
+
+        item = One(Snap(T0.AddDays(2), [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading)]));
+        Assert.Equal(Step.Downloading, item.Step);
+        Assert.Null(_memory[Key].WaitingUntil);
+    }
+
+    [Fact]
+    public void Restart_keeps_alert_flags_ready_time_and_waiting_marks()
+    {
+        var req = Request(1, SeerrRequestStatus.Approved);
+        One(Snap(T0, [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading)]));
+        One(Snap(T0.AddMinutes(2), [req], Movie(hasFile: true), inJellyfin: true));
+        _memory[Key].ReadyAlertSent = true;
+
+        const int Other = 9761;
+        var waitingKey = ItemKeys.Movie(Other);
+        _memory[waitingKey] = new ItemMemory { Key = waitingKey, FirstSeen = T0, WaitingUntil = T0.AddDays(30) };
+
+        var json = JsonSerializer.Serialize(_memory);
+        var restored = JsonSerializer.Deserialize<Dictionary<string, ItemMemory>>(json)!;
+        var otherMovie = new RadarrMovie { Id = 8, TmdbId = Other, Title = "Elephants Dream", Year = 2006, IsAvailable = true };
+        var s = Snap(T0.AddMinutes(10), [], Movie(hasFile: true), inJellyfin: true);
+        s.Movies = new Dictionary<int, RadarrMovie> { [MovieId] = Movie(hasFile: true), [8] = otherMovie };
+        s.Requests = [new SeerrRequest { Id = 5, Status = SeerrRequestStatus.Approved, Type = "movie", Media = new SeerrMedia { TmdbId = Other } }];
+        var items = Reconciler.Build(s, restored, _options).Items;
+
+        var ready = items.Single(i => i.Key == Key);
+        Assert.Equal(Step.Ready, ready.Step);
+        Assert.Equal(T0.AddMinutes(2), ready.ReadyAt);
+        Assert.True(restored[Key].ReadyAlertSent);
+        var waiting = items.Single(i => i.Key == waitingKey);
+        Assert.Equal(Step.WaitingForRelease, waiting.Step);
+        Assert.Equal(T0.AddDays(30), waiting.RetryAt);
+    }
+
+    [Fact]
+    public void Unreachable_client_and_radarr_show_as_attention_without_dropping_the_card()
+    {
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading)], false, ServiceNames.Sabnzbd));
+        Assert.Equal(AttentionReason.ClientUnavailable, item.Attention);
+        Assert.Equal(Step.Downloading, item.Step);
+
+        item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie(), null, null, false, ServiceNames.Radarr));
+        Assert.Equal(AttentionReason.ArrUnavailable, item.Attention);
+    }
+}

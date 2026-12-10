@@ -1,0 +1,654 @@
+using System.Globalization;
+using Jellyfin.Plugin.DownloadProgress.Clients.Models;
+
+namespace Jellyfin.Plugin.DownloadProgress.Tracking;
+
+/// <summary>Tuning for <see cref="Reconciler"/>.</summary>
+public sealed class ReconcileOptions
+{
+    /// <summary>Gets or sets how long Ready cards stay.</summary>
+    public TimeSpan ReadyRetention { get; set; } = TimeSpan.FromHours(24);
+
+    /// <summary>Gets or sets after how long without a download a released, approved title needs attention.</summary>
+    public TimeSpan NoReleaseAfter { get; set; } = TimeSpan.FromHours(24);
+
+    /// <summary>Gets or sets how long after the import Jellyfin may take before admins are told.</summary>
+    public TimeSpan JellyfinTimeout { get; set; } = TimeSpan.FromMinutes(10);
+}
+
+/// <summary>Result of one reconcile.</summary>
+/// <param name="Items">Cards to show.</param>
+/// <param name="Removed">Memories of items that are gone (declined, deleted, retention over): their placeholders go.</param>
+public sealed record ReconcileResult(IReadOnlyList<TrackedItem> Items, IReadOnlyList<ItemMemory> Removed);
+
+/// <summary>
+/// Builds the cards from one <see cref="ServiceSnapshot"/> and the plugin's memory. Pure: no I/O, the clock
+/// is <see cref="ServiceSnapshot.Now"/>. The memory dictionary is updated in place (new items, step times,
+/// failures, ready times) and is what gets persisted.
+/// </summary>
+public static class Reconciler
+{
+    /// <summary>Runs one reconcile.</summary>
+    /// <param name="s">Snapshot.</param>
+    /// <param name="memory">Memory by key, updated in place.</param>
+    /// <param name="options">Options.</param>
+    /// <returns>The cards and the removed memories.</returns>
+    public static ReconcileResult Build(ServiceSnapshot s, IDictionary<string, ItemMemory> memory, ReconcileOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(memory);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var drafts = new Dictionary<string, Draft>(StringComparer.Ordinal);
+        Draft Get(string key, bool isMovie, int? tmdb, int? tvdb, int? season)
+        {
+            if (!drafts.TryGetValue(key, out var d))
+            {
+                d = new Draft(key, isMovie, tmdb, tvdb, season);
+                drafts[key] = d;
+            }
+
+            return d;
+        }
+
+        foreach (var r in s.Requests)
+        {
+            if (r.Is4k || r.Media is null || r.Status is not (SeerrRequestStatus.Pending or SeerrRequestStatus.Approved or SeerrRequestStatus.Completed))
+            {
+                continue;
+            }
+
+            if (r.Type == "movie" && r.Media.TmdbId is int tmdb)
+            {
+                Get(ItemKeys.Movie(tmdb), true, tmdb, null, null).Requests.Add(r);
+            }
+            else if (r.Type == "tv" && r.Media.TvdbId is int tvdb)
+            {
+                foreach (var season in r.Seasons.Where(x => x.SeasonNumber > 0))
+                {
+                    Get(ItemKeys.Season(tvdb, season.SeasonNumber), false, r.Media.TmdbId, tvdb, season.SeasonNumber).Requests.Add(r);
+                }
+            }
+        }
+
+        foreach (var rec in s.RadarrQueue)
+        {
+            if (rec.MovieId is int id && s.Movies.TryGetValue(id, out var movie))
+            {
+                Get(ItemKeys.Movie(movie.TmdbId), true, movie.TmdbId, null, null).Records.Add(rec);
+            }
+        }
+
+        foreach (var rec in s.SonarrQueue)
+        {
+            if (rec.SeriesId is int id && rec.SeasonNumber is int season && s.Series.TryGetValue(id, out var series))
+            {
+                Get(ItemKeys.Season(series.TvdbId, season), false, series.TmdbId, series.TvdbId, season).Records.Add(rec);
+            }
+        }
+
+        // Items the plugin followed that lost their live source (request now "available", queue done):
+        // they continue from memory until they are Ready and the retention is over.
+        foreach (var m in memory.Values)
+        {
+            if (!drafts.ContainsKey(m.Key) && m.Last is { } last)
+            {
+                Get(m.Key, last.IsMovie, last.TmdbId, last.TvdbId, last.SeasonNumber).FromMemoryOnly = true;
+            }
+        }
+
+        var items = new List<TrackedItem>();
+        var removed = new List<ItemMemory>();
+        foreach (var d in drafts.Values)
+        {
+            memory.TryGetValue(d.Key, out var mem);
+            var item = d.IsMovie ? BuildMovie(d, s, mem, options) : BuildSeason(d, s, mem, options);
+            if (item is null)
+            {
+                if (mem is not null)
+                {
+                    memory.Remove(d.Key);
+                    removed.Add(mem);
+                }
+
+                continue;
+            }
+
+            if (mem is null)
+            {
+                // First sight of something already finished: old content, not a download to follow.
+                if (d.Records.Count == 0 && item.Step >= Step.WaitingForJellyfin)
+                {
+                    continue;
+                }
+
+                mem = new ItemMemory { Key = d.Key, FirstSeen = s.Now, AlreadyInLibrary = item.AlreadyInLibrary };
+                memory[d.Key] = mem;
+                item = d.IsMovie ? BuildMovie(d, s, mem, options)! : BuildSeason(d, s, mem, options)!;
+            }
+
+            Remember(item, d, mem, s.Now);
+            if (item.Step == Step.Ready && mem.ReadyAt + options.ReadyRetention < s.Now)
+            {
+                memory.Remove(d.Key);
+                removed.Add(mem);
+                continue;
+            }
+
+            items.Add(item);
+        }
+
+        items.Sort(static (a, b) => a.FirstSeen.CompareTo(b.FirstSeen));
+        return new ReconcileResult(items, removed);
+    }
+
+    private static TrackedItem? BuildMovie(Draft d, ServiceSnapshot s, ItemMemory? mem, ReconcileOptions o)
+    {
+        var tmdb = d.TmdbId!.Value;
+        var movie = s.Movies.Values.FirstOrDefault(m => m.TmdbId == tmdb);
+        var pending = d.Requests.Count > 0 && d.Requests.All(r => r.Status == SeerrRequestStatus.Pending);
+        if (d.FromMemoryOnly && (movie is null || !movie.HasFile) && mem?.ReadyAt is null)
+        {
+            return null; // request removed or declined, or title deleted, before it finished
+        }
+
+        if (movie is null && d.Requests.Count == 0 && d.Records.Count == 0 && mem?.ReadyAt is null)
+        {
+            return null;
+        }
+
+        var item = NewItem(d, s, mem, ItemKeys.Movie(tmdb));
+        if (movie is not null)
+        {
+            item.Title = movie.Title;
+            item.Year = movie.Year > 0 ? movie.Year : item.Year;
+            item.ImdbId = movie.ImdbId;
+            item.ArrId = movie.Id;
+            item.RootFolder = movie.RootFolderPath;
+            item.QualityProfileId = movie.QualityProfileId;
+            item.ExpectedRelease = NextRelease(movie, s.Now) ?? item.ExpectedRelease;
+        }
+
+        item.AlreadyInLibrary = mem?.AlreadyInLibrary
+            ?? ((movie?.HasFile == true || s.InJellyfin.ContainsKey(item.Key)) && d.Records.Count > 0);
+
+        if (d.Records.Count > 0)
+        {
+            var best = d.Records.Select(r => FromDownload([r], s)).OrderByDescending(x => x.Step).First();
+            Apply(item, best);
+            item.Downloads = Refs(d.Records, s);
+            if (mem?.WaitingUntil is not null)
+            {
+                mem.WaitingUntil = null; // a release turned up early: back to the normal tabs
+            }
+        }
+        else if (movie?.HasFile == true && (mem is null || !mem.AlreadyInLibrary || mem.StepTimes.ContainsKey(Step.Grabbed)))
+        {
+            Imported(item, s, mem, o, s.InJellyfin.TryGetValue(item.Key, out var id) ? id : null);
+        }
+        else if (pending)
+        {
+            item.Step = Step.PendingApproval;
+        }
+        else if (mem?.WaitingUntil is { } until && until > s.Now)
+        {
+            item.Step = Step.WaitingForRelease;
+            item.RetryAt = until;
+        }
+        else if (movie is not null && !movie.IsAvailable)
+        {
+            item.Step = Step.WaitingForRelease;
+        }
+        else
+        {
+            Searching(item, mem, o, s.Now);
+        }
+
+        Unavailable(item, s, movie is null && d.Records.Count == 0 ? null : ServiceNames.Radarr);
+        return item;
+    }
+
+    private static TrackedItem? BuildSeason(Draft d, ServiceSnapshot s, ItemMemory? mem, ReconcileOptions o)
+    {
+        var tvdb = d.TvdbId!.Value;
+        var seasonNo = d.Season!.Value;
+        var series = s.Series.Values.FirstOrDefault(x => x.TvdbId == tvdb);
+        var pending = d.Requests.Count > 0 && d.Requests.All(r => r.Status == SeerrRequestStatus.Pending);
+        var all = series is not null && s.Episodes.TryGetValue(series.Id, out var eps)
+            ? eps.Where(e => e.SeasonNumber == seasonNo && e.EpisodeNumber > 0).OrderBy(e => e.EpisodeNumber).ToList()
+            : [];
+
+        // Which episodes this card is about: the whole season when requested, else those seen in the queue.
+        var queued = d.Records.Where(r => r.EpisodeId is not null).Select(r => r.EpisodeId!.Value).ToHashSet();
+        var followed = new HashSet<int>(mem?.Episodes ?? []);
+        foreach (var e in all.Where(e => queued.Contains(e.Id)))
+        {
+            followed.Add(e.EpisodeNumber);
+        }
+
+        var requested = d.Requests.Count > 0 || (mem?.Last is { ArrOnly: false });
+        var episodes = requested ? all : all.Where(e => followed.Contains(e.EpisodeNumber)).ToList();
+        if (series is null && d.Requests.Count == 0)
+        {
+            return null;
+        }
+
+        if (d.FromMemoryOnly && mem?.ReadyAt is null && !episodes.Any(e => e.HasFile))
+        {
+            return null;
+        }
+
+        var item = NewItem(d, s, mem, ItemKeys.Series(tvdb));
+        item.SeasonNumber = seasonNo;
+        if (series is not null)
+        {
+            item.Title = series.Title;
+            item.Year = series.Year > 0 ? series.Year : item.Year;
+            item.ImdbId = series.ImdbId;
+            item.ArrId = series.Id;
+            item.RootFolder = series.RootFolderPath;
+            item.QualityProfileId = series.QualityProfileId;
+            item.IsAnime = string.Equals(series.SeriesType, "anime", StringComparison.OrdinalIgnoreCase);
+        }
+
+        item.AlreadyInLibrary = mem?.AlreadyInLibrary
+            ?? (s.InJellyfin.ContainsKey(ItemKeys.Series(tvdb))
+                || (all.Any(e => e.HasFile) && d.Records.Count > 0)
+                || (series is not null && s.Episodes.TryGetValue(series.Id, out var every) && every.Any(e => e.SeasonNumber != seasonNo && e.HasFile)));
+
+        var states = new List<EpisodeState>();
+        var downloads = new List<Snapshot>();
+        foreach (var e in episodes)
+        {
+            var recs = d.Records.Where(r => r.EpisodeId == e.Id).ToList();
+            Step step;
+            double progress = 0;
+            if (recs.Count > 0)
+            {
+                var snap = FromDownload(recs, s);
+                downloads.Add(snap);
+                step = snap.Step;
+                progress = snap.Progress;
+            }
+            else if (e.HasFile)
+            {
+                step = s.InJellyfin.ContainsKey(ItemKeys.Episode(tvdb, seasonNo, e.EpisodeNumber)) ? Step.Ready : Step.WaitingForJellyfin;
+                progress = 1;
+            }
+            else if (e.AirDateUtc is null || e.AirDateUtc > s.Now || (mem?.WaitingUntil is { } u && u > s.Now))
+            {
+                step = Step.WaitingForRelease;
+            }
+            else
+            {
+                step = pending ? Step.PendingApproval : Step.Searching;
+            }
+
+            states.Add(new EpisodeState(e.EpisodeNumber, e.Title, step, progress, e.AirDateUtc));
+        }
+
+        if (series is null)
+        {
+            item.Step = pending ? Step.PendingApproval : Step.Searching; // Seerr has not sent it to Sonarr yet
+            Unavailable(item, s, null);
+            return item;
+        }
+
+        item.Episodes = states;
+        if (downloads.Count > 0 && mem?.WaitingUntil is not null)
+        {
+            mem.WaitingUntil = null;
+        }
+
+        var active = states.Where(x => x.Step is >= Step.Grabbed and <= Step.Importing).ToList();
+        if (active.Count > 0)
+        {
+            // The step most active episodes are in; on a tie the one furthest behind.
+            item.Step = active.GroupBy(x => x.Step).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key;
+            var unique = downloads.GroupBy(x => x.DownloadId).Select(g => g.First()).ToList();
+            item.TotalBytes = unique.Sum(x => x.TotalBytes);
+            item.LeftBytes = unique.Sum(x => x.LeftBytes);
+            item.Progress = item.TotalBytes > 0 ? 1 - ((double)item.LeftBytes / item.TotalBytes) : unique.Average(x => x.Progress);
+            item.Eta = unique.Max(x => x.Eta);
+            item.SlowUpdates = unique.Any(x => x.Slow);
+            item.Stalled = unique.All(x => x.Stalled);
+            var problem = unique.FirstOrDefault(x => x.Attention != AttentionReason.None);
+            if (problem is not null)
+            {
+                item.Attention = problem.Attention;
+                item.AttentionDetail = problem.Detail;
+            }
+
+            item.Downloads = Refs(d.Records, s);
+        }
+        else if (states.Count > 0 && states.All(x => x.Step == Step.PendingApproval || x.Step >= Step.WaitingForJellyfin) && states.Any(x => x.Step == Step.PendingApproval))
+        {
+            item.Step = Step.PendingApproval;
+        }
+        else if (states.Any(x => x.Step is Step.Searching or Step.PendingApproval))
+        {
+            item.Step = pending ? Step.PendingApproval : Step.Searching;
+            if (!pending)
+            {
+                Searching(item, mem, o, s.Now);
+            }
+        }
+        else if (states.Any(x => x.Step == Step.WaitingForRelease))
+        {
+            item.Step = Step.WaitingForRelease;
+            item.RetryAt = mem?.WaitingUntil is { } until && until > s.Now ? until : null;
+            item.ExpectedRelease = states.Where(x => x.Step == Step.WaitingForRelease && x.AirDate > s.Now).Min(x => x.AirDate);
+        }
+        else if (states.Count > 0)
+        {
+            var allIn = states.All(x => x.Step == Step.Ready);
+            Imported(item, s, mem, o, allIn ? (s.InJellyfin.TryGetValue(item.Key, out var sid) ? sid : Guid.Empty) : null);
+        }
+        else
+        {
+            item.Step = pending ? Step.PendingApproval : Step.Searching;
+        }
+
+        if (item.Attention == AttentionReason.None && mem?.FailedAt is not null && item.Step < Step.Grabbed && item.Step != Step.WaitingForRelease)
+        {
+            item.Attention = AttentionReason.DownloadFailed;
+            item.AttentionDetail = mem.FailureDetail;
+        }
+
+        Unavailable(item, s, ServiceNames.Sonarr);
+        return item;
+    }
+
+    private static TrackedItem NewItem(Draft d, ServiceSnapshot s, ItemMemory? mem, string titleKey)
+    {
+        var item = new TrackedItem
+        {
+            Key = d.Key,
+            IsMovie = d.IsMovie,
+            TmdbId = d.TmdbId ?? d.Requests.Select(r => r.Media?.TmdbId).FirstOrDefault(x => x is not null) ?? mem?.Last?.TmdbId,
+            TvdbId = d.TvdbId,
+            SeasonNumber = d.Season,
+            ArrOnly = d.Requests.Count == 0 && (mem?.Last?.ArrOnly ?? true),
+            FirstSeen = mem?.FirstSeen ?? s.Now,
+            ReadyAt = mem?.ReadyAt,
+            JellyfinItemId = mem?.JellyfinItemId,
+            Title = mem?.Last?.Title ?? string.Empty,
+            Year = mem?.Last?.Year,
+            PosterPath = mem?.Last?.PosterPath,
+        };
+
+        if (s.Titles.TryGetValue(titleKey, out var t))
+        {
+            item.Title = t.Title;
+            item.Year = t.Year ?? item.Year;
+            item.PosterPath = t.PosterPath ?? item.PosterPath;
+            item.ExpectedRelease = t.ReleaseDate > s.Now ? t.ReleaseDate : null;
+        }
+
+        item.SeerrRequestIds = d.Requests.Select(r => r.Id).Distinct().Order().ToList();
+        var requesters = d.Requests
+            .Where(r => r.RequestedBy is not null)
+            .Select(r => new Requester(ParseUserId(r.RequestedBy!.JellyfinUserId), r.RequestedBy.DisplayName))
+            .Distinct()
+            .ToList();
+        item.Requesters = requesters.Count > 0 ? requesters : mem?.Last?.Requesters ?? [];
+        if (d.Requests.Count == 0 && mem?.Last is { ArrOnly: false } last)
+        {
+            item.ArrOnly = false;
+            item.SeerrRequestIds = last.SeerrRequestIds;
+        }
+
+        return item;
+    }
+
+    private static void Imported(TrackedItem item, ServiceSnapshot s, ItemMemory? mem, ReconcileOptions o, Guid? jellyfinId)
+    {
+        var importedAt = mem?.ImportedAt ?? s.Now;
+        if (mem is not null)
+        {
+            mem.ImportedAt ??= s.Now;
+        }
+
+        if (jellyfinId is not null || mem?.JellyfinItemId is not null)
+        {
+            item.Step = Step.Ready;
+            item.JellyfinItemId = jellyfinId is { } g && g != Guid.Empty ? g : mem?.JellyfinItemId;
+            item.Progress = 1;
+            return;
+        }
+
+        item.Step = Step.WaitingForJellyfin;
+        item.Progress = 1;
+        if (s.Now - importedAt > o.JellyfinTimeout)
+        {
+            item.Attention = AttentionReason.NotInJellyfin;
+        }
+    }
+
+    private static void Searching(TrackedItem item, ItemMemory? mem, ReconcileOptions o, DateTimeOffset now)
+    {
+        item.Step = Step.Searching;
+        if (mem?.FailedAt is not null)
+        {
+            item.Attention = AttentionReason.DownloadFailed;
+            item.AttentionDetail = mem.FailureDetail;
+        }
+        else if (mem is not null && mem.StepTimes.TryGetValue(Step.Searching, out var since) && now - since > o.NoReleaseAfter)
+        {
+            item.Attention = AttentionReason.NoReleaseFound;
+        }
+    }
+
+    private static void Apply(TrackedItem item, Snapshot d)
+    {
+        item.Step = d.Step;
+        item.Progress = d.Progress;
+        item.TotalBytes = d.TotalBytes;
+        item.LeftBytes = d.LeftBytes;
+        item.Eta = d.Eta;
+        item.SlowUpdates = d.Slow;
+        item.Stalled = d.Stalled;
+        item.Attention = d.Attention;
+        item.AttentionDetail = d.Detail;
+    }
+
+    /// <summary>One download's state from its arr queue record(s) and, when the plugin reads that client, the client job.</summary>
+    private static Snapshot FromDownload(List<ArrQueueRecord> recs, ServiceSnapshot s)
+    {
+        var rec = recs[0];
+        var id = ClientDownloadMapper.Key(rec.DownloadId ?? string.Empty);
+        s.Jobs.TryGetValue(id, out var job);
+        var tracked = rec.TrackedDownloadState ?? string.Empty;
+        var status = rec.Status ?? string.Empty;
+        var detail = Messages(rec);
+
+        if (tracked is "failed" or "failedPending" || status == "failed" || job?.Phase == ClientPhase.Failed)
+        {
+            return new Snapshot(id, Step.Downloading, job?.Progress ?? 0, (long)rec.Size, (long)rec.Sizeleft, null, false, false,
+                AttentionReason.DownloadFailed, job?.Detail ?? detail);
+        }
+
+        if (tracked == "importBlocked")
+        {
+            return new Snapshot(id, Step.Importing, 1, (long)rec.Size, 0, null, false, false, AttentionReason.ImportBlocked, detail);
+        }
+
+        if (tracked is "importPending" or "importing" or "imported")
+        {
+            return new Snapshot(id, Step.Importing, 1, (long)rec.Size, 0, null, false, false, AttentionReason.None, null);
+        }
+
+        if (job is not null)
+        {
+            var step = job.Phase switch
+            {
+                ClientPhase.Queued => Step.Grabbed,
+                ClientPhase.Downloading or ClientPhase.Stalled => Step.Downloading,
+                ClientPhase.Paused => Step.Paused,
+                ClientPhase.Verifying => Step.Verifying,
+                ClientPhase.Repairing => Step.Repairing,
+                ClientPhase.Unpacking => Step.Unpacking,
+                _ => Step.Importing, // Moving, Completed
+            };
+            var downloading = step is Step.Downloading or Step.Paused or Step.Grabbed;
+            return new Snapshot(id, step, job.Progress, job.TotalBytes, downloading ? job.LeftBytes : 0, job.Eta, false,
+                job.Phase == ClientPhase.Stalled, AttentionReason.None, null);
+        }
+
+        // A client the plugin does not read (or not configured): the arr queue only, about once a minute.
+        var size = (long)rec.Size;
+        var left = (long)rec.Sizeleft;
+        var fromQueue = status switch
+        {
+            "paused" => Step.Paused,
+            "queued" or "delay" or "downloadClientUnavailable" => Step.Grabbed,
+            "completed" => Step.Importing,
+            _ => Step.Downloading,
+        };
+        return new Snapshot(id, fromQueue, size > 0 ? Math.Clamp(1 - ((double)left / size), 0, 1) : 0, size, left,
+            ClientDownloadMapper.ParseClock(rec.Timeleft), true, false, AttentionReason.None, null);
+    }
+
+    private static List<DownloadRef> Refs(IEnumerable<ArrQueueRecord> recs, ServiceSnapshot s) => recs
+        .GroupBy(r => ClientDownloadMapper.Key(r.DownloadId ?? string.Empty))
+        .Select(g =>
+        {
+            var r = g.First();
+            s.Jobs.TryGetValue(g.Key, out var job);
+            return new DownloadRef(g.Key, job?.Client ?? GuessClient(r), r.DownloadClient, g.Select(x => x.Id).ToList(), r.Title, r.Indexer, r.Protocol);
+        })
+        .ToList();
+
+    private static ClientKind? GuessClient(ArrQueueRecord r) => r.Protocol switch
+    {
+        "usenet" => ClientKind.Sabnzbd,
+        "torrent" => ClientKind.QBittorrent,
+        _ => null,
+    };
+
+    private static void Unavailable(TrackedItem item, ServiceSnapshot s, string? arr)
+    {
+        if (item.Attention != AttentionReason.None || item.Step >= Step.Ready)
+        {
+            return;
+        }
+
+        if (arr is not null && s.Unavailable.Contains(arr))
+        {
+            item.Attention = AttentionReason.ArrUnavailable;
+            item.AttentionDetail = arr;
+            return;
+        }
+
+        foreach (var dl in item.Downloads)
+        {
+            var name = dl.Client switch
+            {
+                ClientKind.Sabnzbd => ServiceNames.Sabnzbd,
+                ClientKind.QBittorrent => ServiceNames.QBittorrent,
+                _ => null,
+            };
+            if (name is not null && s.Unavailable.Contains(name) && item.Step < Step.Importing)
+            {
+                item.Attention = AttentionReason.ClientUnavailable;
+                item.AttentionDetail = name;
+                return;
+            }
+        }
+    }
+
+    private static void Remember(TrackedItem item, Draft d, ItemMemory mem, DateTimeOffset now)
+    {
+        if (!mem.StepTimes.ContainsKey(item.Step))
+        {
+            mem.StepTimes[item.Step] = now;
+        }
+
+        foreach (var dl in item.Downloads)
+        {
+            if (mem.DownloadIdsSeen.Add(dl.DownloadId) && item.Attention != AttentionReason.DownloadFailed)
+            {
+                mem.FailedAt = null; // a new download started: the old failure is over
+                mem.FailureDetail = null;
+            }
+        }
+
+        if (item.Attention == AttentionReason.DownloadFailed && d.Records.Count > 0)
+        {
+            mem.FailedAt ??= now;
+            mem.FailureDetail = item.AttentionDetail;
+        }
+
+        if (item.Step == Step.Ready)
+        {
+            mem.ReadyAt ??= now;
+            mem.JellyfinItemId ??= item.JellyfinItemId;
+            item.ReadyAt = mem.ReadyAt;
+        }
+
+        foreach (var e in item.Episodes)
+        {
+            mem.Episodes.Add(e.EpisodeNumber);
+        }
+
+        if (item.Attention == AttentionReason.None)
+        {
+            mem.AttentionAlerted = AttentionReason.None;
+        }
+
+        item.FirstSeen = mem.FirstSeen;
+        item.RetryAt ??= mem.WaitingUntil > now ? mem.WaitingUntil : null;
+        mem.Last = item;
+    }
+
+    private static DateTimeOffset? NextRelease(RadarrMovie m, DateTimeOffset now) =>
+        new[] { m.DigitalRelease, m.PhysicalRelease, m.InCinemas }.Where(x => x > now).Min();
+
+    private static string? Messages(ArrQueueRecord r)
+    {
+        var parts = r.StatusMessages.SelectMany(m => m.Messages.Count > 0 ? m.Messages : [m.Title ?? string.Empty])
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct()
+            .ToList();
+        if (!string.IsNullOrWhiteSpace(r.ErrorMessage))
+        {
+            parts.Insert(0, r.ErrorMessage);
+        }
+
+        return parts.Count > 0 ? string.Join(" · ", parts) : null;
+    }
+
+    private static Guid? ParseUserId(string? id) =>
+        Guid.TryParseExact(id, "N", out var g) || Guid.TryParse(id, CultureInfo.InvariantCulture, out g) ? g : null;
+
+    private sealed record Snapshot(
+        string DownloadId,
+        Step Step,
+        double Progress,
+        long TotalBytes,
+        long LeftBytes,
+        TimeSpan? Eta,
+        bool Slow,
+        bool Stalled,
+        AttentionReason Attention,
+        string? Detail);
+
+    private sealed class Draft(string key, bool isMovie, int? tmdb, int? tvdb, int? season)
+    {
+        public string Key { get; } = key;
+
+        public bool IsMovie { get; } = isMovie;
+
+        public int? TmdbId { get; } = tmdb;
+
+        public int? TvdbId { get; } = tvdb;
+
+        public int? Season { get; } = season;
+
+        public List<SeerrRequest> Requests { get; } = [];
+
+        public List<ArrQueueRecord> Records { get; } = [];
+
+        public bool FromMemoryOnly { get; set; }
+    }
+}
