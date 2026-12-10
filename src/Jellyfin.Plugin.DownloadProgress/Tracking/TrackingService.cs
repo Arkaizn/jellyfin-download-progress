@@ -64,6 +64,9 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
     /// <summary>Gets the number of full reads done (diagnostics and tests).</summary>
     public long FullReads { get; private set; }
 
+    /// <summary>Gets a value indicating whether the last full read reached every configured service (cleanup needs that).</summary>
+    public bool LastFullReadComplete { get; private set; }
+
     /// <summary>Gets the number of client-only reads done.</summary>
     public long ClientReads { get; private set; }
 
@@ -202,6 +205,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
         if (full)
         {
             FullReads++;
+            LastFullReadComplete = snapshot.Unavailable.Count == 0;
         }
         else
         {

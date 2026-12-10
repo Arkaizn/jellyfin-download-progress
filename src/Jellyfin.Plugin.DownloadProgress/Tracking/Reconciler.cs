@@ -604,6 +604,7 @@ public static class Reconciler
         }
 
         item.FirstSeen = mem.FirstSeen;
+        item.PlaceholderPath = mem.PlaceholderPath;
         item.RetryAt ??= mem.WaitingUntil > now ? mem.WaitingUntil : null;
         mem.Last = item;
     }

@@ -36,6 +36,14 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Tracking.ViewerRegistry>();
         serviceCollection.AddSingleton<Tracking.TrackingService>();
         serviceCollection.AddSingleton<Tracking.AdminActions>();
+        serviceCollection.AddSingleton<Placeholders.PlaceholderMarker>();
+        serviceCollection.AddSingleton<Placeholders.PlaceholderWriter>();
+        serviceCollection.AddSingleton<Placeholders.PlaceholderManager>();
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<Placeholders.PlaceholderManager>());
+        serviceCollection
+            .AddHttpClient(Placeholders.PlaceholderWriter.PosterClientName, c => c.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Tracking.TrackingService>());
         serviceCollection.AddSingleton<Webhooks.IWebhookSink>(sp => sp.GetRequiredService<Tracking.TrackingService>());
     }

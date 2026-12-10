@@ -1,0 +1,219 @@
+using System.Collections.Concurrent;
+using Jellyfin.Plugin.DownloadProgress.Configuration;
+using Jellyfin.Plugin.DownloadProgress.Tracking;
+using MediaBrowser.Controller.Library;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.DownloadProgress.Placeholders;
+
+/// <summary>
+/// Creates and removes placeholders after each reconcile, and refreshes only the affected folders. Runs on its
+/// own worker so the tracking loop never waits for disk or library work.
+/// </summary>
+public sealed class PlaceholderManager : IHostedService, IDisposable
+{
+    private static readonly TimeSpan RealRefreshEvery = TimeSpan.FromSeconds(60);
+
+    private readonly TrackingService _tracking;
+    private readonly PlaceholderWriter _writer;
+    private readonly TargetedRefresh _refresh;
+    private readonly ILibraryManager _library;
+    private readonly IConfigProvider _config;
+    private readonly TimeProvider _time;
+    private readonly ILogger<PlaceholderManager> _logger;
+    private readonly SemaphoreSlim _signal = new(0);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _realRefreshed = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _problems = new(StringComparer.Ordinal);
+    private ReconcileResult? _latest;
+    private CancellationTokenSource? _stop;
+    private Task? _worker;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PlaceholderManager"/> class.
+    /// </summary>
+    /// <param name="tracking">Tracking.</param>
+    /// <param name="writer">Writer.</param>
+    /// <param name="refresh">Targeted refresh.</param>
+    /// <param name="library">Library manager.</param>
+    /// <param name="config">Configuration.</param>
+    /// <param name="time">Clock.</param>
+    /// <param name="logger">Logger.</param>
+    public PlaceholderManager(TrackingService tracking, PlaceholderWriter writer, TargetedRefresh refresh, ILibraryManager library,
+        IConfigProvider config, TimeProvider time, ILogger<PlaceholderManager> logger)
+    {
+        _tracking = tracking;
+        _writer = writer;
+        _refresh = refresh;
+        _library = library;
+        _config = config;
+        _time = time;
+        _logger = logger;
+    }
+
+    /// <summary>Gets folders that held files the plugin did not write (shown to admins).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Problems => _problems;
+
+    /// <inheritdoc />
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        _tracking.Reconciled += OnReconciled;
+        _library.ItemAdded += OnItemAdded;
+        _stop = new CancellationTokenSource();
+        _worker = Task.Run(() => WorkAsync(_stop.Token), CancellationToken.None);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _tracking.Reconciled -= OnReconciled;
+        _library.ItemAdded -= OnItemAdded;
+        if (_stop is not null && _worker is not null)
+        {
+            await _stop.CancelAsync().ConfigureAwait(false);
+            try
+            {
+                await _worker.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _stop?.Dispose();
+        _signal.Dispose();
+    }
+
+    /// <summary>Whether a folder is one of the paths of a Jellyfin library.</summary>
+    /// <param name="folder">Folder.</param>
+    /// <returns>True when registered.</returns>
+    public bool IsRegistered(string folder)
+    {
+        var f = Path.TrimEndingDirectorySeparator(folder);
+        return _library.GetVirtualFolders().Any(v => v.Locations.Any(l => Path.TrimEndingDirectorySeparator(l) == f));
+    }
+
+    /// <summary>Removes a placeholder now (cleanup task and orphans).</summary>
+    /// <param name="root">Placeholder root.</param>
+    /// <param name="folder">Folder.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Whether it is gone.</returns>
+    public async Task<bool> RemoveAsync(string root, string folder, CancellationToken cancellationToken)
+    {
+        var result = _writer.Delete(root, folder);
+        if (result.Unknown.Count > 0)
+        {
+            _problems[folder] = result.Unknown;
+        }
+        else
+        {
+            _problems.TryRemove(folder, out _);
+        }
+
+        if (result.Deleted)
+        {
+            await _refresh.RefreshAsync(Path.GetDirectoryName(folder)!, cancellationToken).ConfigureAwait(false);
+        }
+
+        return result.Deleted;
+    }
+
+    private void OnReconciled(object? sender, ReconcileResult e)
+    {
+        Volatile.Write(ref _latest, e);
+        if (_signal.CurrentCount == 0)
+        {
+            _signal.Release();
+        }
+    }
+
+    private void OnItemAdded(object? sender, ItemChangeEventArgs e)
+    {
+        // A real title may have appeared: look again soon if anything waits for Jellyfin.
+        if (_tracking.Current.Items.Any(i => i.Step == Step.WaitingForJellyfin))
+        {
+            _tracking.RequestFullRead();
+        }
+    }
+
+    private async Task WorkAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await _signal.WaitAsync(ct).ConfigureAwait(false);
+                var result = Volatile.Read(ref _latest);
+                if (result is not null)
+                {
+                    await ApplyAsync(result, ct).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Placeholder update failed");
+            }
+        }
+    }
+
+    private async Task ApplyAsync(ReconcileResult result, CancellationToken ct)
+    {
+        var config = _config.Current;
+        var root = config.PlaceholderRoot;
+        var now = _time.GetUtcNow();
+        var plan = PlaceholderPlanner.Plan(result, config, IsRegistered, now);
+
+        foreach (var (key, folder) in plan.Delete)
+        {
+            if (string.IsNullOrEmpty(root))
+            {
+                break;
+            }
+
+            if (await RemoveAsync(root, folder, ct).ConfigureAwait(false))
+            {
+                _tracking.UpdateMemory(key, m => m.PlaceholderPath = null, readAgain: false);
+                _logger.LogInformation("Placeholder removed for {Key}", key);
+            }
+        }
+
+        foreach (var (item, libraryFolder) in plan.Create)
+        {
+            var folder = await _writer.WriteAsync(root, libraryFolder, item, ct).ConfigureAwait(false);
+            if (folder is null)
+            {
+                continue;
+            }
+
+            _tracking.UpdateMemory(item.Key, m => m.PlaceholderPath = folder, readAgain: false);
+            await _refresh.RefreshAsync(folder, ct).ConfigureAwait(false);
+            _logger.LogInformation("Placeholder created for {Key}", item.Key);
+        }
+
+        foreach (var (key, path) in plan.RefreshReal)
+        {
+            if (_realRefreshed.TryGetValue(key, out var last) && now - last < RealRefreshEvery)
+            {
+                continue;
+            }
+
+            _realRefreshed[key] = now;
+            await _refresh.RefreshAsync(path, ct).ConfigureAwait(false);
+            _tracking.RequestFullRead();
+        }
+
+        foreach (var key in _realRefreshed.Keys.Where(k => plan.RefreshReal.All(r => r.Key != k)).ToList())
+        {
+            _realRefreshed.TryRemove(key, out _);
+        }
+    }
+}

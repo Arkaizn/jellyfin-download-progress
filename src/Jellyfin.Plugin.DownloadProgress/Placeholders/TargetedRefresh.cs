@@ -67,11 +67,16 @@ public sealed class TargetedRefresh : IDisposable
             await folder.ValidateChildren(new Progress<double>(), Options(), recursive: false, allowRemoveRoot: false, cancellationToken)
                 .ConfigureAwait(false);
 
-            if (!string.Equals(folder.Path, target, StringComparison.Ordinal)
-                && _library.FindByPath(target, isFolder: true) is Folder created)
+            // The target lay below the known folder: validate the new child on the way to it, fully, so a new
+            // series folder brings its seasons and episodes along.
+            if (!string.Equals(folder.Path, target, StringComparison.Ordinal))
             {
-                await created.ValidateChildren(new Progress<double>(), Options(), recursive: true, allowRemoveRoot: false, cancellationToken)
-                    .ConfigureAwait(false);
+                var child = ChildOnTheWay(folder.Path, target);
+                if (child is not null && _library.FindByPath(child, isFolder: true) is Folder created)
+                {
+                    await created.ValidateChildren(new Progress<double>(), Options(), recursive: true, allowRemoveRoot: false, cancellationToken)
+                        .ConfigureAwait(false);
+                }
             }
 
             _logger.LogInformation("Refreshed {Folder} for {Path} in {Ms} ms", folder.Path, target, sw.ElapsedMilliseconds);
@@ -81,6 +86,23 @@ public sealed class TargetedRefresh : IDisposable
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>The direct child of <paramref name="parent"/> that leads to <paramref name="target"/>.</summary>
+    /// <param name="parent">Known folder.</param>
+    /// <param name="target">Target below it.</param>
+    /// <returns>The child path or null.</returns>
+    internal static string? ChildOnTheWay(string parent, string target)
+    {
+        var p = Path.TrimEndingDirectorySeparator(parent);
+        if (!target.StartsWith(p + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var rest = target[(p.Length + 1)..];
+        var cut = rest.IndexOf(Path.DirectorySeparatorChar, StringComparison.Ordinal);
+        return Path.Combine(p, cut < 0 ? rest : rest[..cut]);
     }
 
     private MetadataRefreshOptions Options() => new(new DirectoryService(_fileSystem))

@@ -6,12 +6,14 @@ Usage: python3 -I test/e2e/configure_plugin.py
 from __future__ import annotations
 
 import json
+import urllib.parse
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "stack" / "lib"))
 from stack import (  # noqa: E402
-    AUTH_CLIENT, JELLYFIN, Client, HttpError, arr_api_key, jellyfin_admin, jellyfin_login, load_env,
+    AUTH_CLIENT, JELLYFIN, Client, HttpError, arr_api_key, jellyfin_admin, jellyfin_login, load_env, radarr,
+    seerr_admin, sonarr,
 )
 
 BASE = "/DownloadProgress/Admin"
@@ -82,6 +84,37 @@ def main() -> int:
             check(False, f"admin {path} refused")
         except HttpError as e:
             check(e.status in (400, 404), f"admin {path} refused -> {e.status}")
+
+    # Placeholder folder in every library (the one-click step of the settings page).
+    for lib in admin.get(BASE + "/Libraries")["Libraries"]:
+        r = admin.post(f"{BASE}/Libraries/{urllib.parse.quote(lib['Name'])}/AddPlaceholderFolder")
+        check(r["Ok"], f"placeholder folder in {lib['Name']}: {r['Path']}")
+    check(all(l["HasPlaceholderFolder"] for l in admin.get(BASE + "/Libraries")["Libraries"]), "every library has its placeholder folder")
+
+    # Webhooks from Radarr, Sonarr (basic auth) and Seerr (bearer) to the plugin.
+    secret = admin.get(BASE + "/Settings")["InboundWebhookSecret"]
+    hook = "http://jellyfin:8096/DownloadProgress/Webhook/"
+    for name, app in (("radarr", radarr()), ("sonarr", sonarr())):
+        for old in [n for n in app.get("/api/v3/notification") if n["name"] == "Download Progress"]:
+            app.delete(f"/api/v3/notification/{old['id']}")
+        schema = next(x for x in app.get("/api/v3/notification/schema") if x["implementation"] == "Webhook")
+        values = {"url": hook + name, "method": 1, "username": "jdp", "password": secret}
+        for f in schema["fields"]:
+            if f["name"] in values:
+                f["value"] = values[f["name"]]
+        for k in list(schema):
+            if k.startswith("on") and isinstance(schema[k], bool) and schema.get("supports" + k[0].upper() + k[1:], True):
+                schema[k] = True
+        schema["name"] = "Download Progress"
+        app.post("/api/v3/notification", schema)
+        check(True, f"{name} webhook to the plugin")
+    seerr = seerr_admin()
+    cfg = seerr.get("/api/v1/settings/notifications/webhook")
+    cfg["enabled"] = True
+    cfg["types"] = 2 + 4 + 8 + 16 + 64 + 128  # pending, approved, available, failed, declined, auto-approved
+    cfg["options"] = dict(cfg["options"], webhookUrl=hook + "seerr", authHeader=f"Bearer {secret}")
+    seerr.post("/api/v1/settings/notifications/webhook", cfg)
+    check(True, "seerr webhook to the plugin")
 
     print(f"\n{len(failures)} failure(s)")
     return 1 if failures else 0

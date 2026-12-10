@@ -107,6 +107,9 @@ public sealed class TrackedItem
     /// <summary>Gets or sets the real Jellyfin item, once found.</summary>
     public Guid? JellyfinItemId { get; set; }
 
+    /// <summary>Gets or sets the placeholder folder, when one exists.</summary>
+    public string? PlaceholderPath { get; set; }
+
     /// <summary>Gets or sets when the plugin first saw it.</summary>
     public DateTimeOffset FirstSeen { get; set; }
 

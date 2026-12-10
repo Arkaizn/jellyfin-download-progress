@@ -5,6 +5,9 @@ using MediaBrowser.Common.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Configuration;
+using Jellyfin.Plugin.DownloadProgress.Placeholders;
 
 namespace Jellyfin.Plugin.DownloadProgress.Api;
 
@@ -37,6 +40,61 @@ public class AdminSettingsController : ControllerBase
         _secrets = secrets;
         _tester = tester;
         _http = http;
+    }
+
+    /// <summary>Lists the Jellyfin libraries and whether each mapped library already has its placeholder folder.</summary>
+    /// <param name="library">Library manager.</param>
+    /// <returns>Libraries.</returns>
+    [HttpGet("Libraries")]
+    public ActionResult<object> GetLibraries([FromServices] ILibraryManager library)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        var root = _config.Current.PlaceholderRoot;
+        return new
+        {
+            Libraries = library.GetVirtualFolders().Select(v => new
+            {
+                v.Name,
+                v.CollectionType,
+                Locations = v.Locations,
+                PlaceholderFolder = string.IsNullOrEmpty(root) ? null : PlaceholderPaths.LibraryFolder(root, v.Name),
+                HasPlaceholderFolder = !string.IsNullOrEmpty(root)
+                    && v.Locations.Any(l => Path.TrimEndingDirectorySeparator(l) == PlaceholderPaths.LibraryFolder(root, v.Name)),
+            }).ToList(),
+        };
+    }
+
+    /// <summary>Adds the plugin's placeholder folder for one library to that library (the one-click step).</summary>
+    /// <param name="name">Library name, as listed.</param>
+    /// <param name="library">Library manager.</param>
+    /// <returns>Done or the reason.</returns>
+    [HttpPost("Libraries/{name}/AddPlaceholderFolder")]
+    public ActionResult<object> AddPlaceholderFolder([FromRoute] string name, [FromServices] ILibraryManager library)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        var root = _config.Current.PlaceholderRoot;
+        if (string.IsNullOrEmpty(root))
+        {
+            return Error("Set the placeholder folder first.");
+        }
+
+        var folder = library.GetVirtualFolders().FirstOrDefault(v => v.Name == name);
+        if (folder is null)
+        {
+            return Error("Unknown library.");
+        }
+
+        var path = PlaceholderPaths.LibraryFolder(root, folder.Name);
+        if (folder.Locations.Any(l => Path.TrimEndingDirectorySeparator(l) == path))
+        {
+            return new { Ok = true, Path = path };
+        }
+
+        // Jellyfin skips empty folders when a path is added (docs/research/002), so the folder gets a keep file.
+        Directory.CreateDirectory(path);
+        System.IO.File.WriteAllText(Path.Combine(path, PlaceholderPaths.KeepFile), "Download Progress placeholders. Safe to delete together with this folder.\n");
+        library.AddMediaPath(folder.Name, new MediaPathInfo(path));
+        return new { Ok = true, Path = path };
     }
 
     private BadRequestObjectResult Error(string message) => BadRequest(new { errors = new List<string> { message } });

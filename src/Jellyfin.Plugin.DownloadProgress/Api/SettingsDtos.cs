@@ -180,6 +180,23 @@ public sealed class SettingsUpdateDto
         {
             errors.Add("The placeholder folder must be an absolute path.");
         }
+        else if (updated.PlaceholderRoot.Length > 0)
+        {
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(updated.PlaceholderRoot));
+            if (root.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Length < 2)
+            {
+                errors.Add("The placeholder folder must be a dedicated folder at least two levels deep, for example /data/placeholders.");
+            }
+
+            foreach (var media in updated.LibraryMappings.Select(m => m.JellyfinPath).Where(p => Path.IsPathFullyQualified(p ?? string.Empty)))
+            {
+                if (Placeholders.LibraryIndex.IsUnder(root, media) || Placeholders.LibraryIndex.IsUnder(media, root))
+                {
+                    errors.Add("The placeholder folder must not be inside a media folder, and no media folder may be inside it.");
+                    break;
+                }
+            }
+        }
 
         foreach (var m in updated.LibraryMappings)
         {

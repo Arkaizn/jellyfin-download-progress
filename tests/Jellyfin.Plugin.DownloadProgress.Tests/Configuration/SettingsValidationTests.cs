@@ -69,4 +69,21 @@ public class SettingsValidationTests
         Assert.Null(SecretRules.Validate(SecretName.GenericWebhookUrl, "https://ntfy.example.test/topic", config));
         Assert.NotNull(SecretRules.Validate(SecretName.GenericWebhookUrl, "https://other.example.test/topic", config));
     }
+
+    [Theory]
+    [InlineData("/data/placeholders", true)]
+    [InlineData("/placeholders", false)]
+    [InlineData("/", false)]
+    [InlineData("/data/movies/placeholders", false)]
+    [InlineData("/data", false)]
+    [InlineData("placeholders", false)]
+    public void Placeholder_folder_never_overlaps_media(string root, bool valid)
+    {
+        var update = new SettingsUpdateDto
+        {
+            PlaceholderRoot = root,
+            LibraryMappings = [new LibraryMapping { Source = "radarr", RootFolder = "/media/movies", JellyfinPath = "/data/movies", LibraryName = "Movies" }],
+        };
+        Assert.Equal(valid, update.ApplyTo(new PluginConfiguration(), out _).Count == 0);
+    }
 }
