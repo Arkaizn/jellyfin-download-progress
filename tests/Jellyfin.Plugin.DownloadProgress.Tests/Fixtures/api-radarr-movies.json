@@ -1,0 +1,1176 @@
+[
+ {
+  "title": "Big Buck Bunny",
+  "originalTitle": "Big Buck Bunny",
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  },
+  "alternateTitles": [
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 1,
+    "title": "El gran conejo",
+    "id": 1
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 1,
+    "title": "Peach Open Movie Project",
+    "id": 2
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 1,
+    "title": "Big Buck Bunny (Short 2008)",
+    "id": 3
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 1,
+    "title": "\u0411\u043e\u043b\u044c\u0448\u043e\u0439 \u043a\u0440\u043e\u043b\u0438\u043a",
+    "id": 4
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 1,
+    "title": "\u0411\u043e\u043b\u044c\u0448\u043e\u0439 \u043a\u0440\u043e\u043b\u0438\u043a \u0411\u0430\u043a",
+    "id": 5
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 1,
+    "title": "\u0412\u0435\u043b\u0438\u043a\u0438\u0439 \u0411\u0430\u043a",
+    "id": 6
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 1,
+    "title": "Zeka veliki bak",
+    "id": 7
+   }
+  ],
+  "secondaryYearSourceId": 0,
+  "sortTitle": "big buck bunny",
+  "sizeOnDisk": 3562464,
+  "status": "released",
+  "overview": "Follow a day of the life of Big Buck Bunny when he meets three bullying rodents: Frank, Rinky, and Gamera. The rodents amuse themselves by harassing helpless creatures by throwing fruits, nuts and rocks at them. After the deaths of two of Bunny's favorite butterflies, and an offensive attack on Bunny himself, Bunny sets aside his gentle nature and orchestrates a complex plan for revenge.",
+  "inCinemas": "2008-04-10T00:00:00Z",
+  "digitalRelease": "2008-04-10T00:00:00Z",
+  "releaseDate": "2008-04-10T00:00:00Z",
+  "images": [
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/1/poster.jpg?h=575804ada86e356966a7",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/i9jJzvoXET4D9pOkoEwncSdNNER.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/1/fanart.jpg?h=a54364feca427354955c",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/xtdybjRRZ15mCrPOvEld305myys.jpg"
+   }
+  ],
+  "website": "https://peach.blender.org/",
+  "year": 2008,
+  "youTubeTrailerId": "yUQM7H4Swgw",
+  "studio": "Blender Foundation",
+  "path": "/data/movies/Big Buck Bunny (2008)",
+  "qualityProfileId": 1,
+  "hasFile": true,
+  "movieFileId": 1,
+  "monitored": true,
+  "minimumAvailability": "released",
+  "isAvailable": true,
+  "folderName": "/data/movies/Big Buck Bunny (2008)",
+  "runtime": 8,
+  "cleanTitle": "bigbuckbunny",
+  "imdbId": "tt1254207",
+  "tmdbId": 10378,
+  "titleSlug": "10378",
+  "rootFolderPath": "/data/movies",
+  "certification": "G",
+  "genres": [
+   "Animation",
+   "Comedy",
+   "Family"
+  ],
+  "keywords": [
+   "blender",
+   "bunny",
+   "conejo",
+   "hilarious",
+   "mobbing",
+   "open source",
+   "repayment",
+   "revenge",
+   "short film",
+   "squirrel"
+  ],
+  "tags": [],
+  "added": "2026-12-10T20:14:32Z",
+  "ratings": {
+   "imdb": {
+    "votes": 2269,
+    "value": 6.4,
+    "type": "user"
+   },
+   "tmdb": {
+    "votes": 203,
+    "value": 6.473,
+    "type": "user"
+   },
+   "trakt": {
+    "votes": 329,
+    "value": 7.04863,
+    "type": "user"
+   }
+  },
+  "movieFile": {
+   "movieId": 1,
+   "relativePath": "Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "path": "/data/movies/Big Buck Bunny (2008)/Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "size": 3562464,
+   "dateAdded": "2026-12-10T20:23:04Z",
+   "releaseGroup": "JDPTEST",
+   "edition": "",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "indexerFlags": 0,
+   "mediaInfo": {
+    "audioBitrate": 0,
+    "audioChannels": 2,
+    "audioCodec": "AAC",
+    "audioLanguages": "und",
+    "audioStreamCount": 1,
+    "videoBitDepth": 8,
+    "videoBitrate": 0,
+    "videoCodec": "x264",
+    "videoFps": 2,
+    "videoDynamicRange": "",
+    "videoDynamicRangeType": "",
+    "resolution": "640x360",
+    "runTime": "1:30:00",
+    "scanType": "Progressive",
+    "subtitles": "",
+    "audioStreams": [
+     {
+      "codec": "AAC",
+      "profile": "LC",
+      "bitrate": 0,
+      "channels": 2,
+      "channelPositions": "stereo",
+      "language": "und"
+     }
+    ],
+    "subtitleStreams": []
+   },
+   "originalFilePath": "Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST/Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "qualityCutoffNotMet": false,
+   "id": 1
+  },
+  "popularity": 2.2048,
+  "statistics": {
+   "movieFileCount": 1,
+   "sizeOnDisk": 3562464,
+   "releaseGroups": [
+    "JDPTEST"
+   ],
+   "movieFileQualities": [
+    {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    }
+   ]
+  },
+  "id": 1
+ },
+ {
+  "title": "Sintel",
+  "originalTitle": "Sintel",
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  },
+  "alternateTitles": [
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 2,
+    "title": "Sintel - Hiillos",
+    "id": 8
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 2,
+    "title": "Durian Open Movie Project",
+    "id": 9
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 2,
+    "title": "\u8f9b\u7279\u5c14",
+    "id": 10
+   }
+  ],
+  "secondaryYearSourceId": 0,
+  "sortTitle": "sintel",
+  "sizeOnDisk": 3449969,
+  "status": "released",
+  "overview": "A wandering warrior finds an unlikely friend in the form of a young dragon. The two develop a close bond, until one day the dragon is snatched away. She then sets out on a relentless quest to reclaim her friend, finding in the end that her quest exacts a far greater price than she had ever imagined.",
+  "inCinemas": "2010-09-30T00:00:00Z",
+  "releaseDate": "2010-12-29T00:00:00Z",
+  "images": [
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/2/poster.jpg?h=009238182de235506607",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/l98Zns4oQe1BSvbF4hJ8oL6VSf0.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/2/fanart.jpg?h=efcdf8ed0959d842cd78",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/msqeiEyIRpPAtrCeRGFNZQ9tkJL.jpg"
+   }
+  ],
+  "website": "http://durian.blender.org/",
+  "year": 2010,
+  "youTubeTrailerId": "HOfdboHvshg",
+  "studio": "Blender Foundation",
+  "path": "/data/movies/Sintel (2010)",
+  "qualityProfileId": 1,
+  "hasFile": true,
+  "movieFileId": 2,
+  "monitored": true,
+  "minimumAvailability": "released",
+  "isAvailable": true,
+  "folderName": "/data/movies/Sintel (2010)",
+  "runtime": 14,
+  "cleanTitle": "sintel",
+  "imdbId": "tt1727587",
+  "tmdbId": 45745,
+  "titleSlug": "45745",
+  "rootFolderPath": "/data/movies",
+  "certification": "PG",
+  "genres": [
+   "Animation",
+   "Fantasy",
+   "Adventure"
+  ],
+  "keywords": [
+   "blender",
+   "dragon",
+   "pet",
+   "short film"
+  ],
+  "tags": [],
+  "added": "2026-12-10T20:25:48Z",
+  "ratings": {
+   "imdb": {
+    "votes": 3815,
+    "value": 7.4,
+    "type": "user"
+   },
+   "tmdb": {
+    "votes": 183,
+    "value": 7.322,
+    "type": "user"
+   },
+   "trakt": {
+    "votes": 280,
+    "value": 7.47857,
+    "type": "user"
+   }
+  },
+  "movieFile": {
+   "movieId": 2,
+   "relativePath": "Sintel.2010.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "path": "/data/movies/Sintel (2010)/Sintel.2010.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "size": 3449969,
+   "dateAdded": "2026-12-10T20:27:17Z",
+   "releaseGroup": "JDPTEST",
+   "edition": "",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "indexerFlags": 0,
+   "mediaInfo": {
+    "audioBitrate": 0,
+    "audioChannels": 2,
+    "audioCodec": "AAC",
+    "audioLanguages": "und",
+    "audioStreamCount": 1,
+    "videoBitDepth": 8,
+    "videoBitrate": 0,
+    "videoCodec": "x264",
+    "videoFps": 2,
+    "videoDynamicRange": "",
+    "videoDynamicRangeType": "",
+    "resolution": "640x360",
+    "runTime": "1:30:00",
+    "scanType": "Progressive",
+    "subtitles": "",
+    "audioStreams": [
+     {
+      "codec": "AAC",
+      "profile": "LC",
+      "bitrate": 0,
+      "channels": 2,
+      "channelPositions": "stereo",
+      "language": "und"
+     }
+    ],
+    "subtitleStreams": []
+   },
+   "originalFilePath": "Sintel.2010.1080p.WEB-DL.x264-JDPTEST/Sintel.2010.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "qualityCutoffNotMet": false,
+   "id": 2
+  },
+  "popularity": 2.827,
+  "statistics": {
+   "movieFileCount": 1,
+   "sizeOnDisk": 3449969,
+   "releaseGroups": [
+    "JDPTEST"
+   ],
+   "movieFileQualities": [
+    {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    }
+   ]
+  },
+  "id": 2
+ },
+ {
+  "title": "Tears of Steel",
+  "originalTitle": "Tears of Steel",
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  },
+  "alternateTitles": [
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 3,
+    "title": "mango open movie project",
+    "id": 11
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 3,
+    "title": "Larmes d'acier",
+    "id": 12
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 3,
+    "title": "\ud2f0\uc5b4 \uc624\ube0c \uc2a4\ud2f8",
+    "id": 13
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 3,
+    "title": "L\u00e1grimas de A\u00e7o",
+    "id": 14
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 3,
+    "title": "\u0421\u043b\u044c\u043e\u0437\u0438 \u0441\u0442\u0430\u043bi",
+    "id": 15
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 3,
+    "title": "\u94a2\u94c1\u7684\u773c\u6cea",
+    "id": 16
+   }
+  ],
+  "secondaryYearSourceId": 0,
+  "sortTitle": "tears of steel",
+  "sizeOnDisk": 62914661,
+  "status": "released",
+  "overview": "The film\u2019s premise is about a group of warriors and scientists, who gathered at the \u201cOude Kerk\u201d in Amsterdam to stage a crucial event from the past, in a desperate attempt to rescue the world from destructive robots.",
+  "inCinemas": "2012-09-25T00:00:00Z",
+  "releaseDate": "2012-12-24T00:00:00Z",
+  "images": [
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/3/poster.jpg?h=f30e98b6b1e1da96d5da",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/8qy3jRmaHR7f8VZh3iXCqCWfFsH.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/3/fanart.jpg?h=08a2a34912aa346bf0ca",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/fOy6SL5Zs2PFcNXwqEPIDPrLB1q.jpg"
+   }
+  ],
+  "website": "http://www.tearsofsteel.org/",
+  "year": 2012,
+  "youTubeTrailerId": "",
+  "studio": "Blender Foundation",
+  "path": "/data/movies/Tears of Steel (2012)",
+  "qualityProfileId": 1,
+  "hasFile": true,
+  "movieFileId": 3,
+  "monitored": true,
+  "minimumAvailability": "released",
+  "isAvailable": true,
+  "folderName": "/data/movies/Tears of Steel (2012)",
+  "runtime": 12,
+  "cleanTitle": "tearssteel",
+  "imdbId": "tt2285752",
+  "tmdbId": 133701,
+  "titleSlug": "133701",
+  "rootFolderPath": "/data/movies",
+  "genres": [
+   "Science Fiction",
+   "Animation"
+  ],
+  "keywords": [
+   "amsterdam, netherlands",
+   "fictional war",
+   "killer robot",
+   "man vs machine",
+   "saving the world"
+  ],
+  "tags": [],
+  "added": "2026-12-10T20:43:33Z",
+  "ratings": {
+   "imdb": {
+    "votes": 1579,
+    "value": 5.5,
+    "type": "user"
+   },
+   "tmdb": {
+    "votes": 65,
+    "value": 5.715,
+    "type": "user"
+   }
+  },
+  "movieFile": {
+   "movieId": 3,
+   "relativePath": "Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "path": "/data/movies/Tears of Steel (2012)/Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "size": 62914661,
+   "dateAdded": "2026-12-10T20:45:00Z",
+   "sceneName": "Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST",
+   "releaseGroup": "JDPTEST",
+   "edition": "",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "indexerFlags": 0,
+   "mediaInfo": {
+    "audioBitrate": 0,
+    "audioChannels": 2,
+    "audioCodec": "AAC",
+    "audioLanguages": "und",
+    "audioStreamCount": 1,
+    "videoBitDepth": 8,
+    "videoBitrate": 0,
+    "videoCodec": "x264",
+    "videoFps": 2,
+    "videoDynamicRange": "",
+    "videoDynamicRangeType": "",
+    "resolution": "640x360",
+    "runTime": "1:30:00",
+    "scanType": "Progressive",
+    "subtitles": "",
+    "audioStreams": [
+     {
+      "codec": "AAC",
+      "profile": "LC",
+      "bitrate": 0,
+      "channels": 2,
+      "channelPositions": "stereo",
+      "language": "und"
+     }
+    ],
+    "subtitleStreams": []
+   },
+   "originalFilePath": "Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST/Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "qualityCutoffNotMet": false,
+   "id": 3
+  },
+  "popularity": 1.2087,
+  "lastSearchTime": "2026-12-10T20:43:35Z",
+  "statistics": {
+   "movieFileCount": 1,
+   "sizeOnDisk": 62914661,
+   "releaseGroups": [
+    "JDPTEST"
+   ],
+   "movieFileQualities": [
+    {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    }
+   ]
+  },
+  "id": 3
+ },
+ {
+  "title": "Cosmos Laundromat",
+  "originalTitle": "Cosmos Laundromat",
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  },
+  "alternateTitles": [
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 4,
+    "title": "Cosmos Laundromat - First Cycle",
+    "id": 17
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 4,
+    "title": "\u0412\u0441\u0435\u043b\u0435\u043d\u0441\u043a\u0430\u044f \u043f\u0440\u0430\u0447\u0435\u0447\u043d\u0430\u044f",
+    "id": 18
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 4,
+    "title": "Laverie Cosmos",
+    "id": 19
+   }
+  ],
+  "secondaryYearSourceId": 0,
+  "sortTitle": "cosmos laundromat",
+  "sizeOnDisk": 524288089,
+  "status": "released",
+  "overview": "On a desolate island, a suicidal sheep named Franck meets his fate\u2026in the form of a quirky salesman named Victor, who offers him the gift of a lifetime. The gift is many lifetimes, actually, in many different worlds \u2013 each lasting just a few minutes. In the sequel to the pilot, Franck will find a new reason to live\u2026in the form of a bewitching female adventurer named Tara, who awakens his long-lost lust for life. But can Franck keep up with her?",
+  "digitalRelease": "2015-08-10T00:00:00Z",
+  "releaseDate": "2015-08-10T00:00:00Z",
+  "images": [
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/4/poster.jpg?h=38e4fdd240326dd4b85c",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/5ZXi0oitpEgAdoJglFTc5SZF9nt.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/4/fanart.jpg?h=1117bd90448b1e04b229",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/f2wABsgj2lIR2dkDEfBZX8p4Iyk.jpg"
+   }
+  ],
+  "website": "https://gooseberry.blender.org/",
+  "year": 2015,
+  "youTubeTrailerId": "u8Y6S6ev-Vg",
+  "studio": "Blender Foundation",
+  "path": "/data/movies/Cosmos Laundromat (2015)",
+  "qualityProfileId": 1,
+  "hasFile": true,
+  "movieFileId": 4,
+  "monitored": true,
+  "minimumAvailability": "released",
+  "isAvailable": true,
+  "folderName": "/data/movies/Cosmos Laundromat (2015)",
+  "runtime": 12,
+  "cleanTitle": "cosmoslaundromat",
+  "imdbId": "tt4957236",
+  "tmdbId": 358332,
+  "titleSlug": "358332",
+  "rootFolderPath": "/data/movies",
+  "genres": [
+   "Animation",
+   "Fantasy"
+  ],
+  "keywords": [
+   "sheep",
+   "short film"
+  ],
+  "tags": [],
+  "added": "2026-12-10T20:47:05Z",
+  "ratings": {
+   "imdb": {
+    "votes": 1204,
+    "value": 6.8,
+    "type": "user"
+   },
+   "tmdb": {
+    "votes": 62,
+    "value": 6.3,
+    "type": "user"
+   },
+   "trakt": {
+    "votes": 122,
+    "value": 6.36066,
+    "type": "user"
+   }
+  },
+  "movieFile": {
+   "movieId": 4,
+   "relativePath": "Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "path": "/data/movies/Cosmos Laundromat (2015)/Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "size": 524288089,
+   "dateAdded": "2026-12-10T20:48:03Z",
+   "sceneName": "Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST",
+   "releaseGroup": "JDPTEST",
+   "edition": "",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "indexerFlags": 0,
+   "mediaInfo": {
+    "audioBitrate": 0,
+    "audioChannels": 2,
+    "audioCodec": "AAC",
+    "audioLanguages": "und/und",
+    "audioStreamCount": 2,
+    "videoBitDepth": 8,
+    "videoBitrate": 0,
+    "videoCodec": "x264",
+    "videoFps": 2,
+    "videoDynamicRange": "",
+    "videoDynamicRangeType": "",
+    "resolution": "640x360",
+    "runTime": "12:00",
+    "scanType": "Progressive",
+    "subtitles": "",
+    "audioStreams": [
+     {
+      "codec": "AAC",
+      "profile": "LC",
+      "bitrate": 0,
+      "channels": 2,
+      "channelPositions": "stereo",
+      "language": "und"
+     },
+     {
+      "codec": "AAC",
+      "bitrate": 0,
+      "channels": 2,
+      "channelPositions": "stereo",
+      "language": "und"
+     }
+    ],
+    "subtitleStreams": []
+   },
+   "originalFilePath": "Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST/Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "qualityCutoffNotMet": false,
+   "id": 4
+  },
+  "popularity": 0.4396,
+  "lastSearchTime": "2026-12-10T20:47:07Z",
+  "statistics": {
+   "movieFileCount": 1,
+   "sizeOnDisk": 524288089,
+   "releaseGroups": [
+    "JDPTEST"
+   ],
+   "movieFileQualities": [
+    {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    }
+   ]
+  },
+  "id": 4
+ },
+ {
+  "title": "Elephants Dream",
+  "originalTitle": "Elephants Dream",
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  },
+  "alternateTitles": [
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 5,
+    "title": "Orange",
+    "id": 20
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 5,
+    "title": "Machina",
+    "id": 21
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 5,
+    "title": "Orange Open Movie Project",
+    "id": 22
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 5,
+    "title": "\u041c\u0435\u0447\u0442\u0430 \u0441\u043b\u043e\u043d\u043e\u0432",
+    "id": 23
+   },
+   {
+    "sourceType": "tmdb",
+    "movieMetadataId": 5,
+    "title": "\u0631\u0648\u06cc\u0627\u06cc \u0641\u06cc\u0644 \u0647\u0627",
+    "id": 24
+   }
+  ],
+  "secondaryYearSourceId": 0,
+  "sortTitle": "elephants dream",
+  "sizeOnDisk": 83886166,
+  "status": "released",
+  "overview": "Elephants Dream is the story of two strange characters exploring a capricious and seemingly infinite machine. The elder, Proog, acts as a tour-guide and protector, happily showing off the sights and dangers of the machine to his initially curious but increasingly skeptical protege Emo. As their journey unfolds we discover signs that the machine is not all Proog thinks it is, and his guiding takes on a more desperate aspect.  Elephants Dream is a story about communication and fiction, made purposefully open-ended as the world\u2019s first 3D animated \u201cOpen movie\u201d. The film itself is released under the Creative Commons license, along with the entirety of the production files used to make it (roughly 7 Gigabytes of data). The software used to make the movie is the free/open source animation suite Blender along with other open source software, thus allowing the movie to be remade, remixed and re-purposed with only a computer and the data on the DVD or download.",
+  "digitalRelease": "2006-03-24T00:00:00Z",
+  "releaseDate": "2006-03-24T00:00:00Z",
+  "images": [
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/5/poster.jpg?h=d0c9c184d05e8a08026b",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/9zROtU9TkpZQrOuEaMAp68FOWLK.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/5/fanart.jpg?h=9588ee6ab935d2fa2d72",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/9bJDwuhza19HQcYA99FeslLYmUm.jpg"
+   }
+  ],
+  "website": "http://www.elephantsdream.org/",
+  "year": 2006,
+  "youTubeTrailerId": "_0wxP7EWsOc",
+  "studio": "Blender Foundation",
+  "path": "/data/movies/Elephants Dream (2006)",
+  "qualityProfileId": 1,
+  "hasFile": true,
+  "movieFileId": 5,
+  "monitored": true,
+  "minimumAvailability": "released",
+  "isAvailable": true,
+  "folderName": "/data/movies/Elephants Dream (2006)",
+  "runtime": 11,
+  "cleanTitle": "elephantsdream",
+  "imdbId": "tt0807840",
+  "tmdbId": 9761,
+  "titleSlug": "9761",
+  "rootFolderPath": "/data/movies",
+  "certification": "NR",
+  "genres": [
+   "Animation",
+   "Science Fiction"
+  ],
+  "keywords": [
+   "blender",
+   "dreams",
+   "future"
+  ],
+  "tags": [],
+  "added": "2026-12-10T20:48:13Z",
+  "ratings": {
+   "imdb": {
+    "votes": 1398,
+    "value": 5.6,
+    "type": "user"
+   },
+   "tmdb": {
+    "votes": 72,
+    "value": 5.792,
+    "type": "user"
+   },
+   "trakt": {
+    "votes": 86,
+    "value": 5.98837,
+    "type": "user"
+   }
+  },
+  "movieFile": {
+   "movieId": 5,
+   "relativePath": "Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "path": "/data/movies/Elephants Dream (2006)/Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "size": 83886166,
+   "dateAdded": "2026-12-10T20:57:00Z",
+   "sceneName": "Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST",
+   "releaseGroup": "JDPTEST",
+   "edition": "",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "indexerFlags": 0,
+   "mediaInfo": {
+    "audioBitrate": 0,
+    "audioChannels": 2,
+    "audioCodec": "AAC",
+    "audioLanguages": "und",
+    "audioStreamCount": 1,
+    "videoBitDepth": 8,
+    "videoBitrate": 0,
+    "videoCodec": "x264",
+    "videoFps": 2,
+    "videoDynamicRange": "",
+    "videoDynamicRangeType": "",
+    "resolution": "640x360",
+    "runTime": "11:00",
+    "scanType": "Progressive",
+    "subtitles": "",
+    "audioStreams": [
+     {
+      "codec": "AAC",
+      "profile": "LC",
+      "bitrate": 0,
+      "channels": 2,
+      "channelPositions": "stereo",
+      "language": "und"
+     }
+    ],
+    "subtitleStreams": []
+   },
+   "originalFilePath": "Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "qualityCutoffNotMet": false,
+   "id": 5
+  },
+  "popularity": 0.9603,
+  "lastSearchTime": "2026-12-10T20:55:22Z",
+  "statistics": {
+   "movieFileCount": 1,
+   "sizeOnDisk": 83886166,
+   "releaseGroups": [
+    "JDPTEST"
+   ],
+   "movieFileQualities": [
+    {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    }
+   ]
+  },
+  "id": 5
+ },
+ {
+  "title": "Agent 327: Operation Barbershop",
+  "originalTitle": "Agent 327: Operation Barbershop",
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  },
+  "alternateTitles": [],
+  "secondaryYearSourceId": 0,
+  "sortTitle": "agent 327 operation barbershop",
+  "sizeOnDisk": 31457364,
+  "status": "released",
+  "overview": "Agent 327 is investigating a clue that leads him to a shady barbershop in Amsterdam. Little does he know that he is being tailed by mercenary Boris Kloris.",
+  "digitalRelease": "2017-05-15T00:00:00Z",
+  "releaseDate": "2017-05-15T00:00:00Z",
+  "images": [
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/6/poster.jpg?h=97b89e0409272ad4dba9",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/tSIMZK9XZSIb1dL3iQeTESEZvHw.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/6/fanart.jpg?h=0b24555a839895081d8e",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/aupI9kV5CawUp02XWnI2l7Ym9SH.jpg"
+   }
+  ],
+  "website": "https://agent327.com/",
+  "year": 2017,
+  "youTubeTrailerId": "",
+  "studio": "Blender Institute",
+  "path": "/data/movies/Agent 327 - Operation Barbershop (2017)",
+  "qualityProfileId": 1,
+  "hasFile": true,
+  "movieFileId": 6,
+  "monitored": true,
+  "minimumAvailability": "released",
+  "isAvailable": true,
+  "folderName": "/data/movies/Agent 327 - Operation Barbershop (2017)",
+  "runtime": 4,
+  "cleanTitle": "agent327operationbarbershop",
+  "imdbId": "tt6914802",
+  "tmdbId": 457784,
+  "titleSlug": "457784",
+  "rootFolderPath": "/data/movies",
+  "genres": [
+   "Action",
+   "Animation",
+   "Comedy"
+  ],
+  "keywords": [
+   "barbershop",
+   "short film",
+   "spy"
+  ],
+  "tags": [],
+  "added": "2026-12-10T20:57:26Z",
+  "ratings": {
+   "imdb": {
+    "votes": 677,
+    "value": 6.9,
+    "type": "user"
+   },
+   "tmdb": {
+    "votes": 35,
+    "value": 6.9,
+    "type": "user"
+   },
+   "trakt": {
+    "votes": 52,
+    "value": 7.34615,
+    "type": "user"
+   }
+  },
+  "movieFile": {
+   "movieId": 6,
+   "relativePath": "Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST.mkv",
+   "path": "/data/movies/Agent 327 - Operation Barbershop (2017)/Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST.mkv",
+   "size": 31457364,
+   "dateAdded": "2026-12-10T20:59:00Z",
+   "sceneName": "Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST",
+   "releaseGroup": "JDPTEST",
+   "edition": "",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "indexerFlags": 0,
+   "mediaInfo": {
+    "audioBitrate": 0,
+    "audioChannels": 2,
+    "audioCodec": "AAC",
+    "audioLanguages": "und",
+    "audioStreamCount": 1,
+    "videoBitDepth": 8,
+    "videoBitrate": 0,
+    "videoCodec": "x264",
+    "videoFps": 2,
+    "videoDynamicRange": "",
+    "videoDynamicRangeType": "",
+    "resolution": "640x360",
+    "runTime": "4:00",
+    "scanType": "Progressive",
+    "subtitles": "",
+    "audioStreams": [
+     {
+      "codec": "AAC",
+      "profile": "LC",
+      "bitrate": 0,
+      "channels": 2,
+      "channelPositions": "stereo",
+      "language": "und"
+     }
+    ],
+    "subtitleStreams": []
+   },
+   "originalFilePath": "Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST.mkv",
+   "qualityCutoffNotMet": false,
+   "id": 6
+  },
+  "popularity": 0.7491,
+  "lastSearchTime": "2026-12-10T20:57:37Z",
+  "statistics": {
+   "movieFileCount": 1,
+   "sizeOnDisk": 31457364,
+   "releaseGroups": [
+    "JDPTEST"
+   ],
+   "movieFileQualities": [
+    {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    }
+   ]
+  },
+  "id": 6
+ },
+ {
+  "title": "Glass Half",
+  "originalTitle": "Glass Half",
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  },
+  "alternateTitles": [],
+  "secondaryYearSourceId": 0,
+  "sortTitle": "glass half",
+  "sizeOnDisk": 0,
+  "status": "released",
+  "overview": "Two amateur art critics meet in a gallery and argue passionately about the pieces they see, until finally they find a piece on which they can agree...",
+  "digitalRelease": "2015-10-30T00:00:00Z",
+  "releaseDate": "2015-10-30T00:00:00Z",
+  "images": [
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/7/poster.jpg?h=0a29285c3031b92118d2",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/hrAEYBMb6vitzXMvBC7RKj3ZyWt.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/7/fanart.jpg?h=ca82d5e1222179090e9b",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/AlqiewYiIpnoR4yqeo17y1SBf6S.jpg"
+   }
+  ],
+  "website": "https://cloud.blender.org/p/glass-half/",
+  "year": 2015,
+  "youTubeTrailerId": "",
+  "studio": "Blender Foundation",
+  "path": "/data/movies/Glass Half (2015)",
+  "qualityProfileId": 1,
+  "hasFile": false,
+  "movieFileId": 0,
+  "monitored": true,
+  "minimumAvailability": "released",
+  "isAvailable": true,
+  "folderName": "/data/movies/Glass Half (2015)",
+  "runtime": 4,
+  "cleanTitle": "glasshalf",
+  "imdbId": "tt5243642",
+  "tmdbId": 420577,
+  "titleSlug": "420577",
+  "rootFolderPath": "/data/movies",
+  "genres": [
+   "Animation"
+  ],
+  "keywords": [
+   "animation",
+   "art gallery"
+  ],
+  "tags": [],
+  "added": "2026-12-10T20:59:27Z",
+  "ratings": {
+   "imdb": {
+    "votes": 61,
+    "value": 6.9,
+    "type": "user"
+   },
+   "tmdb": {
+    "votes": 12,
+    "value": 6.2,
+    "type": "user"
+   },
+   "trakt": {
+    "votes": 11,
+    "value": 6.72727,
+    "type": "user"
+   }
+  },
+  "popularity": 0.1918,
+  "lastSearchTime": "2026-12-10T20:59:36Z",
+  "statistics": {
+   "movieFileCount": 0,
+   "sizeOnDisk": 0,
+   "releaseGroups": [],
+   "movieFileQualities": []
+  },
+  "id": 7
+ }
+]

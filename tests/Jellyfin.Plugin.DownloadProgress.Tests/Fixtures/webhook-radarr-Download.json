@@ -1,0 +1,89 @@
+{
+ "movie": {
+  "id": 6,
+  "title": "Agent 327: Operation Barbershop",
+  "year": 2017,
+  "releaseDate": "9999-12-31",
+  "folderPath": "/data/movies/Agent 327 - Operation Barbershop (2017)",
+  "tmdbId": 457784,
+  "imdbId": "tt6914802",
+  "overview": "Agent 327 is investigating a clue that leads him to a shady barbershop in Amsterdam. Little does he know that he is being tailed by mercenary Boris Kloris.",
+  "genres": [
+   "Action",
+   "Animation",
+   "Comedy"
+  ],
+  "images": [
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/6/poster.jpg?h=97b89e0409272ad4dba9",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/tSIMZK9XZSIb1dL3iQeTESEZvHw.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/6/fanart.jpg?h=0b24555a839895081d8e",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/aupI9kV5CawUp02XWnI2l7Ym9SH.jpg"
+   }
+  ],
+  "tags": [],
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  }
+ },
+ "remoteMovie": {
+  "tmdbId": 457784,
+  "imdbId": "tt6914802",
+  "title": "Agent 327: Operation Barbershop",
+  "year": 2017
+ },
+ "movieFile": {
+  "id": 6,
+  "relativePath": "Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST.mkv",
+  "path": "/data/movies/Agent 327 - Operation Barbershop (2017)/Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST.mkv",
+  "quality": "WEBDL-480p",
+  "qualityVersion": 1,
+  "releaseGroup": "JDPTEST",
+  "sceneName": "Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST",
+  "indexerFlags": "0",
+  "size": 31457364,
+  "dateAdded": "2026-12-10T20:59:00.315981Z",
+  "languages": [
+   {
+    "id": 1,
+    "name": "English"
+   }
+  ],
+  "mediaInfo": {
+   "audioChannels": 2.0,
+   "audioCodec": "AAC",
+   "audioLanguages": [
+    "und"
+   ],
+   "height": 360,
+   "width": 640,
+   "subtitles": [],
+   "videoCodec": "x264",
+   "videoDynamicRange": "",
+   "videoDynamicRangeType": ""
+  },
+  "sourcePath": "/data/downloads/torrents/Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST.mkv"
+ },
+ "isUpgrade": false,
+ "downloadClient": "qBittorrent",
+ "downloadClientType": "qBittorrent",
+ "downloadId": "A10898028FDDD47AA163229D9618775F25DC7984",
+ "customFormatInfo": {
+  "customFormats": [],
+  "customFormatScore": 0
+ },
+ "release": {
+  "releaseTitle": "Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST",
+  "indexer": "Fake Torrents",
+  "size": 31457364,
+  "indexerFlags": []
+ },
+ "eventType": "Download",
+ "instanceName": "Radarr",
+ "applicationUrl": ""
+}

@@ -1,0 +1,25 @@
+{
+ "notification_type": "MEDIA_APPROVED",
+ "event": "Movie Request Approved",
+ "subject": "Glass Half (2015)",
+ "message": "Two amateur art critics meet in a gallery and argue passionately about the pieces they see, until finally they find a piece on which they can agree...",
+ "image": "https://image.tmdb.org/t/p/w600_and_h900_bestv2/hrAEYBMb6vitzXMvBC7RKj3ZyWt.jpg",
+ "media": {
+  "media_type": "movie",
+  "tmdbId": "420577",
+  "tvdbId": "",
+  "status": "PENDING",
+  "status4k": "UNKNOWN"
+ },
+ "request": {
+  "request_id": "8",
+  "requestedBy_email": "alice",
+  "requestedBy_username": "alice",
+  "requestedBy_avatar": "/avatarproxy/fc38b7bd08fc45a7bd1e66842125bce1?v=null",
+  "requestedBy_settings_discordId": "{{requestedBy_settings_discordId}}",
+  "requestedBy_settings_telegramChatId": ""
+ },
+ "issue": null,
+ "comment": null,
+ "extra": []
+}

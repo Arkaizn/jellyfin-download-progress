@@ -25,6 +25,9 @@ SEERR = os.environ.get("JDP_SEERR", "http://localhost:18055")
 RADARR = os.environ.get("JDP_RADARR", "http://localhost:18878")
 SONARR = os.environ.get("JDP_SONARR", "http://localhost:18989")
 CATCHER = os.environ.get("JDP_CATCHER", "http://localhost:18099")
+SABNZBD = os.environ.get("JDP_SABNZBD", "http://localhost:18085")
+QBITTORRENT = os.environ.get("JDP_QBITTORRENT", "http://localhost:18086")
+FAKES = os.environ.get("JDP_FAKES", "http://localhost:18180")
 
 AUTH_CLIENT = 'MediaBrowser Client="jdp-test", Device="script", DeviceId="jdp-test-script", Version="1.0"'
 
@@ -51,6 +54,10 @@ def ensure_env() -> dict[str, str]:
         "JF_USER1_PASS": secrets.token_urlsafe(12),
         "JF_USER2": "bob",
         "JF_USER2_PASS": secrets.token_urlsafe(12),
+        "QBIT_USER": "admin",
+        "QBIT_PASS": secrets.token_urlsafe(12),
+        "SAB_API_KEY": secrets.token_hex(16),
+        "SAB_NZB_KEY": secrets.token_hex(16),
     }
     changed = False
     for k, v in defaults.items():
@@ -113,6 +120,16 @@ class Client:
             return json.loads(payload)
         except json.JSONDecodeError:
             return payload.decode("utf-8", "replace")
+
+    def post_form(self, path: str, fields: dict, timeout: float = 60) -> bytes:
+        data = urllib.parse.urlencode(fields).encode()
+        headers = dict(self.headers, **{"Content-Type": "application/x-www-form-urlencoded"})
+        req = urllib.request.Request(self.base + path, data=data, method="POST", headers=headers)
+        try:
+            with self.opener.open(req, timeout=timeout) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as e:
+            raise HttpError(e.code, e.read().decode("utf-8", "replace"), path) from None
 
     def get(self, path, **kw):
         return self.call("GET", path, **kw)
@@ -184,3 +201,25 @@ def seerr_admin() -> Client:
 
 def catcher() -> Client:
     return Client(CATCHER)
+
+
+def sab(mode: str, **params):
+    """Call the SABnzbd API of the test stack (key from .env)."""
+    env = load_env()
+    c = Client(SABNZBD)
+    return c.get("/api", params={"mode": mode, "output": "json", "apikey": env["SAB_API_KEY"], **params})
+
+
+def qbit() -> Client:
+    env = load_env()
+    c = Client(QBITTORRENT, {"Referer": QBITTORRENT}, cookies=True)
+    data = urllib.parse.urlencode({"username": env["QBIT_USER"], "password": env["QBIT_PASS"]}).encode()
+    req = urllib.request.Request(QBITTORRENT + "/api/v2/auth/login", data=data, headers={"Referer": QBITTORRENT})
+    with c.opener.open(req, timeout=30) as resp:  # qBittorrent 5 answers 204, older versions "Ok."
+        if resp.status != 204 and resp.read().strip() != b"Ok.":
+            raise RuntimeError("qBittorrent login failed")
+    return c
+
+
+def fakes() -> Client:
+    return Client(FAKES)

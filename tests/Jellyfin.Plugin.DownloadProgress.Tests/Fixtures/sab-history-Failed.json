@@ -1,0 +1,67 @@
+{
+ "history": {
+  "total_size": "693.1 M",
+  "month_size": "693.1 M",
+  "week_size": "693.1 M",
+  "day_size": "693.1 M",
+  "slots": [
+   {
+    "completed": 1796936370,
+    "name": "Glass.Half.2015.1080p.WEB-DL.x264-JDPTEST",
+    "nzb_name": "Glass.Half.2015.1080p.WEB-DL.x264-JDPTEST.nzb",
+    "category": "movies",
+    "pp": "D",
+    "script": "None",
+    "report": "",
+    "url": null,
+    "status": "Failed",
+    "nzo_id": "7a40372c-4ad7-44c8-8ca6-81025a648ac2",
+    "storage": "/data/downloads/usenet/incomplete/Glass.Half.2015.1080p.WEB-DL.x264-JDPTEST",
+    "path": "/data/downloads/usenet/incomplete/Glass.Half.2015.1080p.WEB-DL.x264-JDPTEST",
+    "script_line": "",
+    "download_time": 0,
+    "postproc_time": 0,
+    "stage_log": [
+     {
+      "name": "Source",
+      "actions": [
+       "Glass.Half.2015.1080p.WEB-DL.x264-JDPTEST.nzb"
+      ]
+     },
+     {
+      "name": "Download",
+      "actions": [
+       "Downloaded in 0 seconds at an average of 4.9 MB/s<br/>Age: 0m<br/>14 articles were missing"
+      ]
+     },
+     {
+      "name": "Servers",
+      "actions": [
+       "fakes=1.6 MB"
+      ]
+     }
+    ],
+    "downloaded": 2097410,
+    "completeness": null,
+    "fail_message": "Aborted, cannot be completed - https://sabnzbd.org/not-complete",
+    "url_info": "",
+    "bytes": 2097410,
+    "meta": null,
+    "series": null,
+    "md5sum": "acbdb6bee5d87f8359814aebfd5f8289",
+    "password": null,
+    "duplicate_key": "glass half",
+    "archive": false,
+    "time_added": 1796936369,
+    "size": "2.0 MB",
+    "action_line": "",
+    "loaded": false,
+    "retry": true
+   }
+  ],
+  "ppslots": 0,
+  "noofslots": 1,
+  "last_history_update": 57,
+  "version": "5.1.3"
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "page": 1,
+ "pageSize": 50,
+ "sortKey": "timeleft",
+ "sortDirection": "descending",
+ "totalRecords": 1,
+ "records": [
+  {
+   "movieId": 5,
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "size": 83886166,
+   "title": "Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "estimatedCompletionTime": "2026-12-10T20:57:00Z",
+   "added": "2026-12-10T20:55:23Z",
+   "status": "completed",
+   "trackedDownloadStatus": "ok",
+   "trackedDownloadState": "importPending",
+   "statusMessages": [],
+   "downloadId": "C645B1716E543E311D88FE8C5DDBD55C6209AFA2",
+   "protocol": "torrent",
+   "downloadClient": "qBittorrent",
+   "downloadClientHasPostImportCategory": false,
+   "indexer": "Fake Torrents",
+   "outputPath": "/data/downloads/torrents/Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST.mkv",
+   "sizeleft": 0,
+   "timeleft": "00:00:00",
+   "id": 100232836
+  }
+ ]
+}

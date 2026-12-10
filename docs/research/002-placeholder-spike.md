@@ -97,3 +97,64 @@ dashes, plus `jellyfinUsername`. The request also carries `rootFolder`, which he
 - Play in a TV app (acceptance criterion): maintainer checkpoint. Play in Jellyfin Web runs in the e2e
   suite (Playwright, headless); here only the stream endpoint was checked.
 - Whether the in-process folder refresh is fast and leaves the rest of the library alone: Phase 3.
+
+# Download stack findings (OQ7, OQ11, webhooks)
+
+Probed with `test/spike/download_probe.py`, `blocklist_probe.py` and `capture_api.py` against the
+fake indexer, fake NNTP server and seeder (`test/stack/fakes`). Additional versions: SABnzbd 5.1.3,
+qBittorrent 5.3.1 (libtorrent 2.1.3). The captured API responses and webhook bodies are the unit-test
+fixtures in `tests/Jellyfin.Plugin.DownloadProgress.Tests/Fixtures`.
+
+## OQ7: download ID matching, confirmed
+
+- **SABnzbd:** the Radarr/Sonarr queue `downloadId` equals SABnzbd's `nzo_id` exactly
+  (for example `1abeb342-f650-44bd-af1b-4b925e479ac2`).
+- **qBittorrent:** `downloadId` is the info hash in **upper case**, while qBittorrent reports it in lower
+  case. Compare case-insensitively.
+- **Remove + blocklist + search again (Radarr 7):**
+  `DELETE /api/v3/queue/{queueId}?removeFromClient=true&blocklist=true&skipRedownload=false`. The job
+  disappears from SABnzbd, the release lands in `/api/v3/blocklist`, and Radarr grabbed the other
+  release by itself **8 s** later. Sonarr 4 has the same endpoint.
+  "Search again" without blocklisting is a `MoviesSearch` command (`{"name":"MoviesSearch","movieIds":[id]}`)
+  in Radarr, or `SeasonSearch`/`EpisodeSearch` in Sonarr.
+
+## OQ11: unpack data in SABnzbd
+
+- History slot `status` goes through `Verifying` → `Repairing` → (`Extracting`) → `Completed` or
+  `Failed`. `action_line` carries live text such as `"Verifying: 04/09"` and `"Repairing: 100%"`.
+- `stage_log` holds per-stage results with durations as text, for example
+  `Unpack: "[…7z] Unpacked 1 files/folders in 0 seconds"` and
+  `Download: "Downloaded in 1 min 3 seconds at an average of 1023 KB/s"`. The slot also has
+  `download_time` and `postproc_time` in seconds.
+- **Estimator input:** `postproc_time` and the plugin's own status-change timestamps are reliable.
+  The `stage_log` text is a bonus but not parsed (its wording can change).
+- `Failed` slots carry `fail_message`, for example `"Aborted, cannot be completed - https://sabnzbd.org/not-complete"`.
+  The plugin must not pass this URL-bearing text to normal users; it maps to a plain reason.
+
+## Latency between client and arr queue
+
+- SABnzbd finished post-processing at 17 s, but Radarr's queue showed `completed/importPending` only
+  at 55 s, about 40 s later (its refresh interval). A qBittorrent download was seen as done after about 14 s.
+- The plugin therefore reads progress **and** post-processing states from SABnzbd/qBittorrent
+  directly, and uses the arr queue only for matching and import states.
+
+## Webhooks
+
+- **Radarr 7 and Sonarr 4 have no "On Download Failure" webhook event.** The Webhook connection
+  offers `onGrab`, `onDownload` (import), `onUpgrade`, `onImportComplete` (Sonarr), `onRename`,
+  `onMovieAdded`/`onSeriesAdd`, `onMovieDelete`/`onSeriesDelete`, file deletes, health issue/restored,
+  application update and `onManualInteractionRequired`. Failures are detected from the download
+  client (SABnzbd history `Failed`, qBittorrent `error`/`missingFiles`) and Radarr's history
+  (`eventType: downloadFailed`). The plugin keeps polling a client while it has active jobs, so a
+  failure is seen within one poll interval.
+- Seerr sends `MEDIA_PENDING`, `MEDIA_APPROVED`, `MEDIA_AUTO_APPROVED`, `MEDIA_AVAILABLE`,
+  `MEDIA_DECLINED` and `MEDIA_FAILED` to its webhook agent (body template configurable; the default
+  one includes `media.tmdbId`, `media.tvdbId` and `request.request_id`).
+- Radarr payload `eventType` values seen: `MovieAdded`, `Grab`, `Download`. Sonarr: `Grab`, `Download`.
+
+## Fake stack notes
+
+- The fake indexer returns one "canary" release for empty RSS queries, because Radarr/Sonarr reject an
+  indexer whose test search returns nothing. The canary matches no real title.
+- qBittorrent 5 answers a successful login with HTTP 204 (not `Ok.`) and "add torrent" with JSON.
+  The plugin's qBittorrent client must accept both forms.

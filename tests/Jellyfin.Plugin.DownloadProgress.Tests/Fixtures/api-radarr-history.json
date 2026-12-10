@@ -1,0 +1,657 @@
+{
+ "page": 1,
+ "pageSize": 30,
+ "sortKey": "date",
+ "sortDirection": "descending",
+ "totalRecords": 14,
+ "records": [
+  {
+   "movieId": 7,
+   "sourceTitle": "Glass.Half.2015.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:59:34Z",
+   "downloadId": "7a40372c-4ad7-44c8-8ca6-81025a648ac2",
+   "eventType": "downloadFailed",
+   "data": {
+    "downloadClient": "SABnzbd",
+    "downloadClientName": "SABnzbd",
+    "message": "Aborted, cannot be completed - https://sabnzbd.org/not-complete",
+    "releaseGroup": "JDPTEST",
+    "size": "2097410",
+    "indexer": "Fake Usenet"
+   },
+   "id": 14
+  },
+  {
+   "movieId": 7,
+   "sourceTitle": "Glass.Half.2015.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:59:29Z",
+   "downloadId": "7a40372c-4ad7-44c8-8ca6-81025a648ac2",
+   "eventType": "grabbed",
+   "data": {
+    "indexer": "Fake Usenet",
+    "nzbInfoUrl": "http://fakes:8080/details/gh-nzb-fail",
+    "releaseGroup": "JDPTEST",
+    "age": "0",
+    "ageHours": "0.0024247454444444446",
+    "ageMinutes": "0.14548479666666667",
+    "publishedDate": "2026-12-10T20:59:21Z",
+    "downloadClient": "SABnzbd",
+    "downloadClientName": "SABnzbd",
+    "size": "47086118",
+    "downloadUrl": "http://fakes:8080/get/gh-nzb-fail.nzb",
+    "guid": "gh-nzb-fail",
+    "tmdbId": "420577",
+    "imdbId": "0",
+    "protocol": "1",
+    "customFormatScore": "0",
+    "movieMatchType": "Id",
+    "releaseSource": "Search",
+    "indexerFlags": "0",
+    "indexerId": "1"
+   },
+   "id": 13
+  },
+  {
+   "movieId": 6,
+   "sourceTitle": "Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:59:00Z",
+   "downloadId": "A10898028FDDD47AA163229D9618775F25DC7984",
+   "eventType": "downloadFolderImported",
+   "data": {
+    "fileId": "6",
+    "droppedPath": "/data/downloads/torrents/Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST.mkv",
+    "importedPath": "/data/movies/Agent 327 - Operation Barbershop (2017)/Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST.mkv",
+    "downloadClient": "qBittorrent",
+    "downloadClientName": "qBittorrent",
+    "releaseGroup": "JDPTEST",
+    "customFormatScore": "0",
+    "size": "31457364",
+    "indexerFlags": "0"
+   },
+   "id": 12
+  },
+  {
+   "movieId": 6,
+   "sourceTitle": "Agent.327.Operation.Barbershop.2017.720p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 5,
+     "name": "WEBDL-720p",
+     "source": "webdl",
+     "resolution": 720,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:57:39Z",
+   "downloadId": "A10898028FDDD47AA163229D9618775F25DC7984",
+   "eventType": "grabbed",
+   "data": {
+    "indexer": "Fake Torrents",
+    "nzbInfoUrl": "http://fakes:8080/details/agent-torrent",
+    "releaseGroup": "JDPTEST",
+    "age": "0",
+    "ageHours": "0.003746592416666667",
+    "ageMinutes": "0.224795625",
+    "publishedDate": "2026-12-10T20:57:26Z",
+    "downloadClient": "qBittorrent",
+    "downloadClientName": "qBittorrent",
+    "size": "31457364",
+    "downloadUrl": "http://fakes:8080/get/agent-torrent.torrent",
+    "guid": "agent-torrent",
+    "tmdbId": "457784",
+    "imdbId": "0",
+    "protocol": "2",
+    "customFormatScore": "0",
+    "movieMatchType": "Id",
+    "releaseSource": "Search",
+    "indexerFlags": "0",
+    "indexerId": "2",
+    "torrentInfoHash": "a10898028fddd47aa163229d9618775f25dc7984"
+   },
+   "id": 11
+  },
+  {
+   "movieId": 6,
+   "sourceTitle": "Agent.327.Operation.Barbershop.2017.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:57:37Z",
+   "downloadId": "b227dab0-7c46-42bd-bd66-b73fb45b958d",
+   "eventType": "downloadFailed",
+   "data": {
+    "downloadClient": "SABnzbd",
+    "downloadClientName": "SABnzbd",
+    "message": "Manually marked as failed",
+    "releaseGroup": "JDPTEST",
+    "size": "73274490",
+    "indexer": "Fake Usenet"
+   },
+   "id": 10
+  },
+  {
+   "movieId": 6,
+   "sourceTitle": "Agent.327.Operation.Barbershop.2017.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:57:28Z",
+   "downloadId": "b227dab0-7c46-42bd-bd66-b73fb45b958d",
+   "eventType": "grabbed",
+   "data": {
+    "indexer": "Fake Usenet",
+    "nzbInfoUrl": "http://fakes:8080/details/agent-nzb",
+    "releaseGroup": "JDPTEST",
+    "age": "0",
+    "ageHours": "0.003516722416666667",
+    "ageMinutes": "0.21100342666666666",
+    "publishedDate": "2026-12-10T20:57:16Z",
+    "downloadClient": "SABnzbd",
+    "downloadClientName": "SABnzbd",
+    "size": "70192966",
+    "downloadUrl": "http://fakes:8080/get/agent-nzb.nzb",
+    "guid": "agent-nzb",
+    "tmdbId": "457784",
+    "imdbId": "0",
+    "protocol": "1",
+    "customFormatScore": "0",
+    "movieMatchType": "Id",
+    "releaseSource": "Search",
+    "indexerFlags": "0",
+    "indexerId": "1"
+   },
+   "id": 9
+  },
+  {
+   "movieId": 5,
+   "sourceTitle": "Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:57:00Z",
+   "downloadId": "C645B1716E543E311D88FE8C5DDBD55C6209AFA2",
+   "eventType": "downloadFolderImported",
+   "data": {
+    "fileId": "5",
+    "droppedPath": "/data/downloads/torrents/Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST.mkv",
+    "importedPath": "/data/movies/Elephants Dream (2006)/Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST.mkv",
+    "downloadClient": "qBittorrent",
+    "downloadClientName": "qBittorrent",
+    "releaseGroup": "JDPTEST",
+    "customFormatScore": "0",
+    "size": "83886166",
+    "indexerFlags": "0"
+   },
+   "id": 8
+  },
+  {
+   "movieId": 5,
+   "sourceTitle": "Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:55:23Z",
+   "downloadId": "C645B1716E543E311D88FE8C5DDBD55C6209AFA2",
+   "eventType": "grabbed",
+   "data": {
+    "indexer": "Fake Torrents",
+    "nzbInfoUrl": "http://fakes:8080/details/ed-torrent",
+    "releaseGroup": "JDPTEST",
+    "age": "0",
+    "ageHours": "0.0008456296666666666",
+    "ageMinutes": "0.050737855",
+    "publishedDate": "2026-12-10T20:55:20Z",
+    "downloadClient": "qBittorrent",
+    "downloadClientName": "qBittorrent",
+    "size": "83886166",
+    "downloadUrl": "http://fakes:8080/get/ed-torrent.torrent",
+    "guid": "ed-torrent",
+    "tmdbId": "9761",
+    "imdbId": "0",
+    "protocol": "2",
+    "customFormatScore": "0",
+    "movieMatchType": "Id",
+    "releaseSource": "UserInvokedSearch",
+    "indexerFlags": "0",
+    "indexerId": "2",
+    "torrentInfoHash": "c645b1716e543e311d88fe8c5ddbd55c6209afa2"
+   },
+   "id": 7
+  },
+  {
+   "movieId": 4,
+   "sourceTitle": "Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:48:03Z",
+   "downloadId": "4acb8282-5026-478a-a4b8-2f41e03c6688",
+   "eventType": "downloadFolderImported",
+   "data": {
+    "fileId": "4",
+    "droppedPath": "/data/downloads/usenet/complete/movies/Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST/Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST.mkv",
+    "importedPath": "/data/movies/Cosmos Laundromat (2015)/Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST.mkv",
+    "downloadClient": "SABnzbd",
+    "downloadClientName": "SABnzbd",
+    "releaseGroup": "JDPTEST",
+    "customFormatScore": "0",
+    "size": "524288089",
+    "indexerFlags": "0"
+   },
+   "id": 6
+  },
+  {
+   "movieId": 4,
+   "sourceTitle": "Cosmos.Laundromat.2015.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:47:07Z",
+   "downloadId": "4acb8282-5026-478a-a4b8-2f41e03c6688",
+   "eventType": "grabbed",
+   "data": {
+    "indexer": "Fake Usenet",
+    "nzbInfoUrl": "http://fakes:8080/details/cosmos-nzb-repair",
+    "releaseGroup": "JDPTEST",
+    "age": "0",
+    "ageHours": "0.028718191777777777",
+    "ageMinutes": "1.7230915916666667",
+    "publishedDate": "2026-12-10T20:45:24Z",
+    "downloadClient": "SABnzbd",
+    "downloadClientName": "SABnzbd",
+    "size": "577667883",
+    "downloadUrl": "http://fakes:8080/get/cosmos-nzb-repair.nzb",
+    "guid": "cosmos-nzb-repair",
+    "tmdbId": "358332",
+    "imdbId": "0",
+    "protocol": "1",
+    "customFormatScore": "0",
+    "movieMatchType": "Id",
+    "releaseSource": "Search",
+    "indexerFlags": "0",
+    "indexerId": "1"
+   },
+   "id": 5
+  },
+  {
+   "movieId": 3,
+   "sourceTitle": "Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:45:00Z",
+   "downloadId": "1abeb342-f650-44bd-af1b-4b925e479ac2",
+   "eventType": "downloadFolderImported",
+   "data": {
+    "fileId": "3",
+    "droppedPath": "/data/downloads/usenet/complete/movies/Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST/Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST.mkv",
+    "importedPath": "/data/movies/Tears of Steel (2012)/Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST.mkv",
+    "downloadClient": "SABnzbd",
+    "downloadClientName": "SABnzbd",
+    "releaseGroup": "JDPTEST",
+    "customFormatScore": "0",
+    "size": "62914661",
+    "indexerFlags": "0"
+   },
+   "id": 4
+  },
+  {
+   "movieId": 3,
+   "sourceTitle": "Tears.of.Steel.2012.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:43:35Z",
+   "downloadId": "1abeb342-f650-44bd-af1b-4b925e479ac2",
+   "eventType": "grabbed",
+   "data": {
+    "indexer": "Fake Usenet",
+    "nzbInfoUrl": "http://fakes:8080/details/tos-nzb",
+    "releaseGroup": "JDPTEST",
+    "age": "0",
+    "ageHours": "0.011992791833333334",
+    "ageMinutes": "0.719567705",
+    "publishedDate": "2026-12-10T20:42:52Z",
+    "downloadClient": "SABnzbd",
+    "downloadClientName": "SABnzbd",
+    "size": "70189783",
+    "downloadUrl": "http://fakes:8080/get/tos-nzb.nzb",
+    "guid": "tos-nzb",
+    "tmdbId": "133701",
+    "imdbId": "0",
+    "protocol": "1",
+    "customFormatScore": "0",
+    "movieMatchType": "Id",
+    "releaseSource": "Search",
+    "indexerFlags": "0",
+    "indexerId": "1"
+   },
+   "id": 3
+  },
+  {
+   "movieId": 2,
+   "sourceTitle": "Sintel.2010.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:27:17Z",
+   "eventType": "downloadFolderImported",
+   "data": {
+    "fileId": "2",
+    "droppedPath": "/data/downloads/Sintel.2010.1080p.WEB-DL.x264-JDPTEST/Sintel.2010.1080p.WEB-DL.x264-JDPTEST.mkv",
+    "importedPath": "/data/movies/Sintel (2010)/Sintel.2010.1080p.WEB-DL.x264-JDPTEST.mkv",
+    "downloadClient": null,
+    "downloadClientName": null,
+    "releaseGroup": "JDPTEST",
+    "customFormatScore": "0",
+    "size": "3449969",
+    "indexerFlags": "0"
+   },
+   "id": 2
+  },
+  {
+   "movieId": 1,
+   "sourceTitle": "Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 8,
+     "name": "WEBDL-480p",
+     "source": "webdl",
+     "resolution": 480,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "qualityCutoffNotMet": false,
+   "date": "2026-12-10T20:23:04Z",
+   "eventType": "downloadFolderImported",
+   "data": {
+    "fileId": "1",
+    "droppedPath": "/data/downloads/Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST/Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST.mkv",
+    "importedPath": "/data/movies/Big Buck Bunny (2008)/Big.Buck.Bunny.2008.1080p.WEB-DL.x264-JDPTEST.mkv",
+    "downloadClient": null,
+    "downloadClientName": null,
+    "releaseGroup": "JDPTEST",
+    "customFormatScore": "0",
+    "size": "3562464",
+    "indexerFlags": "0"
+   },
+   "id": 1
+  }
+ ]
+}

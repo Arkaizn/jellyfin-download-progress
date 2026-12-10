@@ -1,0 +1,91 @@
+[
+ {
+  "title": "Pioneer One",
+  "alternateTitles": [],
+  "sortTitle": "pioneer one",
+  "status": "ended",
+  "ended": true,
+  "overview": "An object in the sky spreads radiation over North America. Fearing terrorism, U.S. Homeland Security agents are dispatched to investigate and contain the damage. What they discover will have implications for the entire world.",
+  "previousAiring": "2011-12-13T05:00:00Z",
+  "images": [
+   {
+    "coverType": "banner",
+    "url": "/MediaCover/1/banner.jpg?lastWrite=639325316104355342",
+    "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/170551-g3.jpg"
+   },
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/1/poster.jpg?lastWrite=639325316104775337",
+    "remoteUrl": "https://artworks.thetvdb.com/banners/posters/170551-1.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/1/fanart.jpg?lastWrite=639325316105055334",
+    "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/170551-2.jpg"
+   }
+  ],
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  },
+  "seasons": [
+   {
+    "seasonNumber": 1,
+    "monitored": true,
+    "statistics": {
+     "previousAiring": "2011-12-13T05:00:00Z",
+     "episodeFileCount": 5,
+     "episodeCount": 6,
+     "totalEpisodeCount": 6,
+     "sizeOnDisk": 127820784,
+     "releaseGroups": [
+      "JDPTEST"
+     ],
+     "percentOfEpisodes": 83.33333333333333
+    }
+   }
+  ],
+  "year": 2010,
+  "path": "/data/shows/Pioneer One",
+  "qualityProfileId": 1,
+  "seasonFolder": true,
+  "monitored": true,
+  "monitorNewItems": "none",
+  "useSceneNumbering": false,
+  "runtime": 30,
+  "tvdbId": 170551,
+  "tvRageId": 25990,
+  "tvMazeId": 4908,
+  "tmdbId": 33050,
+  "firstAired": "2010-06-16T00:00:00Z",
+  "lastAired": "2011-12-13T00:00:00Z",
+  "seriesType": "standard",
+  "cleanTitle": "pioneerone",
+  "imdbId": "tt1748166",
+  "titleSlug": "pioneer-one",
+  "rootFolderPath": "/data/shows",
+  "genres": [
+   "Drama",
+   "Science Fiction"
+  ],
+  "tags": [],
+  "added": "2026-12-10T20:33:30Z",
+  "ratings": {
+   "votes": 913,
+   "value": 6.6
+  },
+  "statistics": {
+   "seasonCount": 1,
+   "episodeFileCount": 5,
+   "episodeCount": 6,
+   "totalEpisodeCount": 6,
+   "sizeOnDisk": 127820784,
+   "releaseGroups": [
+    "JDPTEST"
+   ],
+   "percentOfEpisodes": 83.33333333333333
+  },
+  "languageProfileId": 1,
+  "id": 1
+ }
+]

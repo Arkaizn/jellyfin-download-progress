@@ -1,0 +1,16 @@
+[
+ {
+  "path": "/data/shows",
+  "accessible": true,
+  "freeSpace": 1637328674816,
+  "unmappedFolders": [],
+  "id": 1
+ },
+ {
+  "path": "/data/anime-shows",
+  "accessible": true,
+  "freeSpace": 1637328674816,
+  "unmappedFolders": [],
+  "id": 2
+ }
+]

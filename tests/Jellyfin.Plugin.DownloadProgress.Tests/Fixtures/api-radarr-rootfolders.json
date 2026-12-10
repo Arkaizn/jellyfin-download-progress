@@ -1,0 +1,16 @@
+[
+ {
+  "path": "/data/movies",
+  "accessible": true,
+  "freeSpace": 1637328674816,
+  "unmappedFolders": [],
+  "id": 1
+ },
+ {
+  "path": "/data/anime-movies",
+  "accessible": true,
+  "freeSpace": 1637328674816,
+  "unmappedFolders": [],
+  "id": 2
+ }
+]

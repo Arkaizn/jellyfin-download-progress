@@ -1,0 +1,98 @@
+{
+ "series": {
+  "id": 1,
+  "title": "Pioneer One",
+  "titleSlug": "pioneer-one",
+  "path": "/data/shows/Pioneer One",
+  "tvdbId": 170551,
+  "tvMazeId": 4908,
+  "tmdbId": 33050,
+  "imdbId": "tt1748166",
+  "type": "standard",
+  "year": 2010,
+  "genres": [
+   "Drama",
+   "Science Fiction"
+  ],
+  "images": [
+   {
+    "coverType": "banner",
+    "url": "/MediaCover/1/banner.jpg?lastWrite=639325316104355342",
+    "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/170551-g3.jpg"
+   },
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/1/poster.jpg?lastWrite=639325316104775337",
+    "remoteUrl": "https://artworks.thetvdb.com/banners/posters/170551-1.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/1/fanart.jpg?lastWrite=639325316105055334",
+    "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/170551-2.jpg"
+   }
+  ],
+  "tags": [],
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  }
+ },
+ "episodes": [
+  {
+   "id": 4,
+   "episodeNumber": 4,
+   "seasonNumber": 1,
+   "title": "Triangular Diplomacy",
+   "overview": "As the media begins to question the story about the crashed satellite, Secretary McClellan (Einar Gunn) starts to play hardball with the Russians in pursuit of his own truth. But everything hinges on what Yuri (Aleksandr Evtushenko), the frightened boy at the center of it all, might have to say...",
+   "airDate": "2011-04-28",
+   "airDateUtc": "2011-04-28T04:00:00Z",
+   "seriesId": 1,
+   "tvdbId": 3990371
+  }
+ ],
+ "episodeFiles": [
+  {
+   "id": 5,
+   "relativePath": "Season 1/Pioneer.One.S01E04.720p.WEB-DL.x264-JDPTEST.mkv",
+   "path": "/data/shows/Pioneer One/Season 1/Pioneer.One.S01E04.720p.WEB-DL.x264-JDPTEST.mkv",
+   "quality": "WEBDL-480p",
+   "qualityVersion": 1,
+   "releaseGroup": "JDPTEST",
+   "sceneName": "Pioneer.One.S01E04.720p.WEB-DL.x264-JDPTEST",
+   "size": 41943128,
+   "dateAdded": "2026-12-10T20:59:00.5233698Z",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "mediaInfo": {
+    "audioChannels": 2.0,
+    "audioCodec": "AAC",
+    "audioLanguages": [],
+    "height": 360,
+    "width": 640,
+    "subtitles": [],
+    "videoCodec": "x264",
+    "videoDynamicRange": "",
+    "videoDynamicRangeType": ""
+   }
+  }
+ ],
+ "downloadClient": "SABnzbd",
+ "downloadClientType": "SABnzbd",
+ "downloadId": "3f325942-6db6-4780-95c3-f5b5511c9e8b",
+ "release": {
+  "releaseTitle": "Pioneer.One.S01E04.720p.WEB-DL.x264-JDPTEST",
+  "indexer": "Fake Usenet",
+  "size": 47086922,
+  "releaseType": "singleEpisode"
+ },
+ "fileCount": 1,
+ "sourcePath": "/data/downloads/usenet/complete/tv/Pioneer.One.S01E04.720p.WEB-DL.x264-JDPTEST/",
+ "destinationPath": "/data/shows/Pioneer One/Season 1",
+ "eventType": "Download",
+ "instanceName": "Sonarr",
+ "applicationUrl": ""
+}

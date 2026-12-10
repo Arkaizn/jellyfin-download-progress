@@ -1,0 +1,212 @@
+{
+ "page": 1,
+ "pageSize": 10,
+ "sortKey": "date",
+ "sortDirection": "descending",
+ "totalRecords": 2,
+ "records": [
+  {
+   "movieId": 7,
+   "sourceTitle": "Glass.Half.2015.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "date": "2026-12-10T20:59:34Z",
+   "protocol": "usenet",
+   "indexer": "Fake Usenet",
+   "message": "Aborted, cannot be completed - https://sabnzbd.org/not-complete",
+   "movie": {
+    "title": "Glass Half",
+    "originalTitle": "Glass Half",
+    "originalLanguage": {
+     "id": 1,
+     "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "glass half",
+    "status": "released",
+    "overview": "Two amateur art critics meet in a gallery and argue passionately about the pieces they see, until finally they find a piece on which they can agree...",
+    "digitalRelease": "2015-10-30T00:00:00Z",
+    "releaseDate": "2015-10-30T00:00:00Z",
+    "images": [
+     {
+      "coverType": "poster",
+      "remoteUrl": "https://image.tmdb.org/t/p/original/hrAEYBMb6vitzXMvBC7RKj3ZyWt.jpg"
+     },
+     {
+      "coverType": "fanart",
+      "remoteUrl": "https://image.tmdb.org/t/p/original/AlqiewYiIpnoR4yqeo17y1SBf6S.jpg"
+     }
+    ],
+    "website": "https://cloud.blender.org/p/glass-half/",
+    "year": 2015,
+    "youTubeTrailerId": "",
+    "studio": "Blender Foundation",
+    "path": "/data/movies/Glass Half (2015)",
+    "qualityProfileId": 1,
+    "movieFileId": 0,
+    "monitored": true,
+    "minimumAvailability": "released",
+    "isAvailable": true,
+    "folderName": "/data/movies/Glass Half (2015)",
+    "runtime": 4,
+    "cleanTitle": "glasshalf",
+    "imdbId": "tt5243642",
+    "tmdbId": 420577,
+    "titleSlug": "420577",
+    "genres": [
+     "Animation"
+    ],
+    "keywords": [
+     "animation",
+     "art gallery"
+    ],
+    "tags": [],
+    "added": "2026-12-10T20:59:27Z",
+    "ratings": {
+     "imdb": {
+      "votes": 61,
+      "value": 6.9,
+      "type": "user"
+     },
+     "tmdb": {
+      "votes": 12,
+      "value": 6.2,
+      "type": "user"
+     },
+     "trakt": {
+      "votes": 11,
+      "value": 6.72727,
+      "type": "user"
+     }
+    },
+    "popularity": 0.1918,
+    "lastSearchTime": "2026-12-10T20:59:36Z",
+    "id": 7
+   },
+   "id": 2
+  },
+  {
+   "movieId": 6,
+   "sourceTitle": "Agent.327.Operation.Barbershop.2017.1080p.WEB-DL.x264-JDPTEST",
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 3,
+     "name": "WEBDL-1080p",
+     "source": "webdl",
+     "resolution": 1080,
+     "modifier": "none"
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "date": "2026-12-10T20:57:37Z",
+   "protocol": "usenet",
+   "indexer": "Fake Usenet",
+   "message": "Manually marked as failed",
+   "movie": {
+    "title": "Agent 327: Operation Barbershop",
+    "originalTitle": "Agent 327: Operation Barbershop",
+    "originalLanguage": {
+     "id": 1,
+     "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "agent 327 operation barbershop",
+    "status": "released",
+    "overview": "Agent 327 is investigating a clue that leads him to a shady barbershop in Amsterdam. Little does he know that he is being tailed by mercenary Boris Kloris.",
+    "digitalRelease": "2017-05-15T00:00:00Z",
+    "releaseDate": "2017-05-15T00:00:00Z",
+    "images": [
+     {
+      "coverType": "poster",
+      "remoteUrl": "https://image.tmdb.org/t/p/original/tSIMZK9XZSIb1dL3iQeTESEZvHw.jpg"
+     },
+     {
+      "coverType": "fanart",
+      "remoteUrl": "https://image.tmdb.org/t/p/original/aupI9kV5CawUp02XWnI2l7Ym9SH.jpg"
+     }
+    ],
+    "website": "https://agent327.com/",
+    "year": 2017,
+    "youTubeTrailerId": "",
+    "studio": "Blender Institute",
+    "path": "/data/movies/Agent 327 - Operation Barbershop (2017)",
+    "qualityProfileId": 1,
+    "movieFileId": 6,
+    "monitored": true,
+    "minimumAvailability": "released",
+    "isAvailable": true,
+    "folderName": "/data/movies/Agent 327 - Operation Barbershop (2017)",
+    "runtime": 4,
+    "cleanTitle": "agent327operationbarbershop",
+    "imdbId": "tt6914802",
+    "tmdbId": 457784,
+    "titleSlug": "457784",
+    "genres": [
+     "Action",
+     "Animation",
+     "Comedy"
+    ],
+    "keywords": [
+     "barbershop",
+     "short film",
+     "spy"
+    ],
+    "tags": [],
+    "added": "2026-12-10T20:57:26Z",
+    "ratings": {
+     "imdb": {
+      "votes": 677,
+      "value": 6.9,
+      "type": "user"
+     },
+     "tmdb": {
+      "votes": 35,
+      "value": 6.9,
+      "type": "user"
+     },
+     "trakt": {
+      "votes": 52,
+      "value": 7.34615,
+      "type": "user"
+     }
+    },
+    "popularity": 0.7491,
+    "lastSearchTime": "2026-12-10T20:57:37Z",
+    "id": 6
+   },
+   "id": 1
+  }
+ ]
+}

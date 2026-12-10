@@ -1,0 +1,36 @@
+{
+ "movie": {
+  "id": 7,
+  "title": "Glass Half",
+  "year": 2015,
+  "releaseDate": "9999-12-31",
+  "folderPath": "/data/movies/Glass Half (2015)",
+  "tmdbId": 420577,
+  "imdbId": "tt5243642",
+  "overview": "Two amateur art critics meet in a gallery and argue passionately about the pieces they see, until finally they find a piece on which they can agree...",
+  "genres": [
+   "Animation"
+  ],
+  "images": [
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/7/poster.jpg",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/hrAEYBMb6vitzXMvBC7RKj3ZyWt.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/7/fanart.jpg",
+    "remoteUrl": "https://image.tmdb.org/t/p/original/AlqiewYiIpnoR4yqeo17y1SBf6S.jpg"
+   }
+  ],
+  "tags": [],
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  }
+ },
+ "addMethod": "manual",
+ "eventType": "MovieAdded",
+ "instanceName": "Radarr",
+ "applicationUrl": ""
+}

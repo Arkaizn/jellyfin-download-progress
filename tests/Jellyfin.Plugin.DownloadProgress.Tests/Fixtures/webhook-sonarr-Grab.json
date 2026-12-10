@@ -1,0 +1,79 @@
+{
+ "series": {
+  "id": 1,
+  "title": "Pioneer One",
+  "titleSlug": "pioneer-one",
+  "path": "/data/shows/Pioneer One",
+  "tvdbId": 170551,
+  "tvMazeId": 4908,
+  "tmdbId": 33050,
+  "imdbId": "tt1748166",
+  "type": "standard",
+  "year": 2010,
+  "genres": [
+   "Drama",
+   "Science Fiction"
+  ],
+  "images": [
+   {
+    "coverType": "banner",
+    "url": "/MediaCover/1/banner.jpg?lastWrite=639325316104355342",
+    "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/170551-g3.jpg"
+   },
+   {
+    "coverType": "poster",
+    "url": "/MediaCover/1/poster.jpg?lastWrite=639325316104775337",
+    "remoteUrl": "https://artworks.thetvdb.com/banners/posters/170551-1.jpg"
+   },
+   {
+    "coverType": "fanart",
+    "url": "/MediaCover/1/fanart.jpg?lastWrite=639325316105055334",
+    "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/170551-2.jpg"
+   }
+  ],
+  "tags": [],
+  "originalLanguage": {
+   "id": 1,
+   "name": "English"
+  }
+ },
+ "episodes": [
+  {
+   "id": 5,
+   "episodeNumber": 5,
+   "seasonNumber": 1,
+   "title": "Sea Change",
+   "overview": "When an unannounced visitor breaks in to the Calgary base with just days left in the Quarantine, tensions are higher than ever. The fate of Yuri and everyone on Tom Taylor\u2019s team is about to be decided in this, the penultimate episode of the first season.",
+   "airDate": "2011-10-05",
+   "airDateUtc": "2011-10-05T04:00:00Z",
+   "seriesId": 1,
+   "tvdbId": 3990381
+  }
+ ],
+ "release": {
+  "quality": "WEBDL-720p",
+  "qualityVersion": 1,
+  "releaseGroup": "JDPTEST",
+  "releaseTitle": "Pioneer.One.S01E05.720p.WEB-DL.x264-JDPTEST",
+  "indexer": "Fake Torrents",
+  "size": 41943128,
+  "customFormatScore": 0,
+  "customFormats": [],
+  "languages": [
+   {
+    "id": 1,
+    "name": "English"
+   }
+  ]
+ },
+ "downloadClient": "qBittorrent",
+ "downloadClientType": "qBittorrent",
+ "downloadId": "4FF89367131721A19BF13332B08F83822B9B6A32",
+ "customFormatInfo": {
+  "customFormats": [],
+  "customFormatScore": 0
+ },
+ "eventType": "Grab",
+ "instanceName": "Sonarr",
+ "applicationUrl": ""
+}

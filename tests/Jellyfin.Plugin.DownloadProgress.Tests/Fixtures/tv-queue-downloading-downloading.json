@@ -1,0 +1,137 @@
+{
+ "page": 1,
+ "pageSize": 50,
+ "sortKey": "timeleft",
+ "sortDirection": "descending",
+ "totalRecords": 3,
+ "records": [
+  {
+   "seriesId": 1,
+   "episodeId": 5,
+   "seasonNumber": 1,
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 5,
+     "name": "WEBDL-720p",
+     "source": "web",
+     "resolution": 720
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "size": 41943128,
+   "title": "Pioneer.One.S01E05.720p.WEB-DL.x264-JDPTEST",
+   "added": "2026-12-10T20:58:17Z",
+   "status": "warning",
+   "trackedDownloadStatus": "ok",
+   "trackedDownloadState": "downloading",
+   "statusMessages": [],
+   "errorMessage": "The download is stalled with no connections",
+   "downloadId": "4FF89367131721A19BF13332B08F83822B9B6A32",
+   "protocol": "torrent",
+   "downloadClient": "qBittorrent",
+   "downloadClientHasPostImportCategory": false,
+   "indexer": "Fake Torrents",
+   "episodeHasFile": false,
+   "sizeleft": 41943128,
+   "id": 1138140408
+  },
+  {
+   "seriesId": 1,
+   "episodeId": 4,
+   "seasonNumber": 1,
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 5,
+     "name": "WEBDL-720p",
+     "source": "web",
+     "resolution": 720
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "size": 49136271,
+   "title": "Pioneer.One.S01E04.720p.WEB-DL.x264-JDPTEST",
+   "estimatedCompletionTime": "2026-12-10T20:58:57Z",
+   "added": "2026-12-10T20:58:15Z",
+   "status": "downloading",
+   "trackedDownloadStatus": "ok",
+   "trackedDownloadState": "downloading",
+   "statusMessages": [],
+   "downloadId": "3f325942-6db6-4780-95c3-f5b5511c9e8b",
+   "protocol": "usenet",
+   "downloadClient": "SABnzbd",
+   "downloadClientHasPostImportCategory": false,
+   "indexer": "Fake Usenet",
+   "episodeHasFile": false,
+   "sizeleft": 49136271,
+   "timeleft": "00:00:39",
+   "id": 1644452853
+  },
+  {
+   "seriesId": 1,
+   "episodeId": 3,
+   "seasonNumber": 1,
+   "languages": [
+    {
+     "id": 1,
+     "name": "English"
+    }
+   ],
+   "quality": {
+    "quality": {
+     "id": 5,
+     "name": "WEBDL-720p",
+     "source": "web",
+     "resolution": 720
+    },
+    "revision": {
+     "version": 1,
+     "real": 0,
+     "isRepack": false
+    }
+   },
+   "customFormats": [],
+   "customFormatScore": 0,
+   "size": 49136271,
+   "title": "Pioneer.One.S01E03.720p.WEB-DL.x264-JDPTEST",
+   "estimatedCompletionTime": "2026-12-10T20:58:34Z",
+   "added": "2026-12-10T20:58:13Z",
+   "status": "downloading",
+   "trackedDownloadStatus": "ok",
+   "trackedDownloadState": "downloading",
+   "statusMessages": [],
+   "downloadId": "a7a57493-60bb-4b6b-b948-c51621b684c9",
+   "protocol": "usenet",
+   "downloadClient": "SABnzbd",
+   "downloadClientHasPostImportCategory": false,
+   "indexer": "Fake Usenet",
+   "episodeHasFile": false,
+   "sizeleft": 35011952,
+   "timeleft": "00:00:16",
+   "id": 1611035789
+  }
+ ]
+}
