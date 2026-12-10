@@ -290,4 +290,24 @@ public class ReconcilerTests
         item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie(), null, null, false, ServiceNames.Radarr));
         Assert.Equal(AttentionReason.ArrUnavailable, item.Attention);
     }
+
+    [Fact]
+    public void Progress_alone_does_not_change_the_saved_memory()
+    {
+        var req = Request(1, SeerrRequestStatus.Approved);
+        One(Snap(T0, [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading, 0.2)]));
+        var before = JsonSerializer.Serialize(_memory);
+        One(Snap(T0.AddSeconds(1), [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading, 0.6)]));
+        Assert.Equal(before, JsonSerializer.Serialize(_memory));
+    }
+
+    [Fact]
+    public void Failed_download_without_a_request_stays_visible_after_radarr_drops_it()
+    {
+        One(Snap(T0, null, Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Failed, 0.3, "Aborted")]));
+        var item = One(Snap(T0.AddMinutes(1), null, Movie()));
+        Assert.Equal(AttentionReason.DownloadFailed, item.Attention);
+        Assert.True(item.ArrOnly);
+        Assert.Empty(Run(Snap(T0.AddHours(25), null, Movie())).Items);
+    }
 }

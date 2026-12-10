@@ -126,6 +126,16 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
         return true;
     }
 
+    /// <summary>Gets the placeholder folders the memory knows (cleanup keeps these).</summary>
+    /// <returns>Folders.</returns>
+    public IReadOnlyList<string> KnownPlaceholders()
+    {
+        lock (_lock)
+        {
+            return _memory.Values.Where(m => m.PlaceholderPath is not null).Select(m => m.PlaceholderPath!).ToList();
+        }
+    }
+
     /// <summary>Clears and returns the waiting marks whose retry date has come.</summary>
     /// <param name="now">Now.</param>
     /// <returns>Their item keys.</returns>
@@ -245,9 +255,10 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
         while (!ct.IsCancellationRequested)
         {
             var now = _time.GetUtcNow();
-            var active = _gatherer.HasActiveDownloads();
+            var items = Current.Items;
+            var active = Cadence.IsActive(items);
             var watched = _viewers.HasViewers;
-            var fullEvery = Cadence.FullEvery(active, watched, Current.Items.Any(i => i.SlowUpdates));
+            var fullEvery = Cadence.FullEvery(active, watched, items.Any(i => i.SlowUpdates), Cadence.AwaitingJellyfin(items));
             var clientEvery = Cadence.ClientEvery(active, watched);
 
             bool fullDue;

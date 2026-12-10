@@ -147,7 +147,8 @@ public static class Reconciler
         var tmdb = d.TmdbId!.Value;
         var movie = s.Movies.Values.FirstOrDefault(m => m.TmdbId == tmdb);
         var pending = d.Requests.Count > 0 && d.Requests.All(r => r.Status == SeerrRequestStatus.Pending);
-        if (d.FromMemoryOnly && (movie is null || !movie.HasFile) && mem?.ReadyAt is null)
+        var recentFailure = mem?.FailedAt is { } failed && s.Now - failed < o.NoReleaseAfter && movie is not null;
+        if (d.FromMemoryOnly && (movie is null || !movie.HasFile) && mem?.ReadyAt is null && !recentFailure)
         {
             return null; // request removed or declined, or title deleted, before it finished
         }
@@ -606,8 +607,27 @@ public static class Reconciler
         item.FirstSeen = mem.FirstSeen;
         item.PlaceholderPath = mem.PlaceholderPath;
         item.RetryAt ??= mem.WaitingUntil > now ? mem.WaitingUntil : null;
-        mem.Last = item;
+        mem.Last = Slim(item);
     }
+
+    // What a card needs to continue without a live source. No progress, so the state file only changes on real changes.
+    private static TrackedItem Slim(TrackedItem i) => new()
+    {
+        Key = i.Key,
+        IsMovie = i.IsMovie,
+        Title = i.Title,
+        Year = i.Year,
+        PosterPath = i.PosterPath,
+        SeasonNumber = i.SeasonNumber,
+        TmdbId = i.TmdbId,
+        TvdbId = i.TvdbId,
+        ImdbId = i.ImdbId,
+        ArrOnly = i.ArrOnly,
+        SeerrRequestIds = i.SeerrRequestIds,
+        Requesters = i.Requesters,
+        Step = i.Step,
+        FirstSeen = i.FirstSeen,
+    };
 
     private static DateTimeOffset? NextRelease(RadarrMovie m, DateTimeOffset now) =>
         new[] { m.DigitalRelease, m.PhysicalRelease, m.InCinemas }.Where(x => x > now).Min();

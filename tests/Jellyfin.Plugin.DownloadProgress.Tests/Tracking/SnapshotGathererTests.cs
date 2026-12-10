@@ -64,7 +64,6 @@ public class SnapshotGathererTests
         api.Calls.Clear();
         await g.ClientsAsync(CancellationToken.None);
         Assert.Empty(api.Calls);
-        Assert.False(g.HasActiveDownloads());
     }
 
     [Fact]

@@ -192,6 +192,11 @@ public sealed class AdminActions
             return new ActionResult(false, "Choose 20 days, 1 month or 2 months.");
         }
 
+        if (item.Downloads.Count > 0)
+        {
+            return new ActionResult(false, "Remove the download first; a running download would bring the card straight back.");
+        }
+
         var until = _time.GetUtcNow().AddDays(d);
         return _tracking.UpdateMemory(item.Key, m => m.WaitingUntil = until)
             ? new ActionResult(true, string.Create(CultureInfo.InvariantCulture, $"Waiting for release; searching again on {until:yyyy-MM-dd}."))

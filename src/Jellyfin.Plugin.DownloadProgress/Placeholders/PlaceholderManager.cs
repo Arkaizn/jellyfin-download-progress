@@ -25,7 +25,9 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     private readonly SemaphoreSlim _signal = new(0);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _realRefreshed = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _problems = new(StringComparer.Ordinal);
+    private readonly PlaceholderMarker _marker;
     private ReconcileResult? _latest;
+    private bool _startupCleanupDone;
     private CancellationTokenSource? _stop;
     private Task? _worker;
 
@@ -39,9 +41,11 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     /// <param name="config">Configuration.</param>
     /// <param name="time">Clock.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="marker">Marker.</param>
     public PlaceholderManager(TrackingService tracking, PlaceholderWriter writer, TargetedRefresh refresh, ILibraryManager library,
-        IConfigProvider config, TimeProvider time, ILogger<PlaceholderManager> logger)
+        IConfigProvider config, TimeProvider time, ILogger<PlaceholderManager> logger, PlaceholderMarker marker)
     {
+        _marker = marker;
         _tracking = tracking;
         _writer = writer;
         _refresh = refresh;
@@ -121,6 +125,49 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
         }
 
         return result.Deleted;
+    }
+
+    /// <summary>
+    /// Removes every verified placeholder nothing needs any more, including ones the plugin lost track of. Only
+    /// after a full read that reached every service, so an outage never looks like "declined".
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Number removed, or -1 when skipped.</returns>
+    public async Task<int> CleanupAsync(CancellationToken cancellationToken)
+    {
+        var root = _config.Current.PlaceholderRoot;
+        if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+        {
+            return 0;
+        }
+
+        if (!_tracking.LastFullReadComplete)
+        {
+            _logger.LogInformation("Placeholder cleanup skipped: not every service answered in the last read");
+            return -1;
+        }
+
+        var keep = _tracking.KnownPlaceholders()
+            .Concat(_tracking.Current.Items.Where(i => i.PlaceholderPath is not null).Select(i => i.PlaceholderPath!))
+            .Select(Path.GetFullPath)
+            .ToHashSet(StringComparer.Ordinal);
+        var removed = 0;
+        foreach (var folder in CleanupTask.Candidates(root))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (keep.Contains(Path.GetFullPath(folder)) || _marker.Verify(root, folder) is null)
+            {
+                continue;
+            }
+
+            if (await RemoveAsync(root, folder, cancellationToken).ConfigureAwait(false))
+            {
+                removed++;
+            }
+        }
+
+        _logger.LogInformation("Placeholder cleanup: {Count} removed", removed);
+        return removed;
     }
 
     private void OnReconciled(object? sender, ReconcileResult e)
@@ -214,6 +261,12 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
         foreach (var key in _realRefreshed.Keys.Where(k => plan.RefreshReal.All(r => r.Key != k)).ToList())
         {
             _realRefreshed.TryRemove(key, out _);
+        }
+
+        // The cleanup "at start" runs after the first read that reached every service.
+        if (!_startupCleanupDone && _tracking.LastFullReadComplete)
+        {
+            _startupCleanupDone = await CleanupAsync(ct).ConfigureAwait(false) >= 0;
         }
     }
 }

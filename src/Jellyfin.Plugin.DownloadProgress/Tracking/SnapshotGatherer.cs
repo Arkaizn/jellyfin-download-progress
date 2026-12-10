@@ -102,16 +102,6 @@ public sealed class SnapshotGatherer
         return Compose();
     }
 
-    /// <summary>Whether any download is in a queue right now (polling is only needed then).</summary>
-    /// <returns>True when downloads are active.</returns>
-    public bool HasActiveDownloads()
-    {
-        lock (_lock)
-        {
-            return _radarrQueue.Count > 0 || _sonarrQueue.Count > 0;
-        }
-    }
-
     private ServiceSnapshot Compose()
     {
         lock (_lock)

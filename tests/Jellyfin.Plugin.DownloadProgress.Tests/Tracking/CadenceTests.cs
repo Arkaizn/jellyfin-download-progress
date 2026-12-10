@@ -34,4 +34,23 @@ public class CadenceTests
             }
         }
     }
+
+    private static TrackedItem Card(Step step, AttentionReason attention = AttentionReason.None) => new() { Key = "k", Step = step, Attention = attention };
+
+    [Fact]
+    public void Stuck_queue_entries_do_not_count_as_active()
+    {
+        Assert.False(Cadence.IsActive([Card(Step.Importing, AttentionReason.ImportBlocked)]));
+        Assert.False(Cadence.IsActive([Card(Step.Downloading, AttentionReason.DownloadFailed)]));
+        Assert.False(Cadence.IsActive([Card(Step.Searching), Card(Step.Ready), Card(Step.WaitingForRelease)]));
+        Assert.True(Cadence.IsActive([Card(Step.Downloading, AttentionReason.ClientUnavailable)]));
+        Assert.True(Cadence.IsActive([Card(Step.Unpacking)]));
+    }
+
+    [Fact]
+    public void Imported_titles_waiting_for_jellyfin_keep_full_reads_frequent()
+    {
+        Assert.True(Cadence.AwaitingJellyfin([Card(Step.WaitingForJellyfin)]));
+        Assert.Equal(TimeSpan.FromMinutes(1), Cadence.FullEvery(active: false, watched: false, slowCards: false, awaitingJellyfin: true));
+    }
 }
