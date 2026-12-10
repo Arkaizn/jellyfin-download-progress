@@ -147,3 +147,29 @@ public sealed class SeerrUser
     /// <summary>Gets or sets the display name.</summary>
     public string? DisplayName { get; set; }
 }
+
+/// <summary>Seerr movie details (TMDB data through Seerr).</summary>
+public sealed class SeerrMovieDetails
+{
+    /// <summary>Gets or sets the title.</summary>
+    public string? Title { get; set; }
+
+    /// <summary>Gets or sets the release date (yyyy-mm-dd).</summary>
+    public string? ReleaseDate { get; set; }
+
+    /// <summary>Gets or sets the TMDB poster path.</summary>
+    public string? PosterPath { get; set; }
+}
+
+/// <summary>Seerr series details.</summary>
+public sealed class SeerrTvDetails
+{
+    /// <summary>Gets or sets the name.</summary>
+    public string? Name { get; set; }
+
+    /// <summary>Gets or sets the first air date (yyyy-mm-dd).</summary>
+    public string? FirstAirDate { get; set; }
+
+    /// <summary>Gets or sets the TMDB poster path.</summary>
+    public string? PosterPath { get; set; }
+}

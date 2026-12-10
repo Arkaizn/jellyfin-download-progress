@@ -182,14 +182,25 @@ def cmd_add(a) -> dict:
     minutes = a.minutes or (90 if a.media == "movie" else 25)
     work = Path(tempfile.mkdtemp(prefix="jdp-rel-"))
     video = work / f"{name}.mkv"
-    make_video(video, minutes, f"{a.title} {name.split('.')[-3] if a.media == 'tv' else a.year}", a.size_mb)
+    if a.pack_episodes:  # season pack: one folder with an episode file each
+        if a.media != "tv" or a.episode is not None or a.kind != "nzb":
+            raise SystemExit("--pack-episodes needs --media tv, --kind nzb and no --episode")
+        video = work / name
+        video.mkdir()
+        for ep in range(1, a.pack_episodes + 1):
+            ep_name = name.replace(f".S{a.season:02d}.", f".S{a.season:02d}E{ep:02d}.")
+            make_video(video / f"{ep_name}.mkv", minutes, f"{a.title} S{a.season:02d}E{ep:02d}",
+                       max(4, a.size_mb // a.pack_episodes))
+    else:
+        make_video(video, minutes, f"{a.title} {name.split('.')[-3] if a.media == 'tv' else a.year}", a.size_mb)
     entry = {"id": rid, "title": name, "media": a.media, "kind": a.kind, "visible": not a.hidden,
              "tmdbid": a.tmdbid, "imdbid": a.imdbid, "tvdbid": a.tvdbid, "season": a.season,
-             "episode": a.episode, "damage": a.damage, "published": time.time()}
+             "episode": a.episode, "damage": a.damage, "slow_unpack": a.slow_unpack, "published": time.time()}
     if a.kind == "nzb":
         arch = work / "arch"
         arch.mkdir()
-        subprocess.run(["7z", "a", "-mx0", f"-v{max(2, a.size_mb // 8)}m", str(arch / f"{name}.7z"), str(video)],
+        method = ["-m0=PPMd:mem=64m:o=32", "-mx9"] if a.slow_unpack else ["-mx0"]
+        subprocess.run(["7z", "a", *method, f"-v{max(2, a.size_mb // 8)}m", str(arch / f"{name}.7z"), str(video)],
                        check=True, stdout=subprocess.DEVNULL)
         vols = sorted(arch.iterdir())
         subprocess.run(["par2", "create", "-q", "-r10", "-n3", str(arch / f"{name}.par2"), *map(str, vols)],
@@ -248,6 +259,9 @@ def main() -> None:
     add.add_argument("--minutes", type=int)
     add.add_argument("--damage", choices=("none", "repair", "fail"), default="none")
     add.add_argument("--hidden", action="store_true", help="not returned by searches until made visible")
+    add.add_argument("--pack-episodes", type=int, help="season pack (nzb only) with this many episodes")
+    add.add_argument("--slow-unpack", action="store_true",
+                     help="PPMd instead of store: unpacking takes several seconds (about 15 MB/s)")
     sub.add_parser("list")
     a = p.parse_args()
     if a.cmd == "add":

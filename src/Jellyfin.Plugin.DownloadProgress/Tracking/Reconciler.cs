@@ -515,7 +515,7 @@ public static class Reconciler
         {
             var r = g.First();
             s.Jobs.TryGetValue(g.Key, out var job);
-            return new DownloadRef(g.Key, job?.Client ?? GuessClient(r), r.DownloadClient, g.Select(x => x.Id).ToList(), r.Title, r.Indexer, r.Protocol);
+            return new DownloadRef(g.Key, job?.Client ?? GuessClient(r), r.DownloadClient, g.Select(x => x.Id).ToList(), r.Title, r.Indexer, r.Protocol, r.DownloadId ?? g.Key);
         })
         .ToList();
 

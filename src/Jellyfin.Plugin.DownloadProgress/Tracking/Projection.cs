@@ -1,0 +1,94 @@
+using System.Globalization;
+using Jellyfin.Plugin.DownloadProgress.Api;
+
+namespace Jellyfin.Plugin.DownloadProgress.Tracking;
+
+/// <summary>
+/// Builds what one user may see. Normal users never get requester names, release names, indexers, client names,
+/// paths or the services' own error texts: those fields are left out here, on the server.
+/// </summary>
+public static class Projection
+{
+    private const string PosterBase = "https://image.tmdb.org/t/p/w342";
+
+    /// <summary>Projects the state for a user.</summary>
+    /// <param name="state">State.</param>
+    /// <param name="userId">Caller.</param>
+    /// <param name="isAdmin">Whether the caller is an admin.</param>
+    /// <returns>The response.</returns>
+    public static DownloadsResponse For(TrackingState state, Guid userId, bool isAdmin)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var cards = state.Items
+            .Select(i => Card(i, userId, isAdmin))
+            .OrderByDescending(c => c.Mine)
+            .ToList();
+        return new DownloadsResponse
+        {
+            Version = state.Version,
+            IsAdmin = isAdmin,
+            Unavailable = isAdmin ? state.Unavailable.Order(StringComparer.Ordinal).ToList() : state.Unavailable.Count > 0 ? ["service"] : [],
+            Items = cards,
+        };
+    }
+
+    /// <summary>Projects one card.</summary>
+    /// <param name="i">Item.</param>
+    /// <param name="userId">Caller.</param>
+    /// <param name="isAdmin">Admin.</param>
+    /// <returns>The card.</returns>
+    public static CardDto Card(TrackedItem i, Guid userId, bool isAdmin)
+    {
+        ArgumentNullException.ThrowIfNull(i);
+        return new CardDto
+        {
+            Key = i.Key,
+            Kind = i.IsMovie ? "movie" : "season",
+            Title = i.Title,
+            Year = i.Year,
+            Season = i.SeasonNumber,
+            PosterUrl = PosterUrl(i.PosterPath),
+            ItemId = i.Step == Step.Ready ? i.JellyfinItemId : null,
+            Tab = i.Tab.ToString(),
+            Step = i.Step.ToString(),
+            Attention = i.Attention == AttentionReason.None ? null : i.Attention.ToString(),
+            AttentionDetail = isAdmin ? i.AttentionDetail : null,
+            Progress = Math.Round(i.Progress, 4),
+            TotalBytes = i.TotalBytes,
+            LeftBytes = i.LeftBytes,
+            EtaSeconds = i.Eta is { } eta ? (long)eta.TotalSeconds : null,
+            SlowUpdates = i.SlowUpdates,
+            Stalled = i.Stalled,
+            Mine = userId != Guid.Empty && i.Requesters.Any(r => r.JellyfinUserId == userId),
+            ArrOnly = i.ArrOnly,
+            Requesters = isAdmin ? i.Requesters.Select(r => r.DisplayName ?? "?").ToList() : null,
+            Summary = i.IsMovie ? null : SeasonSummary.From(i.Episodes),
+            Episodes = i.IsMovie ? null : i.Episodes.Select(e => new EpisodeDto(e.EpisodeNumber, e.Title, SeasonSummary.StateName(e.Step), Math.Round(e.Progress, 4))).ToList(),
+            ExpectedRelease = i.ExpectedRelease,
+            RetryAt = i.RetryAt,
+            ReadyAt = i.ReadyAt,
+            Downloads = isAdmin ? i.Downloads.Select(d => new DownloadDto(d.ReleaseTitle, d.Indexer, d.ClientName, d.Protocol)).ToList() : null,
+        };
+    }
+
+    /// <summary>Only a plain TMDB path ("/abc.jpg") becomes a URL; anything else is dropped.</summary>
+    /// <param name="path">Poster path.</param>
+    /// <returns>URL or null.</returns>
+    internal static string? PosterUrl(string? path)
+    {
+        if (string.IsNullOrEmpty(path) || path.Length > 100 || path[0] != '/' || path.IndexOf('/', 1) >= 0)
+        {
+            return null;
+        }
+
+        foreach (var ch in path.AsSpan(1))
+        {
+            if (!(char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_' or '-'))
+            {
+                return null;
+            }
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{PosterBase}{path}");
+    }
+}

@@ -1,0 +1,205 @@
+using System.Globalization;
+using Jellyfin.Plugin.DownloadProgress.Clients;
+using Jellyfin.Plugin.DownloadProgress.Clients.Models;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.DownloadProgress.Tracking;
+
+/// <summary>Admin actions on a card.</summary>
+public enum AdminAction
+{
+    /// <summary>Approve the pending Seerr request(s).</summary>
+    Approve,
+
+    /// <summary>Decline the pending Seerr request(s).</summary>
+    Decline,
+
+    /// <summary>Remove the download, blocklist the release and search for another.</summary>
+    BlocklistAndSearch,
+
+    /// <summary>Ask Radarr/Sonarr to search again (no blocklist).</summary>
+    SearchAgain,
+
+    /// <summary>Pause the download in the client.</summary>
+    Pause,
+
+    /// <summary>Resume the download in the client.</summary>
+    Resume,
+
+    /// <summary>Remove the download (no blocklist, no new search).</summary>
+    Remove,
+
+    /// <summary>Move to "waiting for release" and search again after N days.</summary>
+    MarkWaiting,
+}
+
+/// <summary>Result shown on the card.</summary>
+/// <param name="Ok">Whether it worked.</param>
+/// <param name="Message">Plain-language result.</param>
+public sealed record ActionResult(bool Ok, string Message);
+
+/// <summary>Runs admin actions against the services. Callers must have checked that the user is an admin.</summary>
+public sealed class AdminActions
+{
+    /// <summary>Allowed "waiting for release" retry delays in days.</summary>
+    public static readonly IReadOnlySet<int> WaitingDays = new HashSet<int> { 20, 30, 60 };
+
+    private readonly ServiceHttp _http;
+    private readonly TrackingService _tracking;
+    private readonly TimeProvider _time;
+    private readonly ILogger<AdminActions> _logger;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AdminActions"/> class.
+    /// </summary>
+    /// <param name="http">HTTP layer.</param>
+    /// <param name="tracking">Tracking.</param>
+    /// <param name="time">Clock.</param>
+    /// <param name="logger">Logger.</param>
+    public AdminActions(ServiceHttp http, TrackingService tracking, TimeProvider time, ILogger<AdminActions> logger)
+    {
+        _http = http;
+        _tracking = tracking;
+        _time = time;
+        _logger = logger;
+    }
+
+    /// <summary>Runs an action on the card with this key.</summary>
+    /// <param name="key">Card key (looked up among the current cards; nothing else is accepted).</param>
+    /// <param name="action">Action.</param>
+    /// <param name="days">Days for <see cref="AdminAction.MarkWaiting"/>.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The result.</returns>
+    public async Task<ActionResult> RunAsync(string key, AdminAction action, int? days, CancellationToken cancellationToken)
+    {
+        var item = _tracking.Current.Items.FirstOrDefault(i => i.Key == key);
+        if (item is null)
+        {
+            return new ActionResult(false, "This card no longer exists.");
+        }
+
+        try
+        {
+            var result = action switch
+            {
+                AdminAction.Approve => await SeerrAsync(item, "approve", cancellationToken).ConfigureAwait(false),
+                AdminAction.Decline => await SeerrAsync(item, "decline", cancellationToken).ConfigureAwait(false),
+                AdminAction.BlocklistAndSearch => await RemoveAsync(item, blocklist: true, search: true, cancellationToken).ConfigureAwait(false),
+                AdminAction.Remove => await RemoveAsync(item, blocklist: false, search: false, cancellationToken).ConfigureAwait(false),
+                AdminAction.SearchAgain => await SearchAsync(item, cancellationToken).ConfigureAwait(false),
+                AdminAction.Pause => await PauseAsync(item, pause: true, cancellationToken).ConfigureAwait(false),
+                AdminAction.Resume => await PauseAsync(item, pause: false, cancellationToken).ConfigureAwait(false),
+                AdminAction.MarkWaiting => MarkWaiting(item, days),
+                _ => new ActionResult(false, "Unknown action."),
+            };
+            _tracking.RequestFullRead(followUps: true);
+            return result;
+        }
+        catch (ServiceException ex)
+        {
+            _logger.LogWarning("{Action} on a card failed: {Service} {Reason}", action, ex.Service, ex.Reason);
+            return new ActionResult(false, string.Create(CultureInfo.InvariantCulture, $"{ex.Service} did not accept it ({ex.Reason})."));
+        }
+    }
+
+    /// <summary>Asks Radarr/Sonarr to search for a title (also used by the waiting-for-release retry task).</summary>
+    /// <param name="item">Item.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The result.</returns>
+    public async Task<ActionResult> SearchAsync(TrackedItem item, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.ArrId is not int arrId)
+        {
+            return new ActionResult(false, "Radarr/Sonarr does not have this title yet.");
+        }
+
+        if (item.IsMovie)
+        {
+            await Send(ServiceKind.Radarr, HttpMethod.Post, "/api/v3/command", null, new { name = "MoviesSearch", movieIds = new[] { arrId } }, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await Send(ServiceKind.Sonarr, HttpMethod.Post, "/api/v3/command", null, new { name = "SeasonSearch", seriesId = arrId, seasonNumber = item.SeasonNumber ?? 0 }, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new ActionResult(true, "Search started.");
+    }
+
+    private async Task<ActionResult> SeerrAsync(TrackedItem item, string verb, CancellationToken ct)
+    {
+        if (item.Step != Step.PendingApproval || item.SeerrRequestIds.Count == 0)
+        {
+            return new ActionResult(false, "There is no pending request.");
+        }
+
+        foreach (var id in item.SeerrRequestIds)
+        {
+            await Send(ServiceKind.Seerr, HttpMethod.Post, $"/api/v1/request/{id.ToString(CultureInfo.InvariantCulture)}/{verb}", null, null, ct).ConfigureAwait(false);
+        }
+
+        return new ActionResult(true, verb == "approve" ? "Approved." : "Declined.");
+    }
+
+    private async Task<ActionResult> RemoveAsync(TrackedItem item, bool blocklist, bool search, CancellationToken ct)
+    {
+        var ids = item.Downloads.SelectMany(d => d.QueueIds).Distinct().Select(i => (int)i).ToArray();
+        if (ids.Length == 0)
+        {
+            return new ActionResult(false, "There is no download to remove.");
+        }
+
+        var query = new List<KeyValuePair<string, string>>
+        {
+            new("removeFromClient", "true"),
+            new("blocklist", blocklist ? "true" : "false"),
+            new("skipRedownload", search ? "false" : "true"),
+        };
+        await Send(item.IsMovie ? ServiceKind.Radarr : ServiceKind.Sonarr, HttpMethod.Delete, "/api/v3/queue/bulk", query, new { ids }, ct).ConfigureAwait(false);
+        return new ActionResult(true, blocklist ? "Release blocklisted; searching for another one." : "Download removed.");
+    }
+
+    private async Task<ActionResult> PauseAsync(TrackedItem item, bool pause, CancellationToken ct)
+    {
+        var done = 0;
+        foreach (var dl in item.Downloads)
+        {
+            switch (dl.Client)
+            {
+                case ClientKind.Sabnzbd:
+                    await Send(ServiceKind.Sabnzbd, HttpMethod.Get, "/api",
+                        [new("mode", "queue"), new("name", pause ? "pause" : "resume"), new("value", dl.ClientId)], null, ct).ConfigureAwait(false);
+                    done++;
+                    break;
+                case ClientKind.QBittorrent:
+                    // qBittorrent 5 renamed pause/resume to stop/start.
+                    await _http.PostFormAsync(ServiceKind.QBittorrent, pause ? "/api/v2/torrents/stop" : "/api/v2/torrents/start",
+                        [new("hashes", dl.ClientId.ToLowerInvariant())], ct).ConfigureAwait(false);
+                    done++;
+                    break;
+            }
+        }
+
+        return done == 0
+            ? new ActionResult(false, "This download is in a client the plugin cannot control.")
+            : new ActionResult(true, pause ? "Paused." : "Resumed.");
+    }
+
+    private ActionResult MarkWaiting(TrackedItem item, int? days)
+    {
+        if (days is not int d || !WaitingDays.Contains(d))
+        {
+            return new ActionResult(false, "Choose 20 days, 1 month or 2 months.");
+        }
+
+        var until = _time.GetUtcNow().AddDays(d);
+        return _tracking.UpdateMemory(item.Key, m => m.WaitingUntil = until)
+            ? new ActionResult(true, string.Create(CultureInfo.InvariantCulture, $"Waiting for release; searching again on {until:yyyy-MM-dd}."))
+            : new ActionResult(false, "This card no longer exists.");
+    }
+
+    private async Task Send(ServiceKind service, HttpMethod method, string path, IEnumerable<KeyValuePair<string, string>>? query, object? body, CancellationToken ct)
+    {
+        using var _ = await _http.SendAsync(service, method, path, query, body, ct).ConfigureAwait(false);
+    }
+}

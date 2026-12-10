@@ -59,6 +59,7 @@ public class WebhookController : ControllerBase
 
         using var reader = new StreamReader(Request.Body);
         var body = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+        _logger.LogInformation("Webhook from {Source} accepted", kind);
         _sink.Accept(kind, body);
         return NoContent();
     }

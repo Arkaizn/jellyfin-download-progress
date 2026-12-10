@@ -71,6 +71,15 @@ public sealed class ArrQueueRecord
 
     /// <summary>Gets or sets when it was added.</summary>
     public DateTimeOffset? Added { get; set; }
+
+    /// <summary>Gets or sets the movie (Radarr, with includeMovie=true).</summary>
+    public RadarrMovie? Movie { get; set; }
+
+    /// <summary>Gets or sets the series (Sonarr, with includeSeries=true).</summary>
+    public SonarrSeries? Series { get; set; }
+
+    /// <summary>Gets or sets the episode (Sonarr, with includeEpisode=true).</summary>
+    public SonarrEpisode? Episode { get; set; }
 }
 
 /// <summary>A queue status message.</summary>

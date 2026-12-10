@@ -1,0 +1,407 @@
+using System.Globalization;
+using Jellyfin.Plugin.DownloadProgress.Clients;
+using Jellyfin.Plugin.DownloadProgress.Clients.Models;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.DownloadProgress.Tracking;
+
+/// <summary>
+/// Reads the services into a <see cref="ServiceSnapshot"/>. A <see cref="FullAsync"/> cycle reads Seerr, Radarr,
+/// Sonarr, the clients and Jellyfin; a <see cref="ClientsAsync"/> cycle reads only the download clients (for the
+/// 1 s live updates) and reuses the rest. A service that fails keeps its last good data and is marked unavailable.
+/// </summary>
+public sealed class SnapshotGatherer
+{
+    private const int PageSize = 100;
+    private const int MaxPages = 20;
+    private const int SabHistoryLimit = 40;
+
+    private readonly IServiceApi _api;
+    private readonly IJellyfinIndex _index;
+    private readonly TimeProvider _time;
+    private readonly ILogger<SnapshotGatherer> _logger;
+    private readonly Lock _lock = new();
+    private readonly Dictionary<string, TitleInfo> _titles = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _unavailable = new(StringComparer.Ordinal);
+
+    private List<SeerrRequest> _requests = [];
+    private Dictionary<int, RadarrMovie> _movies = [];
+    private Dictionary<int, SonarrSeries> _series = [];
+    private Dictionary<int, IReadOnlyList<SonarrEpisode>> _episodes = [];
+    private List<ArrQueueRecord> _radarrQueue = [];
+    private List<ArrQueueRecord> _sonarrQueue = [];
+    private Dictionary<string, ClientDownload> _sabJobs = new(StringComparer.Ordinal);
+    private Dictionary<string, ClientDownload> _qbitJobs = new(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, Guid> _inJellyfin = new Dictionary<string, Guid>();
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SnapshotGatherer"/> class.
+    /// </summary>
+    /// <param name="api">Service API.</param>
+    /// <param name="index">Jellyfin index.</param>
+    /// <param name="time">Clock.</param>
+    /// <param name="logger">Logger.</param>
+    public SnapshotGatherer(IServiceApi api, IJellyfinIndex index, TimeProvider time, ILogger<SnapshotGatherer> logger)
+    {
+        _api = api;
+        _index = index;
+        _time = time;
+        _logger = logger;
+    }
+
+    /// <summary>Gets the services that failed in their last read.</summary>
+    /// <returns>Service names.</returns>
+    public IReadOnlySet<string> UnavailableServices()
+    {
+        lock (_lock)
+        {
+            return _unavailable.ToHashSet(StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>Reads everything.</summary>
+    /// <param name="memory">Items the plugin follows (their titles are read even without a live source).</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The snapshot.</returns>
+    public async Task<ServiceSnapshot> FullAsync(IReadOnlyCollection<ItemMemory> memory, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        await ReadSeerrAsync(cancellationToken).ConfigureAwait(false);
+        var wantedMovies = _requests.Where(r => r.Type == "movie" && r.Media?.TmdbId is not null).Select(r => r.Media!.TmdbId!.Value)
+            .Concat(memory.Select(m => m.Last).Where(l => l is { IsMovie: true, TmdbId: not null }).Select(l => l!.TmdbId!.Value))
+            .ToHashSet();
+        var wantedSeries = _requests.Where(r => r.Type == "tv" && r.Media?.TvdbId is not null).Select(r => r.Media!.TvdbId!.Value)
+            .Concat(memory.Select(m => m.Last).Where(l => l is { IsMovie: false, TvdbId: not null }).Select(l => l!.TvdbId!.Value))
+            .ToHashSet();
+
+        await ReadRadarrAsync(wantedMovies, cancellationToken).ConfigureAwait(false);
+        await ReadSonarrAsync(wantedSeries, cancellationToken).ConfigureAwait(false);
+        await ReadClientsAsync(cancellationToken).ConfigureAwait(false);
+        await ReadTitlesAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            _inJellyfin = _index.Find(
+                _movies.Values.Select(m => m.TmdbId).Concat(wantedMovies).ToHashSet(),
+                _series.Values.Select(s => s.TvdbId).Concat(wantedSeries).ToHashSet());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Jellyfin library lookup failed");
+        }
+
+        return Compose();
+    }
+
+    /// <summary>Reads only the download clients, for the live progress.</summary>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The snapshot.</returns>
+    public async Task<ServiceSnapshot> ClientsAsync(CancellationToken cancellationToken)
+    {
+        await ReadClientsAsync(cancellationToken).ConfigureAwait(false);
+        return Compose();
+    }
+
+    /// <summary>Whether any download is in a queue right now (polling is only needed then).</summary>
+    /// <returns>True when downloads are active.</returns>
+    public bool HasActiveDownloads()
+    {
+        lock (_lock)
+        {
+            return _radarrQueue.Count > 0 || _sonarrQueue.Count > 0;
+        }
+    }
+
+    private ServiceSnapshot Compose()
+    {
+        lock (_lock)
+        {
+            var jobs = new Dictionary<string, ClientDownload>(_sabJobs, StringComparer.Ordinal);
+            foreach (var (k, v) in _qbitJobs)
+            {
+                jobs[k] = v;
+            }
+
+            return new ServiceSnapshot
+            {
+                Now = _time.GetUtcNow(),
+                Requests = _requests,
+                Movies = _movies,
+                Series = _series,
+                Episodes = _episodes,
+                RadarrQueue = _radarrQueue,
+                SonarrQueue = _sonarrQueue,
+                Jobs = jobs,
+                InJellyfin = _inJellyfin,
+                Titles = new Dictionary<string, TitleInfo>(_titles, StringComparer.Ordinal),
+                Unavailable = _unavailable.ToHashSet(StringComparer.Ordinal),
+            };
+        }
+    }
+
+    private async Task ReadSeerrAsync(CancellationToken ct)
+    {
+        if (!_api.IsConfigured(ServiceKind.Seerr))
+        {
+            return;
+        }
+
+        await Guard(ServiceNames.Seerr, async () =>
+        {
+            var all = new List<SeerrRequest>();
+            for (var page = 0; page < MaxPages; page++)
+            {
+                var result = await _api.GetAsync<SeerrRequestPage>(ServiceKind.Seerr, "/api/v1/request", Q(
+                    ("take", PageSize.ToString(CultureInfo.InvariantCulture)),
+                    ("skip", (page * PageSize).ToString(CultureInfo.InvariantCulture)),
+                    ("filter", "unavailable"),
+                    ("sort", "added")), ct).ConfigureAwait(false);
+                all.AddRange(result.Results);
+                if (result.Results.Count < PageSize)
+                {
+                    break;
+                }
+            }
+
+            lock (_lock)
+            {
+                _requests = all;
+            }
+        }).ConfigureAwait(false);
+    }
+
+    private async Task ReadRadarrAsync(HashSet<int> wanted, CancellationToken ct)
+    {
+        if (!_api.IsConfigured(ServiceKind.Radarr))
+        {
+            return;
+        }
+
+        await Guard(ServiceNames.Radarr, async () =>
+        {
+            var queue = await _api.GetAsync<ArrQueuePage>(ServiceKind.Radarr, "/api/v3/queue", Q(
+                ("pageSize", "500"), ("includeMovie", "true"), ("includeUnknownMovieItems", "false")), ct).ConfigureAwait(false);
+            var movies = new Dictionary<int, RadarrMovie>();
+            foreach (var r in queue.Records)
+            {
+                if (r.Movie is not null)
+                {
+                    movies[r.Movie.Id] = r.Movie;
+                }
+            }
+
+            foreach (var tmdb in wanted.Where(t => movies.Values.All(m => m.TmdbId != t)))
+            {
+                var found = await _api.GetAsync<List<RadarrMovie>>(ServiceKind.Radarr, "/api/v3/movie",
+                    Q(("tmdbId", tmdb.ToString(CultureInfo.InvariantCulture))), ct).ConfigureAwait(false);
+                foreach (var m in found)
+                {
+                    movies[m.Id] = m;
+                }
+            }
+
+            lock (_lock)
+            {
+                _radarrQueue = queue.Records;
+                _movies = movies;
+            }
+        }).ConfigureAwait(false);
+    }
+
+    private async Task ReadSonarrAsync(HashSet<int> wanted, CancellationToken ct)
+    {
+        if (!_api.IsConfigured(ServiceKind.Sonarr))
+        {
+            return;
+        }
+
+        await Guard(ServiceNames.Sonarr, async () =>
+        {
+            var queue = await _api.GetAsync<ArrQueuePage>(ServiceKind.Sonarr, "/api/v3/queue", Q(
+                ("pageSize", "1000"), ("includeSeries", "true"), ("includeEpisode", "true"), ("includeUnknownSeriesItems", "false")), ct).ConfigureAwait(false);
+            var series = new Dictionary<int, SonarrSeries>();
+            foreach (var r in queue.Records)
+            {
+                if (r.Series is not null)
+                {
+                    series[r.Series.Id] = r.Series;
+                }
+            }
+
+            foreach (var tvdb in wanted.Where(t => series.Values.All(s => s.TvdbId != t)))
+            {
+                var found = await _api.GetAsync<List<SonarrSeries>>(ServiceKind.Sonarr, "/api/v3/series",
+                    Q(("tvdbId", tvdb.ToString(CultureInfo.InvariantCulture))), ct).ConfigureAwait(false);
+                foreach (var s in found)
+                {
+                    series[s.Id] = s;
+                }
+            }
+
+            var episodes = new Dictionary<int, IReadOnlyList<SonarrEpisode>>();
+            foreach (var id in series.Keys)
+            {
+                episodes[id] = await _api.GetAsync<List<SonarrEpisode>>(ServiceKind.Sonarr, "/api/v3/episode",
+                    Q(("seriesId", id.ToString(CultureInfo.InvariantCulture))), ct).ConfigureAwait(false);
+            }
+
+            lock (_lock)
+            {
+                _sonarrQueue = queue.Records;
+                _series = series;
+                _episodes = episodes;
+            }
+        }).ConfigureAwait(false);
+    }
+
+    private async Task ReadClientsAsync(CancellationToken ct)
+    {
+        List<ArrQueueRecord> records;
+        lock (_lock)
+        {
+            records = [.. _radarrQueue, .. _sonarrQueue];
+        }
+
+        if (records.Any(r => r.Protocol == "usenet") && _api.IsConfigured(ServiceKind.Sabnzbd))
+        {
+            await Guard(ServiceNames.Sabnzbd, async () =>
+            {
+                var queue = await _api.GetAsync<SabQueueResponse>(ServiceKind.Sabnzbd, "/api", Q(("mode", "queue")), ct).ConfigureAwait(false);
+                var history = await _api.GetAsync<SabHistoryResponse>(ServiceKind.Sabnzbd, "/api",
+                    Q(("mode", "history"), ("limit", SabHistoryLimit.ToString(CultureInfo.InvariantCulture))), ct).ConfigureAwait(false);
+                var jobs = ClientDownloadMapper.FromSabnzbd(queue, history);
+                lock (_lock)
+                {
+                    _sabJobs = jobs;
+                }
+            }).ConfigureAwait(false);
+        }
+        else
+        {
+            lock (_lock)
+            {
+                _sabJobs = new Dictionary<string, ClientDownload>(StringComparer.Ordinal);
+            }
+        }
+
+        var hashes = records.Where(r => r.Protocol == "torrent" && !string.IsNullOrEmpty(r.DownloadId))
+            .Select(r => r.DownloadId!.ToLowerInvariant()).Distinct().ToList();
+        if (hashes.Count > 0 && _api.IsConfigured(ServiceKind.QBittorrent))
+        {
+            await Guard(ServiceNames.QBittorrent, async () =>
+            {
+                var torrents = await _api.GetAsync<List<QbitTorrent>>(ServiceKind.QBittorrent, "/api/v2/torrents/info",
+                    Q(("hashes", string.Join('|', hashes))), ct).ConfigureAwait(false);
+                var jobs = ClientDownloadMapper.FromQbittorrent(torrents);
+                lock (_lock)
+                {
+                    _qbitJobs = jobs;
+                }
+            }).ConfigureAwait(false);
+        }
+        else
+        {
+            lock (_lock)
+            {
+                _qbitJobs = new Dictionary<string, ClientDownload>(StringComparer.Ordinal);
+            }
+        }
+    }
+
+    private async Task ReadTitlesAsync(CancellationToken ct)
+    {
+        var wanted = new List<(string Key, bool Movie, int TmdbId)>();
+        lock (_lock)
+        {
+            foreach (var r in _requests)
+            {
+                if (r.Type == "movie" && r.Media?.TmdbId is int m)
+                {
+                    wanted.Add((ItemKeys.Movie(m), true, m));
+                }
+                else if (r.Type == "tv" && r.Media is { TvdbId: int tv, TmdbId: int tmdb })
+                {
+                    wanted.Add((ItemKeys.Series(tv), false, tmdb));
+                }
+            }
+
+            foreach (var m in _movies.Values)
+            {
+                wanted.Add((ItemKeys.Movie(m.TmdbId), true, m.TmdbId));
+            }
+
+            foreach (var s in _series.Values.Where(s => s.TmdbId is not null))
+            {
+                wanted.Add((ItemKeys.Series(s.TvdbId), false, s.TmdbId!.Value));
+            }
+
+            wanted.RemoveAll(w => _titles.ContainsKey(w.Key));
+        }
+
+        if (wanted.Count == 0 || !_api.IsConfigured(ServiceKind.Seerr))
+        {
+            return;
+        }
+
+        foreach (var (key, movie, tmdb) in wanted.DistinctBy(w => w.Key))
+        {
+            try
+            {
+                TitleInfo info;
+                if (movie)
+                {
+                    var d = await _api.GetAsync<SeerrMovieDetails>(ServiceKind.Seerr, "/api/v1/movie/" + tmdb.ToString(CultureInfo.InvariantCulture), null, ct).ConfigureAwait(false);
+                    info = new TitleInfo(d.Title ?? string.Empty, Year(d.ReleaseDate), d.PosterPath, Date(d.ReleaseDate));
+                }
+                else
+                {
+                    var d = await _api.GetAsync<SeerrTvDetails>(ServiceKind.Seerr, "/api/v1/tv/" + tmdb.ToString(CultureInfo.InvariantCulture), null, ct).ConfigureAwait(false);
+                    info = new TitleInfo(d.Name ?? string.Empty, Year(d.FirstAirDate), d.PosterPath, null);
+                }
+
+                lock (_lock)
+                {
+                    _titles[key] = info;
+                }
+            }
+            catch (ServiceException)
+            {
+                // Titles are cosmetic; the arr app's title is used meanwhile.
+            }
+        }
+    }
+
+    private async Task Guard(string service, Func<Task> read)
+    {
+        try
+        {
+            await read().ConfigureAwait(false);
+            lock (_lock)
+            {
+                if (_unavailable.Remove(service))
+                {
+                    _logger.LogInformation("{Service} answers again", service);
+                }
+            }
+        }
+        catch (ServiceException ex)
+        {
+            lock (_lock)
+            {
+                if (_unavailable.Add(service))
+                {
+                    _logger.LogWarning("{Service} unavailable: {Reason}", service, ex.Reason);
+                }
+            }
+        }
+    }
+
+    private static List<KeyValuePair<string, string>> Q(params (string Key, string Value)[] pairs) =>
+        pairs.Select(p => new KeyValuePair<string, string>(p.Key, p.Value)).ToList();
+
+    private static int? Year(string? date) =>
+        date is { Length: >= 4 } && int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var y) ? y : null;
+
+    private static DateTimeOffset? Date(string? date) =>
+        DateTimeOffset.TryParse(date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d) ? d : null;
+}

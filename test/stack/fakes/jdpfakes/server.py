@@ -59,7 +59,7 @@ def matches(rel: dict, q: dict[str, str], kind: str) -> bool:
         return False
     if t == "tvsearch" and rel["media"] != "tv":
         return False
-    if q.get("imdbid") and q["imdbid"].lstrip("t") != (rel.get("imdbid") or "").lstrip("t"):
+    if q.get("imdbid") and rel.get("imdbid") and q["imdbid"].lstrip("t") != rel["imdbid"].lstrip("t"):
         return False
     if q.get("tmdbid") and str(q["tmdbid"]) != str(rel.get("tmdbid")):
         return False

@@ -3,6 +3,7 @@ using Jellyfin.Plugin.DownloadProgress.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Jellyfin.Plugin.DownloadProgress;
 
@@ -27,6 +28,15 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ServiceHttp>();
         serviceCollection.AddSingleton<ConnectionTester>();
         serviceCollection.AddSingleton<Placeholders.TargetedRefresh>();
-        serviceCollection.AddSingleton<Webhooks.IWebhookSink, Webhooks.LoggingWebhookSink>();
+        serviceCollection.TryAddSingleton(TimeProvider.System);
+        serviceCollection.AddSingleton<IServiceApi, ServiceApi>();
+        serviceCollection.AddSingleton<Tracking.IJellyfinIndex, Placeholders.LibraryIndex>();
+        serviceCollection.AddSingleton<Tracking.SnapshotGatherer>();
+        serviceCollection.AddSingleton<Tracking.TrackingStore>();
+        serviceCollection.AddSingleton<Tracking.ViewerRegistry>();
+        serviceCollection.AddSingleton<Tracking.TrackingService>();
+        serviceCollection.AddSingleton<Tracking.AdminActions>();
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<Tracking.TrackingService>());
+        serviceCollection.AddSingleton<Webhooks.IWebhookSink>(sp => sp.GetRequiredService<Tracking.TrackingService>());
     }
 }

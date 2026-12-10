@@ -10,3 +10,4 @@ dist/
 test/stack/data/
 test/stack/.env
 test/**/out/
+__pycache__/

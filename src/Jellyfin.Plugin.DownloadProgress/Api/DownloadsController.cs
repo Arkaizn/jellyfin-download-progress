@@ -1,0 +1,69 @@
+using System.Globalization;
+using System.Net.Mime;
+using System.Security.Claims;
+using Jellyfin.Plugin.DownloadProgress.Tracking;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Jellyfin.Plugin.DownloadProgress.Api;
+
+/// <summary>The Downloads page data, for any signed-in user. What a user may see is decided in <see cref="Projection"/>.</summary>
+[ApiController]
+[Route("DownloadProgress")]
+[Authorize]
+[Produces(MediaTypeNames.Application.Json)]
+public class DownloadsController : ControllerBase
+{
+    private readonly TrackingService _tracking;
+    private readonly ViewerRegistry _viewers;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DownloadsController"/> class.
+    /// </summary>
+    /// <param name="tracking">Tracking.</param>
+    /// <param name="viewers">Viewers.</param>
+    public DownloadsController(TrackingService tracking, ViewerRegistry viewers)
+    {
+        _tracking = tracking;
+        _viewers = viewers;
+    }
+
+    /// <summary>Gets the cards for the caller. Polled about every second while a progress view is open.</summary>
+    /// <returns>The cards, or 304 when nothing changed.</returns>
+    [HttpGet("Items")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status304NotModified)]
+    public ActionResult<DownloadsResponse> GetItems()
+    {
+        var (user, admin) = Caller();
+        _viewers.Touch(user);
+        var state = _tracking.Current;
+        var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{(admin ? 'a' : 'u')}\"");
+        Response.Headers.CacheControl = "private, no-cache";
+        Response.Headers.ETag = etag;
+        if (Request.Headers.IfNoneMatch.Contains(etag))
+        {
+            return StatusCode(StatusCodes.Status304NotModified);
+        }
+
+        return Projection.For(state, user, admin);
+    }
+
+    /// <summary>Gets the active count for the sidebar entry (does not count as watching).</summary>
+    /// <returns>Counts.</returns>
+    [HttpGet("Count")]
+    public ActionResult<object> GetCount()
+    {
+        var (user, _) = Caller();
+        var items = _tracking.Current.Items.Where(i => i.Tab == Tab.Active).ToList();
+        return new { Active = items.Count, Mine = items.Count(i => i.Requesters.Any(r => r.JellyfinUserId == user)) };
+    }
+
+    private (Guid User, bool Admin) Caller()
+    {
+        var id = User.FindFirstValue("Jellyfin-UserId");
+        var user = Guid.TryParse(id, CultureInfo.InvariantCulture, out var g) ? g : Guid.Empty;
+        return (user, User.IsInRole("Administrator"));
+    }
+}

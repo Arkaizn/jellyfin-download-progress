@@ -129,6 +129,7 @@ public sealed record Requester(Guid? JellyfinUserId, string? DisplayName);
 /// <param name="ReleaseTitle">Release name.</param>
 /// <param name="Indexer">Indexer.</param>
 /// <param name="Protocol">usenet or torrent.</param>
+/// <param name="ClientId">The id exactly as the arr app stores it (client actions need the original case).</param>
 public sealed record DownloadRef(
     string DownloadId,
     ClientKind? Client,
@@ -136,7 +137,8 @@ public sealed record DownloadRef(
     IReadOnlyList<long> QueueIds,
     string? ReleaseTitle,
     string? Indexer,
-    string? Protocol);
+    string? Protocol,
+    string ClientId);
 
 /// <summary>One episode on a season card. Never "missing": only requested and further.</summary>
 /// <param name="EpisodeNumber">Episode number.</param>
