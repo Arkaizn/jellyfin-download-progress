@@ -148,4 +148,13 @@ public class ReconcilerSeasonTests
         Assert.Empty(result.Items);
         Assert.Single(result.Removed);
     }
+
+    [Fact]
+    public void Imported_episodes_keep_the_headline_off_searching()
+    {
+        One(Snap(T0, Episodes(6), queue: [Rec(3, "SAB3")], jobs: [new ClientDownload("SAB3", ClientKind.Sabnzbd, ClientPhase.Downloading, 0.5, 100, 50, null, null)]));
+        var item = One(Snap(T0.AddMinutes(1), Episodes(6, hasFile: n => n == 3)));
+        Assert.Equal(Step.WaitingForJellyfin, item.Step);
+        Assert.Equal(Tab.Active, item.Tab);
+    }
 }

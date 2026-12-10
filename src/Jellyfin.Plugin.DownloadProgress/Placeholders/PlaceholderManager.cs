@@ -180,6 +180,32 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
         return removed;
     }
 
+    // The placeholder's items as Jellyfin knows them: the film, or the series and the season.
+    private List<Guid> PlaceholderItemIds(string folder, bool isMovie)
+    {
+        var ids = new List<Guid>();
+        if (isMovie)
+        {
+            var file = Directory.EnumerateFiles(folder, "*.mp4").FirstOrDefault();
+            if (file is not null && _library.FindByPath(file, isFolder: false) is { } film)
+            {
+                ids.Add(film.Id);
+            }
+        }
+        else
+        {
+            foreach (var path in new[] { Path.GetDirectoryName(folder)!, folder })
+            {
+                if (_library.FindByPath(path, isFolder: true) is { } f)
+                {
+                    ids.Add(f.Id);
+                }
+            }
+        }
+
+        return ids;
+    }
+
     private void OnReconciled(object? sender, ReconcileResult e)
     {
         Volatile.Write(ref _latest, e);
@@ -238,7 +264,7 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
 
             if (await RemoveAsync(root, folder, ct).ConfigureAwait(false))
             {
-                _tracking.UpdateMemory(key, m => m.PlaceholderPath = null, readAgain: false);
+                _tracking.UpdateMemory(key, m => { m.PlaceholderPath = null; m.PlaceholderItemIds = []; }, readAgain: false);
                 _logger.LogInformation("Placeholder removed for {Key}", key);
             }
         }
@@ -251,8 +277,9 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
                 continue;
             }
 
-            _tracking.UpdateMemory(item.Key, m => m.PlaceholderPath = folder, readAgain: false);
             await _refresh.RefreshAsync(folder, ct).ConfigureAwait(false);
+            var ids = PlaceholderItemIds(folder, item.IsMovie);
+            _tracking.UpdateMemory(item.Key, m => { m.PlaceholderPath = folder; m.PlaceholderItemIds = ids; }, readAgain: false);
             _logger.LogInformation("Placeholder created for {Key}", item.Key);
         }
 

@@ -44,6 +44,9 @@ public sealed class CardDto
     /// <summary>Gets or sets the real Jellyfin item (Play), once ready.</summary>
     public Guid? ItemId { get; set; }
 
+    /// <summary>Gets or sets the Jellyfin items whose posters show this card's progress bar.</summary>
+    public IReadOnlyList<Guid> BarItemIds { get; set; } = [];
+
     /// <summary>Gets or sets the tab.</summary>
     public string Tab { get; set; } = string.Empty;
 

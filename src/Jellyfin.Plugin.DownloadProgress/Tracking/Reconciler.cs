@@ -303,12 +303,17 @@ public static class Reconciler
             mem.WaitingUntil = null;
         }
 
-        var active = states.Where(x => x.Step is >= Step.Grabbed and <= Step.Importing).ToList();
-        if (active.Count > 0)
+        // Imported episodes Jellyfin has not shown yet still count as work in progress for the headline.
+        var active = states.Where(x => x.Step is >= Step.Grabbed and <= Step.WaitingForJellyfin).ToList();
+        var unique = downloads.GroupBy(x => x.DownloadId).Select(g => g.First()).ToList();
+        if (active.Count > 0 && unique.Count == 0)
+        {
+            Imported(item, s, mem, o, null); // waiting for Jellyfin, with the "not in Jellyfin" alert after a while
+        }
+        else if (active.Count > 0)
         {
             // The step most active episodes are in; on a tie the one furthest behind.
             item.Step = active.GroupBy(x => x.Step).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key;
-            var unique = downloads.GroupBy(x => x.DownloadId).Select(g => g.First()).ToList();
             item.TotalBytes = unique.Sum(x => x.TotalBytes);
             item.LeftBytes = unique.Sum(x => x.LeftBytes);
             item.Progress = item.TotalBytes > 0 ? 1 - ((double)item.LeftBytes / item.TotalBytes) : unique.Average(x => x.Progress);
@@ -389,6 +394,13 @@ public static class Reconciler
             item.ExpectedRelease = t.ReleaseDate > s.Now ? t.ReleaseDate : null;
         }
 
+        var bars = new List<Guid>(mem?.PlaceholderItemIds ?? []);
+        if (s.InJellyfin.TryGetValue(titleKey, out var real) && real != Guid.Empty)
+        {
+            bars.Add(real);
+        }
+
+        item.BarItemIds = bars.Distinct().ToList();
         item.SeerrRequestIds = d.Requests.Select(r => r.Id).Distinct().Order().ToList();
         var requesters = d.Requests
             .Where(r => r.RequestedBy is not null)

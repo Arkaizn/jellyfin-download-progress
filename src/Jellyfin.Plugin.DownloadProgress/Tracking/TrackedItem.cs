@@ -107,6 +107,10 @@ public sealed class TrackedItem
     /// <summary>Gets or sets the real Jellyfin item, once found.</summary>
     public Guid? JellyfinItemId { get; set; }
 
+    /// <summary>Gets or sets the Jellyfin items whose posters carry this card's bar: the placeholder's items and the
+    /// real title when it is already in the library (upgrades, new seasons of known shows).</summary>
+    public List<Guid> BarItemIds { get; set; } = [];
+
     /// <summary>Gets or sets the placeholder folder, when one exists.</summary>
     public string? PlaceholderPath { get; set; }
 

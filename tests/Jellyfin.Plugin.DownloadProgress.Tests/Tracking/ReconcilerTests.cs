@@ -320,4 +320,20 @@ public class ReconcilerTests
         Assert.Equal(Step.Ready, item.Step);
         Assert.Empty(Run(Snap(T0.AddMinutes(1), null, null)).Items);
     }
+
+    [Fact]
+    public void Bars_go_on_the_placeholder_and_on_a_real_title_already_in_jellyfin()
+    {
+        var req = Request(1, SeerrRequestStatus.Approved);
+        var placeholder = Guid.NewGuid();
+        One(Snap(T0, [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading, 0.2)]));
+        _memory[Key].PlaceholderItemIds = [placeholder];
+        var item = One(Snap(T0.AddSeconds(1), [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading, 0.3)]));
+        Assert.Equal([placeholder], item.BarItemIds);
+
+        // Upgrade: the film is already in Jellyfin, so its own poster carries the bar.
+        var upgrade = One(Snap(T0.AddSeconds(2), [req], Movie(hasFile: true), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading, 0.4)], inJellyfin: true));
+        Assert.Contains(Guid.Parse("11111111-2222-3333-4444-555555555555"), upgrade.BarItemIds);
+        Assert.NotNull(Projection.Card(upgrade, Guid.Empty, isAdmin: false).BarItemIds);
+    }
 }

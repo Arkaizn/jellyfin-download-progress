@@ -50,6 +50,9 @@ public sealed class ItemMemory
     /// <summary>Gets or sets the real Jellyfin item, once found.</summary>
     public Guid? JellyfinItemId { get; set; }
 
+    /// <summary>Gets or sets the Jellyfin ids of the placeholder's items (film, or series and season), for poster bars.</summary>
+    public List<Guid> PlaceholderItemIds { get; set; } = [];
+
     /// <summary>Gets or sets the episode numbers followed (arr-only seasons: those that were in the queue).</summary>
     public HashSet<int> Episodes { get; set; } = [];
 
