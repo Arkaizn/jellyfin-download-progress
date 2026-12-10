@@ -54,13 +54,22 @@ public static class PlaceholderPlanner
                 }
             }
 
-            if (item.Step == Step.WaitingForJellyfin && JellyfinPath(config, item) is { } real)
+            if (AwaitsJellyfin(item) && JellyfinPath(config, item) is { } real)
             {
                 refresh.Add((item.Key, real));
             }
         }
 
         return new PlaceholderPlan(create, delete, refresh);
+    }
+
+    /// <summary>Whether the card, or one of its episodes, is imported but not in Jellyfin yet.</summary>
+    /// <param name="item">Item.</param>
+    /// <returns>True when waiting.</returns>
+    public static bool AwaitsJellyfin(TrackedItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Step == Step.WaitingForJellyfin || item.Episodes.Any(e => e.Step == Step.WaitingForJellyfin);
     }
 
     /// <summary>Whether a card should have a placeholder right now.</summary>

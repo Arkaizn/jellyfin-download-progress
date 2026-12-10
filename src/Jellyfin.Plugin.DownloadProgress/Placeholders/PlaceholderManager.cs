@@ -121,7 +121,17 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
 
         if (result.Deleted)
         {
-            await _refresh.RefreshAsync(Path.GetDirectoryName(folder)!, cancellationToken).ConfigureAwait(false);
+            // A season delete can take its series folder along: refresh the nearest folder that still exists.
+            var parent = Path.GetDirectoryName(folder);
+            while (parent is not null && !Directory.Exists(parent))
+            {
+                parent = Path.GetDirectoryName(parent);
+            }
+
+            if (parent is not null)
+            {
+                await _refresh.RefreshAsync(parent, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         return result.Deleted;
@@ -182,7 +192,7 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     private void OnItemAdded(object? sender, ItemChangeEventArgs e)
     {
         // A real title may have appeared: look again soon if anything waits for Jellyfin.
-        if (_tracking.Current.Items.Any(i => i.Step == Step.WaitingForJellyfin))
+        if (Cadence.AwaitingJellyfin(_tracking.Current.Items))
         {
             _tracking.RequestFullRead();
         }

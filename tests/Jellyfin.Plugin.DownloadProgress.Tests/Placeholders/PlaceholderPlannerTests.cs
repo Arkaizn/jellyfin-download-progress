@@ -112,4 +112,16 @@ public class PlaceholderPlannerTests
         item.ArrPath = arrPath;
         Assert.Null(PlaceholderPlanner.JellyfinPath(Config(), item));
     }
+
+    [Fact]
+    public void Season_with_imported_episodes_is_refreshed_even_while_others_still_search()
+    {
+        var season = new TrackedItem
+        {
+            Key = "tv:1:s1", IsMovie = false, Step = Step.Searching, RootFolder = "/media/shows", ArrPath = "/media/shows/Pioneer One (2010)",
+            Episodes = [new EpisodeState(1, null, Step.Searching, 0, null), new EpisodeState(3, null, Step.WaitingForJellyfin, 1, null)],
+        };
+        Assert.Equal("/data/shows/Pioneer One (2010)", Assert.Single(Plan(season).RefreshReal).JellyfinPath);
+        Assert.True(Cadence.AwaitingJellyfin([season]));
+    }
 }

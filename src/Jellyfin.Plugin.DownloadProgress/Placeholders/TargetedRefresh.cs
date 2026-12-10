@@ -24,6 +24,7 @@ public sealed class TargetedRefresh : IDisposable
     private readonly IFileSystem _fileSystem;
     private readonly ILogger<TargetedRefresh> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private bool _pathsChecked;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TargetedRefresh"/> class.
@@ -57,19 +58,34 @@ public sealed class TargetedRefresh : IDisposable
         try
         {
             var target = Path.TrimEndingDirectorySeparator(path);
+            if (!_pathsChecked)
+            {
+                await SyncLibraryPathsAsync(cancellationToken).ConfigureAwait(false);
+                _pathsChecked = true;
+            }
+
             var folder = FindNearestFolder(target);
+            if (folder is null)
+            {
+                await SyncLibraryPathsAsync(cancellationToken).ConfigureAwait(false);
+                folder = FindNearestFolder(target);
+            }
+
             if (folder is null)
             {
                 _logger.LogWarning("No library folder contains {Path}; nothing refreshed", target);
                 return new RefreshResult(false, null, sw.Elapsed);
             }
 
-            await folder.ValidateChildren(new Progress<double>(), Options(), recursive: false, allowRemoveRoot: false, cancellationToken)
+            // The target itself (a title folder): fully, so new episodes in known seasons are found. An ancestor
+            // (a library root with thousands of titles): only its own list of children.
+            var isTarget = string.Equals(folder.Path, target, StringComparison.Ordinal);
+            await folder.ValidateChildren(new Progress<double>(), Options(), recursive: isTarget, allowRemoveRoot: false, cancellationToken)
                 .ConfigureAwait(false);
 
             // The target lay below the known folder: validate the new child on the way to it, fully, so a new
             // series folder brings its seasons and episodes along.
-            if (!string.Equals(folder.Path, target, StringComparison.Ordinal))
+            if (!isTarget)
             {
                 var child = ChildOnTheWay(folder.Path, target);
                 if (child is not null && _library.FindByPath(child, isFolder: true) is Folder created)
@@ -103,6 +119,28 @@ public sealed class TargetedRefresh : IDisposable
         var rest = target[(p.Length + 1)..];
         var cut = rest.IndexOf(Path.DirectorySeparatorChar, StringComparison.Ordinal);
         return Path.Combine(p, cut < 0 ? rest : rest[..cut]);
+    }
+
+    /// <summary>
+    /// Makes Jellyfin take in library paths that were added without a scan: a library re-reads its list of paths
+    /// only when its own metadata is refreshed, and until then items in a new path belong to no library (they
+    /// exist but no user sees them). Touches only the library folders themselves, a handful of items.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>A task.</returns>
+    public async Task SyncLibraryPathsAsync(CancellationToken cancellationToken)
+    {
+        var root = _library.RootFolder;
+        await root.ValidateChildren(new Progress<double>(), Options(), recursive: false, allowRemoveRoot: false, cancellationToken)
+            .ConfigureAwait(false);
+        foreach (var library in _library.GetUserRootFolder().Children.OfType<CollectionFolder>().ToList())
+        {
+            if (library.RequiresRefresh())
+            {
+                await library.RefreshMetadata(Options(), cancellationToken).ConfigureAwait(false);
+                _logger.LogInformation("Library {Library} took in its new paths", library.Name);
+            }
+        }
     }
 
     private MetadataRefreshOptions Options() => new(new DirectoryService(_fileSystem))

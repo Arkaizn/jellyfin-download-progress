@@ -67,10 +67,14 @@ public class AdminSettingsController : ControllerBase
     /// <summary>Adds the plugin's placeholder folder for one library to that library (the one-click step).</summary>
     /// <param name="name">Library name, as listed.</param>
     /// <param name="library">Library manager.</param>
+    /// <param name="refresh">Targeted refresh.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>Done or the reason.</returns>
     [HttpPost("Libraries/{name}/AddPlaceholderFolder")]
-    public ActionResult<object> AddPlaceholderFolder([FromRoute] string name, [FromServices] ILibraryManager library)
+    public async Task<ActionResult<object>> AddPlaceholderFolder(
+        [FromRoute] string name, [FromServices] ILibraryManager library, [FromServices] TargetedRefresh refresh, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(refresh);
         ArgumentNullException.ThrowIfNull(library);
         var root = _config.Current.PlaceholderRoot;
         if (string.IsNullOrEmpty(root))
@@ -85,15 +89,15 @@ public class AdminSettingsController : ControllerBase
         }
 
         var path = PlaceholderPaths.LibraryFolder(root, folder.Name);
-        if (folder.Locations.Any(l => Path.TrimEndingDirectorySeparator(l) == path))
+        if (!folder.Locations.Any(l => Path.TrimEndingDirectorySeparator(l) == path))
         {
-            return new { Ok = true, Path = path };
+            // Jellyfin skips empty folders when a path is added (docs/research/002), so the folder gets a keep file.
+            Directory.CreateDirectory(path);
+            System.IO.File.WriteAllText(Path.Combine(path, PlaceholderPaths.KeepFile), "Download Progress placeholders. Safe to delete together with this folder.\n");
+            library.AddMediaPath(folder.Name, new MediaPathInfo(path));
         }
 
-        // Jellyfin skips empty folders when a path is added (docs/research/002), so the folder gets a keep file.
-        Directory.CreateDirectory(path);
-        System.IO.File.WriteAllText(Path.Combine(path, PlaceholderPaths.KeepFile), "Download Progress placeholders. Safe to delete together with this folder.\n");
-        library.AddMediaPath(folder.Name, new MediaPathInfo(path));
+        await refresh.SyncLibraryPathsAsync(cancellationToken).ConfigureAwait(false); // the library takes in the new path now
         return new { Ok = true, Path = path };
     }
 

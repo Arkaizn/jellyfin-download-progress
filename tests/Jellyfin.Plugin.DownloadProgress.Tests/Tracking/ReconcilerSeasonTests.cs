@@ -138,4 +138,14 @@ public class ReconcilerSeasonTests
         var item = One(Snap(T0, Episodes(6), seriesInJellyfin: true));
         Assert.True(item.AlreadyInLibrary);
     }
+
+    [Fact]
+    public void Season_goes_when_request_and_series_are_deleted()
+    {
+        One(Snap(T0, Episodes(6)));
+        var empty = new ServiceSnapshot { Now = T0.AddMinutes(1) };
+        var result = Reconciler.Build(empty, _memory, new ReconcileOptions());
+        Assert.Empty(result.Items);
+        Assert.Single(result.Removed);
+    }
 }

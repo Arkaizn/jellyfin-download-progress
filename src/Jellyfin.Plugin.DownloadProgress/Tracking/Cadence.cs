@@ -46,7 +46,8 @@ public static class Cadence
     /// <summary>Whether an imported title still waits for Jellyfin.</summary>
     /// <param name="items">Cards.</param>
     /// <returns>True when one waits.</returns>
-    public static bool AwaitingJellyfin(IEnumerable<TrackedItem> items) => items.Any(i => i.Step == Step.WaitingForJellyfin);
+    public static bool AwaitingJellyfin(IEnumerable<TrackedItem> items) =>
+        items.Any(i => i.Step == Step.WaitingForJellyfin || i.Episodes.Any(e => e.Step == Step.WaitingForJellyfin));
 
     /// <summary>Interval of client-only reads, or null for none.</summary>
     /// <param name="active">Downloads in a queue.</param>

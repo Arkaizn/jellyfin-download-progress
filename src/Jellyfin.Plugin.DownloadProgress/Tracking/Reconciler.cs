@@ -148,9 +148,9 @@ public static class Reconciler
         var movie = s.Movies.Values.FirstOrDefault(m => m.TmdbId == tmdb);
         var pending = d.Requests.Count > 0 && d.Requests.All(r => r.Status == SeerrRequestStatus.Pending);
         var recentFailure = mem?.FailedAt is { } failed && s.Now - failed < o.NoReleaseAfter && movie is not null;
-        if (d.FromMemoryOnly && (movie is null || !movie.HasFile) && mem?.ReadyAt is null && !recentFailure)
+        if (d.FromMemoryOnly && (movie is null || (!movie.HasFile && mem?.ReadyAt is null)) && !recentFailure)
         {
-            return null; // request removed or declined, or title deleted, before it finished
+            return null; // request removed or declined, or title deleted (also after it was ready)
         }
 
         if (movie is null && d.Requests.Count == 0 && d.Records.Count == 0 && mem?.ReadyAt is null)

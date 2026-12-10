@@ -310,4 +310,14 @@ public class ReconcilerTests
         Assert.True(item.ArrOnly);
         Assert.Empty(Run(Snap(T0.AddHours(25), null, Movie())).Items);
     }
+
+    [Fact]
+    public void Ready_film_deleted_from_radarr_leaves_instead_of_searching_again()
+    {
+        var req = Request(1, SeerrRequestStatus.Approved);
+        One(Snap(T0, [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading, 0.5)]));
+        var item = One(Snap(T0.AddSeconds(30), [req], Movie(hasFile: true), inJellyfin: true));
+        Assert.Equal(Step.Ready, item.Step);
+        Assert.Empty(Run(Snap(T0.AddMinutes(1), null, null)).Items);
+    }
 }
