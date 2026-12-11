@@ -63,10 +63,11 @@ describe('requested tab and bulk actions', () => {
       card({ Key: 'movie:13', Title: 'Gone from Radarr', Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }),
       card({ Key: 'movie:14', Title: 'Never found', Step: 'Searching', Tab: 'NotFound', Attention: 'NoReleaseFound' }),
     ];
-    expect(page.bulkCounts(items, 'Requested')).toEqual({ search: 1, approve: 1 });
-    expect(page.bulkCounts(items, 'Waiting')).toEqual({ search: 1, approve: 0 });
-    expect(page.bulkCounts(items, 'NotFound')).toEqual({ search: 1, approve: 0 });
-    expect(page.bulkCounts(items, 'Active')).toEqual({ search: 0, approve: 0 });
+    expect(page.bulkCounts(items, 'Requested')).toEqual({ search: 1, approve: 1, remove: 1 });
+    expect(page.removable(items).map(c => c.Key)).toEqual(['movie:13']);
+    expect(page.bulkCounts(items, 'Waiting')).toEqual({ search: 1, approve: 0, remove: 0 });
+    expect(page.bulkCounts(items, 'NotFound')).toEqual({ search: 1, approve: 0, remove: 0 });
+    expect(page.bulkCounts(items, 'Active')).toEqual({ search: 0, approve: 0, remove: 0 });
   });
 });
 

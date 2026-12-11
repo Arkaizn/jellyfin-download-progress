@@ -51,7 +51,7 @@ export async function count(): Promise<CountResponse> {
 }
 
 /** Runs "SearchAgain" or "Approve" on every card of a tab it applies to (the server picks the cards). */
-export async function bulk(act: 'SearchAgain' | 'Approve', tab: string): Promise<ActionResult> {
+export async function bulk(act: 'SearchAgain' | 'Approve' | 'RemoveRequest', tab: string): Promise<ActionResult> {
   const res = await fetch(url('DownloadProgress/Admin/Items/Bulk'), {
     method: 'POST',
     headers: headers({ 'Content-Type': 'application/json' }),

@@ -48,6 +48,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool ShowNotSearchedInHomeRow { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether deleting a film or series in Radarr/Sonarr also deletes its Seerr
+    /// request (and Seerr's media data for it). Off by default. Needs the Radarr/Sonarr webhooks.
+    /// </summary>
+    public bool DeleteSeerrRequestOnArrDelete { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the requester gets the ready alert.</summary>
     public bool NotifyRequester { get; set; } = true;
 

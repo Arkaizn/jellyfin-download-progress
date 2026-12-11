@@ -51,7 +51,7 @@ public class AdminActionsController : ControllerBase
     public async Task<ActionResult<Tracking.ActionResult>> Bulk([FromBody] BulkRequest body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
-        if (!Enum.TryParse<AdminAction>(body.Action, ignoreCase: false, out var action) || action is not (AdminAction.SearchAgain or AdminAction.Approve)
+        if (!Enum.TryParse<AdminAction>(body.Action, ignoreCase: false, out var action) || action is not (AdminAction.SearchAgain or AdminAction.Approve or AdminAction.RemoveRequest)
             || !Enum.TryParse<Tab>(body.Tab, ignoreCase: false, out var tab) || !Enum.IsDefined(tab))
         {
             return BadRequest(new { errors = new List<string> { "Unknown action or tab." } });

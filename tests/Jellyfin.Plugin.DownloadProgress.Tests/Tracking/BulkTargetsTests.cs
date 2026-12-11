@@ -32,6 +32,21 @@ public class BulkTargetsTests
         => Assert.Equal(["tv:4:s2"], Keys(AdminAction.SearchAgain, Tab.Waiting));
 
     [Fact]
+    public void Remove_all_requests_takes_the_not_searching_titles_with_a_seerr_request()
+    {
+        TrackedItem[] items =
+        [
+            new() { Key = "movie:1", IsMovie = true, Step = Step.Searching, Attention = AttentionReason.NotInArr, SeerrRequestIds = [1] },
+            new() { Key = "tv:2:s1", Step = Step.Searching, Attention = AttentionReason.NotMonitored, SeerrRequestIds = [2] },
+            new() { Key = "movie:3", IsMovie = true, Step = Step.Searching, Attention = AttentionReason.NotInArr }, // no request
+            new() { Key = "movie:4", IsMovie = true, Step = Step.Searching, ArrId = 4, SeerrRequestIds = [4] }, // searching
+            new() { Key = "movie:5", IsMovie = true, Step = Step.PendingApproval, Attention = AttentionReason.NotInArr, SeerrRequestIds = [5] },
+        ];
+        Assert.Equal(["movie:1", "tv:2:s1"], AdminActions.BulkTargets(items, AdminAction.RemoveRequest, Tab.Requested).Select(i => i.Key));
+        Assert.Empty(AdminActions.BulkTargets(items, AdminAction.RemoveRequest, Tab.NotFound));
+    }
+
+    [Fact]
     public void Approve_takes_pending_requests_with_a_seerr_request()
         => Assert.Equal(["movie:7"], Keys(AdminAction.Approve, Tab.Requested));
 

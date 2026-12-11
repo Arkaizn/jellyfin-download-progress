@@ -144,6 +144,8 @@ public sealed class AdminActions
                 items.Where(i => i.Tab == tab && i.Step is Step.Searching or Step.WaitingForRelease && i.ArrId is not null && !i.NotSearched).ToList(),
             AdminAction.Approve when tab == Tab.Requested =>
                 items.Where(i => i.Step == Step.PendingApproval && i.SeerrRequestIds.Count > 0).ToList(),
+            AdminAction.RemoveRequest when tab == Tab.Requested =>
+                items.Where(i => i.Tab == Tab.Requested && i.NotSearched && i.Step != Step.PendingApproval && i.SeerrRequestIds.Count > 0).ToList(),
             _ => [],
         };
     }
@@ -206,7 +208,12 @@ public sealed class AdminActions
         {
             try
             {
-                var r = action == AdminAction.Approve ? await SeerrAsync(item, "approve", cancellationToken).ConfigureAwait(false) : await SearchAndResumeAsync(item, cancellationToken).ConfigureAwait(false);
+                var r = action switch
+                {
+                    AdminAction.Approve => await SeerrAsync(item, "approve", cancellationToken).ConfigureAwait(false),
+                    AdminAction.RemoveRequest => await DeleteRequestsOnlyAsync(item, cancellationToken).ConfigureAwait(false),
+                    _ => await SearchAndResumeAsync(item, cancellationToken).ConfigureAwait(false),
+                };
                 if (r.Ok)
                 {
                     done++;
@@ -228,7 +235,12 @@ public sealed class AdminActions
         }
 
         _tracking.RequestFullRead(followUps: true);
-        var verb = action == AdminAction.Approve ? "Approved" : "Search started for";
+        var verb = action switch
+        {
+            AdminAction.Approve => "Approved",
+            AdminAction.RemoveRequest => "Seerr requests removed for",
+            _ => "Search started for",
+        };
         var text = string.Create(CultureInfo.InvariantCulture, $"{verb} {done} title{(done == 1 ? string.Empty : "s")}");
         return new ActionResult(done > 0, failed > 0 ? string.Create(CultureInfo.InvariantCulture, $"{text}; {failed} failed.") : text + ".");
     }
@@ -418,8 +430,45 @@ public sealed class AdminActions
             await Send(ServiceKind.Seerr, HttpMethod.Delete, $"/api/v1/request/{id.ToString(CultureInfo.InvariantCulture)}", null, null, ct).ConfigureAwait(false);
         }
 
-        var text = delete.Count == 1 ? "Seerr request deleted; files and Radarr/Sonarr unchanged." : string.Create(CultureInfo.InvariantCulture, $"{delete.Count} Seerr requests deleted; files and Radarr/Sonarr unchanged.");
+        if (kept == 0)
+        {
+            try
+            {
+                await ClearSeerrMediaAsync(item, ct).ConfigureAwait(false);
+            }
+            catch (ServiceException ex)
+            {
+                _logger.LogWarning("Clearing Seerr's media data for {Key} failed: {Reason}", item.Key, ex.Reason);
+            }
+        }
+
+        var text = delete.Count == 1 ? "Seerr request deleted; files, Radarr/Sonarr and Jellyfin unchanged." : string.Create(CultureInfo.InvariantCulture, $"{delete.Count} Seerr requests deleted; files, Radarr/Sonarr and Jellyfin unchanged.");
         return new ActionResult(true, kept > 0 ? text + " One request stays: it also covers other seasons." : text);
+    }
+
+    // Seerr keeps a title's media entry (status, seasons) after its requests are gone; while it says "processing" or
+    // "partly available", a new request is refused. Cleared only when no request is left on it. Seerr only.
+    private async Task ClearSeerrMediaAsync(TrackedItem item, CancellationToken ct)
+    {
+        if (item.TmdbId is not int tmdb)
+        {
+            return;
+        }
+
+        var path = string.Create(CultureInfo.InvariantCulture, $"/api/v1/{(item.IsMovie ? "movie" : "tv")}/{tmdb}");
+        using var doc = await _http.GetJsonAsync(ServiceKind.Seerr, path, null, ct).ConfigureAwait(false);
+        if (!doc.RootElement.TryGetProperty("mediaInfo", out var media) || media.ValueKind != System.Text.Json.JsonValueKind.Object
+            || !media.TryGetProperty("id", out var id) || id.ValueKind != System.Text.Json.JsonValueKind.Number)
+        {
+            return;
+        }
+
+        if (media.TryGetProperty("requests", out var left) && left.ValueKind == System.Text.Json.JsonValueKind.Array && left.GetArrayLength() > 0)
+        {
+            return;
+        }
+
+        await Send(ServiceKind.Seerr, HttpMethod.Delete, string.Create(CultureInfo.InvariantCulture, $"/api/v1/media/{id.GetInt32()}"), null, null, ct).ConfigureAwait(false);
     }
 
     // Sonarr has no call for one season: the series goes back whole, as Sonarr sent it, with only that season's flag changed.

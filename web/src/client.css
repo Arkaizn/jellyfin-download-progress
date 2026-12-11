@@ -76,7 +76,7 @@
 .jdp-dialog.dialog { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(28em, 90vw); }
 .jdp-dialog { max-width: 28em; border: none; border-radius: .5em; padding: 1.4em; color: inherit; }
 .jdp-dialog::backdrop { background: rgba(0, 0, 0, .55); }
-.jdp-dialog-text { margin: 0 0 1.2em; }
+.jdp-dialog-text { margin: 0 0 1.2em; white-space: pre-line; max-height: 60vh; overflow-y: auto; }
 .jdp-dialog-buttons { display: flex; justify-content: flex-end; gap: .6em; }
 .jdp-dialog-buttons .emby-button { margin: 0; }
 

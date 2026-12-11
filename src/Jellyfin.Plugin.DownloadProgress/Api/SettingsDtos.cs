@@ -50,6 +50,9 @@ public sealed class SettingsDto
     /// <summary>Gets or sets a value indicating whether the home row also shows titles nothing searches for.</summary>
     public bool ShowNotSearchedInHomeRow { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether a delete in Radarr/Sonarr also deletes the Seerr request.</summary>
+    public bool DeleteSeerrRequestOnArrDelete { get; set; }
+
     /// <summary>Gets or sets a value indicating whether outbound webhooks carry the requester's name.</summary>
     public bool WebhookIncludeRequesterName { get; set; }
 
@@ -92,6 +95,7 @@ public sealed class SettingsDto
             NotifyRequester = c.NotifyRequester,
             NotifyAdmins = c.NotifyAdmins,
             ShowNotSearchedInHomeRow = c.ShowNotSearchedInHomeRow,
+            DeleteSeerrRequestOnArrDelete = c.DeleteSeerrRequestOnArrDelete,
             WebhookIncludeRequesterName = c.WebhookIncludeRequesterName,
             GenericWebhookConfirmedHost = c.GenericWebhookConfirmedHost,
             PlaceholderRoot = c.PlaceholderRoot,
@@ -156,6 +160,9 @@ public sealed class SettingsUpdateDto
     /// <summary>Gets or sets a value indicating whether the home row also shows titles nothing searches for.</summary>
     public bool? ShowNotSearchedInHomeRow { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether a delete in Radarr/Sonarr also deletes the Seerr request.</summary>
+    public bool? DeleteSeerrRequestOnArrDelete { get; set; }
+
     /// <summary>Gets or sets a value indicating whether outbound webhooks carry the requester's name.</summary>
     public bool? WebhookIncludeRequesterName { get; set; }
 
@@ -192,6 +199,7 @@ public sealed class SettingsUpdateDto
             NotifyRequester = NotifyRequester ?? current.NotifyRequester,
             NotifyAdmins = NotifyAdmins ?? current.NotifyAdmins,
             ShowNotSearchedInHomeRow = ShowNotSearchedInHomeRow ?? current.ShowNotSearchedInHomeRow,
+            DeleteSeerrRequestOnArrDelete = DeleteSeerrRequestOnArrDelete ?? current.DeleteSeerrRequestOnArrDelete,
             WebhookIncludeRequesterName = WebhookIncludeRequesterName ?? current.WebhookIncludeRequesterName,
             GenericWebhookConfirmedHost = (GenericWebhookConfirmedHost ?? current.GenericWebhookConfirmedHost).Trim().ToLowerInvariant(),
             PlaceholderRoot = (PlaceholderRoot ?? current.PlaceholderRoot).Trim(),

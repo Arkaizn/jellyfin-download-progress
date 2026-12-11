@@ -77,9 +77,18 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
     /// <inheritdoc />
     public void Accept(WebhookSource source, string body)
     {
-        // The body is untrusted and not needed: any call only means "look again".
+        // The body is untrusted: any call only means "look again". Only its event type is read, as a hint that a
+        // title was deleted in Radarr/Sonarr; what is gone is decided from Radarr/Sonarr's own answer afterwards.
+        if (source is WebhookSource.Radarr or WebhookSource.Sonarr && Webhooks.WebhookEvents.IsTitleDelete(body))
+        {
+            LastArrDelete = _time.GetUtcNow();
+        }
+
         RequestFullRead(followUps: true);
     }
+
+    /// <summary>Gets when Radarr or Sonarr last said a film or series was deleted (null: not since the start).</summary>
+    public DateTimeOffset? LastArrDelete { get; private set; }
 
     /// <summary>Asks for a full read now (after admin actions), optionally with follow-ups for the lagging arr queue.</summary>
     /// <param name="followUps">Also read again 10 s and 40 s later.</param>

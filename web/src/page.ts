@@ -190,16 +190,22 @@ export function settingsLink(): HTMLElement {
 }
 
 /** Bulk counts as the server will pick them (all users' cards, not only the shown scope). */
-export function bulkCounts(items: Card[], tab: TabId): { search: number; approve: number } {
+export function bulkCounts(items: Card[], tab: TabId): { search: number; approve: number; remove: number } {
   return {
+    remove: tab === 'Requested' ? removable(items).length : 0,
     search: tab === 'Requested' || tab === 'Waiting' || tab === 'NotFound' ? items.filter(c => c.Tab === tab && ['Searching', 'WaitingForRelease'].includes(c.Step) && !f.notSearched(c)).length : 0,
     approve: tab === 'Requested' ? items.filter(c => c.Step === 'PendingApproval').length : 0,
   };
 }
 
+/** "Not searching" cards whose Seerr requests "Remove all requests" deletes (the server picks the same ones). */
+export function removable(items: Card[]): Card[] {
+  return items.filter(c => c.Tab === 'Requested' && c.Step !== 'PendingApproval' && f.notSearched(c) && !c.ArrOnly);
+}
+
 function bulkMenu(s: ItemsResponse, view: View, redraw: () => void): HTMLElement | null {
   const n = bulkCounts(s.Items, view.tab);
-  const go = (act: 'SearchAgain' | 'Approve', ask: string): void => {
+  const go = (act: 'SearchAgain' | 'Approve' | 'RemoveRequest', ask: string): void => {
     void confirmDialog(ask).then(async yes => {
       if (!yes) return;
       view.notes.set(BULK, { ok: true, text: 'Working…' });
@@ -214,6 +220,13 @@ function bulkMenu(s: ItemsResponse, view: View, redraw: () => void): HTMLElement
   const items: { text: string; run: () => void }[] = [];
   if (n.search > 0) items.push({ text: `Search again for all (${n.search})`, run: () => go('SearchAgain', `Ask Radarr/Sonarr to search again for all ${n.search} titles on this tab (everyone's)?`) });
   if (n.approve > 0) items.push({ text: `Approve all (${n.approve})`, run: () => go('Approve', `Approve all ${n.approve} pending requests (everyone's)?`) });
+  if (n.remove > 0) {
+    const names = removable(s.Items).map(c => `• ${f.title(c)}`).join('\n');
+    items.push({
+      text: `Remove all requests (${n.remove})`,
+      run: () => go('RemoveRequest', `Delete the Seerr requests of all ${n.remove} "Not searching" titles (everyone's), and their media data in Seerr? Files, Radarr, Sonarr and Jellyfin are not touched.\n\n${names}`),
+    });
+  }
   return items.length ? moreMenu('Actions for this tab', items) : null;
 }
 
