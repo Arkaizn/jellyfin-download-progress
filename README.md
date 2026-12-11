@@ -1,0 +1,125 @@
+# Download Progress for Jellyfin
+
+A Jellyfin server plugin that shows where every requested film or show stands, inside Jellyfin. It follows each
+request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the import, up to "ready to watch".
+
+- A **Downloads** page in the sidebar with the tabs *On its way*, *Needs attention*, *Waiting* and *Ready*.
+  Your own requests come first, then everyone else's (other users see no names).
+- A **placeholder** in the right library as soon as a released title is approved. It has the cover and a
+  progress bar on the poster, and when played it shows a short "not ready yet" clip. The real file replaces it
+  without a full library scan.
+- An **"On its way"** row on the home screen.
+- **"Ready to watch"** alerts as an in-app message, a web push and an optional Discord or other webhook.
+- **Admin actions** on the page: approve or decline, blocklist and search again, search again, pause or resume,
+  remove, and "wait for a release" for 20 days, 1 month or 2 months.
+
+API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).
+
+> **Status:** development version 0.1, tested on Jellyfin 12.4 with the Docker test stack in `test/stack`.
+> There is no plugin repository or release yet.
+
+## Requirements
+
+- Jellyfin **12.4** (the plugin targets ABI 12.4.0.0, .NET 10).
+- These Jellyfin plugins, from IAmParadox27's plugin repository:
+  - **File Transformation** 3.0.3.0 or newer: injects the poster bars, the home row and the alert button.
+  - **Plugin Pages** 3.0.3.0 or newer: adds the Downloads page to the sidebar.
+- Seerr, Radarr and Sonarr. Each one is optional, but without Seerr there are no requests, only downloads.
+- SABnzbd and/or qBittorrent for live progress. Downloads in any other client still show up through the
+  Radarr/Sonarr queue, refreshed about once a minute.
+- Optional: Jellyfin on **HTTPS** and outbound internet for web push.
+
+## Install
+
+1. Build the plugin. Docker is the only thing needed on the build machine:
+
+   ```sh
+   scripts/build.sh build   # writes dist/plugin/Jellyfin.Plugin.DownloadProgress.dll
+   ```
+
+2. Copy the DLL into a new folder `Download Progress_0.1.0.0` inside Jellyfin's `plugins` folder,
+   for example `/config/plugins/Download Progress_0.1.0.0/` in the official Docker image.
+3. Install File Transformation and Plugin Pages from *Dashboard › Plugins › Catalog* (add IAmParadox27's
+   repository under *Repositories* first).
+4. Restart Jellyfin.
+
+## Set up
+
+Open *Dashboard › Plugins › Download Progress*.
+
+1. **Connections.** For each service enter the URL as the Jellyfin server reaches it (for example
+   `http://radarr:7878`) and its API key, or the user name and password for qBittorrent. Press *Save*, then
+   *Test connection*. Keys are write-only: once saved, the page shows only "set".
+2. **General.** Set the **placeholder folder**: an absolute path on the Jellyfin server that only this plugin
+   writes to, at least two levels deep and never inside a media folder (for example `/data/placeholders`).
+   Here you also set the grace period for downloads started directly in Radarr/Sonarr (default 30 s), how
+   long finished items stay on the Ready tab (default 24 h), and who gets the "ready to watch" alert.
+3. **Libraries.** Add one mapping per Radarr/Sonarr root folder: the Jellyfin library it belongs to and the
+   same folder as Jellyfin sees it. The page reads the root folders and quality profiles from Radarr and
+   Sonarr. A quality profile is only needed when one root folder feeds two libraries, for example anime.
+   *Save mappings*, then press **Add placeholder folder** for each library. Jellyfin's library setup does not
+   change until you press that button.
+4. **Webhooks from Seerr, Radarr and Sonarr** make step changes appear within seconds. Without them the plugin
+   still works, but some steps show up only at the next regular check. The settings page shows the URLs and the
+   secret, with copy buttons:
+   - **Radarr and Sonarr:** *Settings › Connect › + › Webhook*. Use the plugin's Radarr or Sonarr URL, method
+     POST, any user name, and the secret as the **password**. Turn on every trigger.
+   - **Seerr:** *Settings › Notifications › Webhook*. Use the plugin's Seerr URL, and set the authorization header
+     to `Bearer <secret>`. Turn on *Request Pending Approval, Request Automatically Approved, Request Approved,
+     Request Declined, Request Available* and *Request Processing Failed*.
+
+   A webhook call only makes the plugin re-read the real state from the APIs; its content never changes
+   anything. *Generate a new secret* replaces the secret; then update all three apps.
+5. **Alerts to a chat or phone** (optional).
+   - **Discord:** create a webhook in the channel (*Edit Channel › Integrations › Webhooks*) and paste its
+     URL.
+   - **Other webhook** (ntfy or your own endpoint): HTTPS only. The page asks you to confirm the host by name.
+   - **Requester name:** on by default. It sends the requester's name to Discord or the other target, where
+     anyone in that channel can read it. Turn the switch off to leave it out.
+   - **Send a test alert** sends a sample to your open Jellyfin sessions and to the webhooks.
+
+Alerts never carry API keys, server addresses, links to the server, file paths or release names. A Discord or
+webhook alert contains the title, year, state, the public TMDB poster and, if enabled, the requester's name.
+
+### Web push for users
+
+Users turn on alerts on the Downloads page with **Get alerts on this device**. The browser then asks for
+permission. Push needs Jellyfin on HTTPS. On an **iPhone or iPad** (iOS 16.4 or newer) it works only after
+Jellyfin is added to the Home Screen from Safari and opened from there.
+
+**The official Jellyfin iPhone app (and the other official apps) cannot get a push while closed.** Jellyfin
+has no push channel a plugin can use. These apps show the alert as an in-app message while they are open.
+
+### Jellyfin Enhanced
+
+If Jellyfin Enhanced also shows downloads (its poster ring or the Downloads list on its Requests page), the
+settings page names the switches to turn off there, so progress shows only once. Its other features, Seerr
+requests included, keep working.
+
+## Uninstall
+
+Placeholders are ordinary folders in your libraries, so remove them before uninstalling:
+
+1. *Dashboard › Plugins › Download Progress › Before uninstalling › **Remove all placeholders***. This takes
+   the placeholder folders out of every library and deletes every placeholder the plugin made. Your real films
+   and shows are never touched. A folder that holds a file the plugin did not write stays, and the page names it.
+2. Uninstall the plugin in *Dashboard › Plugins* and restart Jellyfin.
+3. Optional: delete the placeholder folder itself, the plugin's data folder
+   (`plugins/configurations/DownloadProgress`, which holds the saved keys) and the webhooks in Seerr, Radarr and
+   Sonarr.
+
+If the plugin is already gone, delete the placeholder folder and remove its paths from each library in
+*Dashboard › Libraries*.
+
+## Development
+
+- `scripts/build.sh` runs the web tests (vitest), bundles the web client (esbuild), and builds and tests the
+  plugin in the .NET 10 SDK container. `scripts/build.sh test` runs only the .NET tests.
+- `test/stack` is a throwaway Docker stack with Jellyfin 12.4, Seerr, Radarr, Sonarr, SABnzbd, qBittorrent, a fake
+  indexer, a fake Usenet server and free generated test films. `test/stack/up.sh` starts it;
+  `scripts/deploy-test.sh` installs the plugin there.
+- `test/e2e/*.py` are end-to-end checks against that stack; browser checks run headless through
+  `scripts/browser.sh`. `test/e2e/latency.py` measures the latency documented in [docs/latency.md](docs/latency.md),
+  and `test/e2e/har_scan.py` searches a recorded session and the logs for every secret.
+- Design: [docs/specs/001-jellyfin-download-progress.md](docs/specs/001-jellyfin-download-progress.md);
+  research: [docs/research](docs/research).
