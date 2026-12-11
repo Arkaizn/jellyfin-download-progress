@@ -129,6 +129,18 @@ public class AdminSettingsController : ControllerBase
 
     private BadRequestObjectResult Error(string message) => BadRequest(new { errors = new List<string> { message } });
 
+    /// <summary>Before uninstalling: takes the placeholder folders out of the libraries and deletes the placeholders.</summary>
+    /// <param name="manager">Placeholder manager.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>What was done; folders left behind are named (they hold files the plugin did not write).</returns>
+    [HttpPost("Placeholders/RemoveAll")]
+    public async Task<ActionResult<object>> RemoveAllPlaceholders([FromServices] PlaceholderManager manager, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(manager);
+        var (paths, removed, left) = await manager.RemoveAllAsync(cancellationToken).ConfigureAwait(false);
+        return new { Configured = _config.Current.PlaceholderRoot.Length > 0, LibraryPaths = paths, Removed = removed, Left = left };
+    }
+
     /// <summary>Jellyfin Enhanced features that overlap with this plugin and are on, with the switch to turn off.</summary>
     /// <param name="check">Check.</param>
     /// <returns>Notices.</returns>

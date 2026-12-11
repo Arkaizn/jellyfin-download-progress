@@ -140,6 +140,21 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
         }
     }
 
+    /// <summary>Forgets every placeholder the memory knows (after they were all removed on purpose).</summary>
+    public void ForgetPlaceholders()
+    {
+        lock (_lock)
+        {
+            foreach (var m in _memory.Values)
+            {
+                m.PlaceholderPath = null;
+                m.PlaceholderItemIds = [];
+            }
+
+            _store.Save(_memory);
+        }
+    }
+
     /// <summary>Clears and returns the waiting marks whose retry date has come.</summary>
     /// <param name="now">Now.</param>
     /// <returns>Their item keys.</returns>

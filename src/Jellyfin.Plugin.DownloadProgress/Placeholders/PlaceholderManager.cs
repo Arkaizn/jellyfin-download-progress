@@ -184,6 +184,61 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
         return removed;
     }
 
+    /// <summary>
+    /// Before uninstalling (spec: documented cleanup): takes the placeholder folders out of every library, so no new
+    /// placeholder is written, then deletes every placeholder whose marker verifies. Folders with files the plugin
+    /// did not write stay and are reported. "Add placeholder folder" in the settings turns placeholders on again.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Library paths taken out, placeholders removed, and folders left because of unknown files.</returns>
+    public async Task<(int Paths, int Removed, IReadOnlyList<string> Left)> RemoveAllAsync(CancellationToken cancellationToken)
+    {
+        var root = _config.Current.PlaceholderRoot;
+        if (string.IsNullOrEmpty(root))
+        {
+            return (0, 0, []);
+        }
+
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        var paths = 0;
+        foreach (var v in _library.GetVirtualFolders())
+        {
+            foreach (var location in v.Locations.Where(l => LibraryIndex.IsUnder(l, full)).ToList())
+            {
+                _library.RemoveMediaPath(v.Name, location);
+                paths++;
+            }
+        }
+
+        var removed = 0;
+        var left = new List<string>();
+        if (Directory.Exists(root))
+        {
+            foreach (var folder in CleanupTask.Candidates(root).ToList())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_marker.Verify(root, folder) is null)
+                {
+                    continue;
+                }
+
+                if (await RemoveAsync(root, folder, cancellationToken).ConfigureAwait(false))
+                {
+                    removed++;
+                }
+                else
+                {
+                    left.Add(folder);
+                }
+            }
+        }
+
+        _tracking.ForgetPlaceholders();
+        _written.Clear();
+        _logger.LogInformation("All placeholders removed: {Paths} library paths, {Removed} placeholders, {Left} left with unknown files", paths, removed, left.Count);
+        return (paths, removed, left);
+    }
+
     // The placeholder's items as Jellyfin knows them: the film, or the series and the season.
     private List<Guid> PlaceholderItemIds(string folder, bool isMovie)
     {

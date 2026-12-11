@@ -112,6 +112,17 @@
                 <button is="emby-button" type="button" class="raised jdp-regenerate"><span>Generate a new secret</span></button>
                 <div class="jdp-status jdp-inbound-status" role="status"></div>
             </div>
+            <div class="verticalSection">
+                <h3 class="sectionTitle">Before uninstalling</h3>
+                <p class="fieldDescription">
+                    Takes the placeholder folders out of your libraries and deletes every placeholder this plugin made.
+                    Your real films and shows are not touched, and a folder holding files this plugin did not write is left
+                    alone and listed. Do this before you uninstall or disable the plugin. "Add placeholder folder" in the
+                    library list turns placeholders on again.
+                </p>
+                <button is="emby-button" type="button" class="raised jdp-remove-all"><span>Remove all placeholders</span></button>
+                <div class="jdp-status jdp-remove-status" role="status"></div>
+            </div>
         </div>
     </div>
     <script>
@@ -377,6 +388,17 @@
                     fillWebhooks();
                     setStatus(q('.jdp-inbound-status'), true, 'New secret generated.');
                 });
+            });
+
+            q('.jdp-remove-all').addEventListener('click', function () {
+                if (!window.confirm('Remove every placeholder and take the placeholder folders out of the libraries?')) { return; }
+                var status = q('.jdp-remove-status');
+                setStatus(status, null, 'Removing...');
+                request('POST', 'Placeholders/RemoveAll').then(function (r) {
+                    var text = 'Removed ' + r.Removed + ' placeholder(s) and ' + r.LibraryPaths + ' library folder(s).';
+                    if (r.Left.length > 0) { text += ' Left because of files the plugin did not write: ' + r.Left.join(', '); }
+                    setStatus(status, r.Left.length === 0, text);
+                }, function () { setStatus(status, false, 'Removing failed.'); });
             });
 
             page.addEventListener('pageshow', load);
