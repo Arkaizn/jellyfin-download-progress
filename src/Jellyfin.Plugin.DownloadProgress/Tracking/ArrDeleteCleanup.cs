@@ -21,7 +21,7 @@ public sealed class ArrDeleteCleanup : IHostedService
     private readonly TimeProvider _time;
     private readonly ILogger<ArrDeleteCleanup> _logger;
     private readonly ConcurrentDictionary<string, DateTimeOffset> _inArr = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, byte> _busy = new(StringComparer.Ordinal);
+    private int _busy;
 
     /// <summary>Initializes a new instance of the <see cref="ArrDeleteCleanup"/> class.</summary>
     /// <param name="tracking">Tracking.</param>
@@ -52,25 +52,33 @@ public sealed class ArrDeleteCleanup : IHostedService
         return Task.CompletedTask;
     }
 
-    /// <summary>The cards whose Seerr request goes: gone from Radarr/Sonarr now, in it since shortly before the delete.</summary>
+    /// <summary>
+    /// The cards whose Seerr request goes: Radarr/Sonarr said this film or series was deleted within the last
+    /// 10 minutes, the card was in Radarr/Sonarr shortly before, and a complete read now finds it gone there.
+    /// </summary>
     /// <param name="items">Current cards.</param>
     /// <param name="lastInArr">When each card was last seen in Radarr/Sonarr.</param>
-    /// <param name="lastDelete">When Radarr/Sonarr last said a title was deleted.</param>
+    /// <param name="deletes">Titles Radarr/Sonarr said were deleted (movie or series key), with when.</param>
+    /// <param name="complete">Whether the read reached every service (a failed read proves nothing).</param>
     /// <param name="now">Now.</param>
     /// <returns>The cards.</returns>
-    public static IReadOnlyList<TrackedItem> Targets(IEnumerable<TrackedItem> items, IReadOnlyDictionary<string, DateTimeOffset> lastInArr, DateTimeOffset? lastDelete, DateTimeOffset now)
+    public static IReadOnlyList<TrackedItem> Targets(IEnumerable<TrackedItem> items, IReadOnlyDictionary<string, DateTimeOffset> lastInArr, IReadOnlyDictionary<string, DateTimeOffset> deletes, bool complete, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(lastInArr);
-        if (lastDelete is not { } at || now - at > Window)
+        ArgumentNullException.ThrowIfNull(deletes);
+        if (!complete)
         {
             return [];
         }
 
-        return items.Where(i => i.Attention == AttentionReason.NotInArr && i.ArrId is null && i.SeerrRequestIds.Count > 0
+        return items.Where(i => i.ArrId is null && i.SeerrRequestIds.Count > 0 && i.Step != Step.PendingApproval
+                && deletes.TryGetValue(Title(i), out var at) && now - at <= Window
                 && lastInArr.TryGetValue(i.Key, out var seen) && seen >= at - Window)
             .ToList();
     }
+
+    private static string Title(TrackedItem i) => i.IsMovie || i.TvdbId is not int tvdb ? i.Key : ItemKeys.Series(tvdb);
 
     private void OnReconciled(object? sender, ReconcileResult result)
     {
@@ -87,35 +95,40 @@ public sealed class ArrDeleteCleanup : IHostedService
 
         if (!_config.Current.DeleteSeerrRequestOnArrDelete)
         {
+            _tracking.ForgetArrDeletes(DateTimeOffset.MaxValue); // a delete while the setting is off never counts later
             return;
         }
 
-        foreach (var item in Targets(result.Items, _inArr, _tracking.LastArrDelete, now))
-        {
-            if (!_busy.TryAdd(item.Key, 0))
-            {
-                continue;
-            }
+        _tracking.ForgetArrDeletes(now - Window);
 
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    var r = await _actions.RunAsync(item.Key, AdminAction.RemoveRequest, null, CancellationToken.None).ConfigureAwait(false);
-                    _logger.LogInformation("Deleted in Radarr/Sonarr: Seerr request of {Key}: {Result}", item.Key, r.Message);
-                }
-#pragma warning disable CA1031 // logged; the card stays and can be removed by hand
-                catch (Exception ex)
-                {
-                    _logger.LogWarning("Removing the Seerr request of {Key} failed: {Error}", item.Key, ex.GetType().Name);
-                }
-#pragma warning restore CA1031
-                finally
-                {
-                    _inArr.TryRemove(item.Key, out _);
-                    _busy.TryRemove(item.Key, out _);
-                }
-            });
+        var targets = Targets(result.Items, _inArr, _tracking.ArrDeletes, _tracking.LastFullReadComplete, now);
+        if (targets.Count == 0 || Interlocked.Exchange(ref _busy, 1) == 1)
+        {
+            return;
         }
+
+        foreach (var t in targets)
+        {
+            _inArr.TryRemove(t.Key, out _); // once only, whatever the outcome
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var (done, failed) = await _actions.RemoveRequestsAsync(targets, CancellationToken.None).ConfigureAwait(false);
+                _logger.LogInformation("Deleted in Radarr/Sonarr: Seerr requests removed for {Done} title(s), {Failed} not", done, failed);
+            }
+#pragma warning disable CA1031 // logged; the cards stay and can be removed by hand
+            catch (Exception ex)
+            {
+                _logger.LogWarning("Removing Seerr requests after a delete failed: {Error}", ex.GetType().Name);
+            }
+#pragma warning restore CA1031
+            finally
+            {
+                Interlocked.Exchange(ref _busy, 0);
+            }
+        });
     }
 }

@@ -166,6 +166,70 @@ public sealed class AdminActions
         return (delete, item.SeerrRequestIds.Distinct().Count() - delete.Count);
     }
 
+    /// <summary>
+    /// The Seerr requests to delete for a set of cards removed together: those not shared with a card outside the set
+    /// (a request for seasons 4 to 10 goes when all of its season cards are in the set).
+    /// </summary>
+    /// <param name="targets">The cards removed together.</param>
+    /// <param name="items">All cards.</param>
+    /// <returns>Request ids to delete, and the target cards that keep a request.</returns>
+    public static (IReadOnlyList<int> Delete, IReadOnlyList<string> Kept) RequestsToDelete(IReadOnlyCollection<TrackedItem> targets, IEnumerable<TrackedItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(items);
+        var keys = targets.Select(t => t.Key).ToHashSet(StringComparer.Ordinal);
+        var shared = items.Where(i => !keys.Contains(i.Key) && i.Tab != Tab.Ready).SelectMany(i => i.SeerrRequestIds).ToHashSet();
+        var delete = targets.SelectMany(t => t.SeerrRequestIds).Distinct().Where(id => !shared.Contains(id)).Order().ToList();
+        var kept = targets.Where(t => t.SeerrRequestIds.Any(shared.Contains) || t.SeerrRequestIds.Count == 0).Select(t => t.Key).ToList();
+        return (delete, kept);
+    }
+
+    /// <summary>
+    /// Deletes the Seerr requests of several cards at once, and Seerr's media data of each title left without a
+    /// request. Only Seerr is touched. Used by "Remove all requests" and the cleanup after a delete in Radarr/Sonarr.
+    /// </summary>
+    /// <param name="targets">The cards.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Cards whose requests are gone, and cards that failed or keep a shared request.</returns>
+    public async Task<(int Done, int Failed)> RemoveRequestsAsync(IReadOnlyCollection<TrackedItem> targets, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        var (delete, kept) = RequestsToDelete(targets, _tracking.Current.Items);
+        var gone = new HashSet<int>();
+        foreach (var id in delete)
+        {
+            try
+            {
+                await Send(ServiceKind.Seerr, HttpMethod.Delete, $"/api/v1/request/{id.ToString(CultureInfo.InvariantCulture)}", null, null, cancellationToken).ConfigureAwait(false);
+                gone.Add(id);
+            }
+            catch (ServiceException ex) when (ex.StatusCode == 404)
+            {
+                gone.Add(id); // already deleted
+            }
+            catch (ServiceException ex)
+            {
+                _logger.LogWarning("Deleting Seerr request {Id} failed: {Reason}", id, ex.Reason);
+            }
+        }
+
+        var done = targets.Where(t => !kept.Contains(t.Key) && t.SeerrRequestIds.All(gone.Contains)).ToList();
+        foreach (var title in done.Where(t => t.TmdbId is not null).DistinctBy(t => (t.IsMovie, t.TmdbId)))
+        {
+            try
+            {
+                await ClearSeerrMediaAsync(title, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ServiceException ex)
+            {
+                _logger.LogWarning("Clearing Seerr's media data for {Key} failed: {Reason}", title.Key, ex.Reason);
+            }
+        }
+
+        _tracking.RequestFullRead(followUps: true);
+        return (done.Count, targets.Count - done.Count);
+    }
+
     /// <summary>Runs "search again" or "approve" on every card of a tab it applies to.</summary>
     /// <param name="action">Action.</param>
     /// <param name="tab">Tab.</param>
@@ -180,6 +244,15 @@ public sealed class AdminActions
         }
 
         int done = 0, failed = 0;
+        if (action == AdminAction.RemoveRequest)
+        {
+            (done, failed) = await RemoveRequestsAsync(targets, cancellationToken).ConfigureAwait(false);
+            var removed = string.Create(CultureInfo.InvariantCulture, $"Seerr requests removed for {done} title{(done == 1 ? string.Empty : "s")}");
+            return new ActionResult(done > 0, failed > 0
+                ? string.Create(CultureInfo.InvariantCulture, $"{removed}; {failed} not (failed, or their request also covers titles still on their way).")
+                : removed + ". Files, Radarr, Sonarr and Jellyfin unchanged.");
+        }
+
         if (action == AdminAction.SearchAgain)
         {
             // Radarr takes all films in one command; Sonarr searches season by season.

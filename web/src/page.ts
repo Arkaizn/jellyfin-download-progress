@@ -381,7 +381,7 @@ export function actionsFor(c: Card): Act[] {
   if (c.Step === 'WaitingForJellyfin') out.push(scanNow);
   if (f.notSearched(c)) {
     // A search here would find nothing: the fix is in Radarr/Sonarr, or the request goes.
-    if (!c.ArrOnly) out.push({ action: 'RemoveRequest', label: 'Remove request', danger: true, ask: `Remove the request for ${name}? Its Seerr request is deleted, so the card goes away. Radarr/Sonarr and files are not changed.` });
+    if (!c.ArrOnly) out.push({ action: 'RemoveRequest', label: 'Remove request', danger: true, ask: `Remove the request for ${name}? Its Seerr request and Seerr's data for the title are deleted, so the card goes away. Files, Radarr/Sonarr and Jellyfin are not changed.` });
     return out;
   }
   if (c.Tab === 'NotFound') {

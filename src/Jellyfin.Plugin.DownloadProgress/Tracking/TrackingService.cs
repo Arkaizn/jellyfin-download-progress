@@ -79,16 +79,31 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
     {
         // The body is untrusted: any call only means "look again". Only its event type is read, as a hint that a
         // title was deleted in Radarr/Sonarr; what is gone is decided from Radarr/Sonarr's own answer afterwards.
-        if (source is WebhookSource.Radarr or WebhookSource.Sonarr && Webhooks.WebhookEvents.IsTitleDelete(body))
+        if (source is WebhookSource.Radarr or WebhookSource.Sonarr && Webhooks.WebhookEvents.DeletedTitle(body) is { } title)
         {
-            LastArrDelete = _time.GetUtcNow();
+            _deletes[title] = _time.GetUtcNow();
         }
 
         RequestFullRead(followUps: true);
     }
 
-    /// <summary>Gets when Radarr or Sonarr last said a film or series was deleted (null: not since the start).</summary>
-    public DateTimeOffset? LastArrDelete { get; private set; }
+    /// <summary>Gets the titles Radarr or Sonarr said were deleted (movie or series key), with when.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset> ArrDeletes => _deletes;
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _deletes = new(StringComparer.Ordinal);
+
+    /// <summary>Forgets the deletes Radarr/Sonarr reported before <paramref name="before"/>.</summary>
+    /// <param name="before">Cut-off (<see cref="DateTimeOffset.MaxValue"/>: all).</param>
+    public void ForgetArrDeletes(DateTimeOffset before)
+    {
+        foreach (var (key, at) in _deletes)
+        {
+            if (at < before)
+            {
+                _deletes.TryRemove(key, out _);
+            }
+        }
+    }
 
     /// <summary>Asks for a full read now (after admin actions), optionally with follow-ups for the lagging arr queue.</summary>
     /// <param name="followUps">Also read again 10 s and 40 s later.</param>

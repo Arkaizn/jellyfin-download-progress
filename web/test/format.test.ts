@@ -51,7 +51,7 @@ describe('format', () => {
     expect(season.at(-1)?.action).toBe('ScanNow');
     const idle = actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }));
     expect(idle.map(a => [a.action, a.label, a.danger])).toEqual([['RemoveRequest', 'Remove request', true]]);
-    expect(idle[0].ask).toContain('Radarr/Sonarr and files are not changed');
+    expect(idle[0].ask).toContain('Files, Radarr/Sonarr and Jellyfin are not changed');
     expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored' })).map(a => a.action)).toEqual(['RemoveRequest']);
     expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored', ArrOnly: true }))).toEqual([]);
     expect(actionsFor(card({ Step: 'Importing', Tab: 'Active', Downloads: [] })).map(a => a.action)).not.toContain('MarkWaiting');

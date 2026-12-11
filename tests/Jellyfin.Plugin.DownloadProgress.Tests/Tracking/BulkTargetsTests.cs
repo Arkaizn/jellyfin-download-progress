@@ -47,6 +47,21 @@ public class BulkTargetsTests
     }
 
     [Fact]
+    public void Removing_all_season_cards_of_a_request_together_deletes_it()
+    {
+        TrackedItem[] items =
+        [
+            new() { Key = "tv:9:s6", Step = Step.Searching, Attention = AttentionReason.NotInArr, SeerrRequestIds = [208] },
+            new() { Key = "tv:9:s7", Step = Step.Searching, Attention = AttentionReason.NotInArr, SeerrRequestIds = [208] },
+            new() { Key = "tv:5:s1", Step = Step.Searching, Attention = AttentionReason.NotInArr, SeerrRequestIds = [50] },
+            new() { Key = "tv:5:s2", Step = Step.Downloading, ArrId = 5, SeerrRequestIds = [50] }, // still on its way
+        ];
+        var (delete, kept) = AdminActions.RequestsToDelete([items[0], items[1], items[2]], items);
+        Assert.Equal([208], delete);
+        Assert.Equal(["tv:5:s1"], kept);
+    }
+
+    [Fact]
     public void Approve_takes_pending_requests_with_a_seerr_request()
         => Assert.Equal(["movie:7"], Keys(AdminAction.Approve, Tab.Requested));
 
