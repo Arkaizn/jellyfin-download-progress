@@ -28,6 +28,7 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     private readonly PlaceholderMarker _marker;
     private ReconcileResult? _latest;
     private bool _startupCleanupDone;
+    private readonly HashSet<string> _idsChecked = new(StringComparer.Ordinal);
     private CancellationTokenSource? _stop;
     private Task? _worker;
 
@@ -184,6 +185,11 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     private List<Guid> PlaceholderItemIds(string folder, bool isMovie)
     {
         var ids = new List<Guid>();
+        if (!Directory.Exists(folder))
+        {
+            return ids;
+        }
+
         if (isMovie)
         {
             var file = Directory.EnumerateFiles(folder, "*.mp4").FirstOrDefault();
@@ -298,6 +304,17 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
         foreach (var key in _realRefreshed.Keys.Where(k => plan.RefreshReal.All(r => r.Key != k)).ToList())
         {
             _realRefreshed.TryRemove(key, out _);
+        }
+
+        // Placeholders written before item ids were recorded (or before a restart wiped the library's ids) get them now.
+        foreach (var item in result.Items.Where(i => i.PlaceholderPath is not null && !_idsChecked.Contains(i.Key)))
+        {
+            _idsChecked.Add(item.Key);
+            var ids = PlaceholderItemIds(item.PlaceholderPath!, item.IsMovie);
+            if (ids.Count > 0 && !ids.All(item.BarItemIds.Contains))
+            {
+                _tracking.UpdateMemory(item.Key, m => m.PlaceholderItemIds = ids, readAgain: true);
+            }
         }
 
         // The cleanup "at start" runs after the first read that reached every service.
