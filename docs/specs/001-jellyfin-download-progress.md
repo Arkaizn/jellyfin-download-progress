@@ -374,6 +374,18 @@ The maintainer is careful with everything that leaves the setup; these are requi
 - Creating the GitHub repository and publishing releases (done by the maintainer later; final project
   name still open).
 
+## Planned for version 2
+
+Asked for by the maintainer on 2026-12-11. Not built in v1.
+
+- **Manual import on the Downloads page.** When Radarr or Sonarr cannot import a finished
+  download by itself (a card with "Import needs attention"), an admin can do the manual import
+  from that card inside Jellyfin. It shows the same information and offers the same choices as
+  the manual import in Radarr/Sonarr (files, matched title, season and episodes, quality,
+  language, release group, the rejection reasons) and works the same way, through their API.
+- **Open in Radarr or Sonarr.** Every film and series gets an entry in its item menu that opens it
+  directly in Radarr or Sonarr: either its film or series page, or its activity page there.
+
 ## Confirmed by the maintainer after the draft
 
 - Admin actions besides "blocklist and search again": search again without blocklisting,
