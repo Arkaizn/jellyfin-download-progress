@@ -65,7 +65,11 @@
 .jdp-row-icon { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 3em; opacity: .5; }
 .jdp-row-items { display: flex; gap: 0; padding-bottom: .5em; }
 .jdp-row-items > .card { flex: 0 0 auto; }
-.jdp-row-scroller { overflow-x: auto; }
+.jdp-home-row { position: relative; }
+.jdp-row-scroller { overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
+.jdp-row-scroller::-webkit-scrollbar { display: none; }
+.jdp-row-buttons { position: absolute; top: .9em; right: 0; display: flex; align-items: center; }
+.jdp-row-buttons[hidden] { display: none; }
 .jdp-row-step { font-size: .85em; opacity: .85; }
 
 /* sidebar */

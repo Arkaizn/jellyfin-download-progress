@@ -87,9 +87,19 @@ describe('format', () => {
     expect(rowCards({ Items: items, RowShowsNotSearched: true }).map(c => c.Key)).toEqual(['a', 'b', 'c']);
   });
 
-  it('home row puts own titles first and ready ones last', () => {
-    const list = order([card({ Key: 'a', Mine: false }), card({ Key: 'b', Tab: 'Ready', Step: 'Ready' }), card({ Key: 'c' })]);
-    expect(list.map(c => c.Key)).toEqual(['c', 'a', 'b']);
+  it('home row: ready, then adding or needing attention, downloading, searching, waiting by release date', () => {
+    const list = order([
+      card({ Key: 'wait-none', Tab: 'Waiting', Step: 'WaitingForRelease' }),
+      card({ Key: 'searching', Tab: 'Requested', Step: 'Searching' }),
+      card({ Key: 'wait-late', Tab: 'Waiting', Step: 'WaitingForRelease', ExpectedRelease: '2027-06-01T00:00:00Z' }),
+      card({ Key: 'dl-other', Tab: 'Active', Step: 'Downloading', Mine: false }),
+      card({ Key: 'dl-mine', Tab: 'Active', Step: 'Downloading', Mine: true }),
+      card({ Key: 'problem', Tab: 'Active', Step: 'Importing', Attention: 'ImportBlocked' }),
+      card({ Key: 'adding', Tab: 'Active', Step: 'WaitingForJellyfin' }),
+      card({ Key: 'wait-soon', Tab: 'Waiting', Step: 'WaitingForRelease', ExpectedRelease: '2027-01-15T00:00:00Z' }),
+      card({ Key: 'ready', Tab: 'Ready', Step: 'Ready' }),
+    ]);
+    expect(list.map(c => c.Key)).toEqual(['ready', 'problem', 'adding', 'dl-mine', 'dl-other', 'searching', 'wait-soon', 'wait-late', 'wait-none']);
   });
 });
 

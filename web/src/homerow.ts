@@ -14,9 +14,30 @@ export function rowCards(s: { Items: Card[]; RowShowsNotSearched?: boolean }): C
   return s.Items.filter(c => c.Tab !== 'NotFound' && (s.RowShowsNotSearched === true || !f.notSearched(c)));
 }
 
+/**
+ * Left to right: ready; being added to Jellyfin or needing attention; downloading or being processed; requested or
+ * searching; waiting for release, soonest release first and those without a date last. Own titles first in a group.
+ */
+export function group(c: Card): number {
+  if (c.Tab === 'Ready' || c.Step === 'Ready') return 0;
+  if (c.Step === 'WaitingForJellyfin' || f.tone(c) === 'problem') return 1;
+  if (c.Tab === 'Active') return 2;
+  if (c.Tab === 'Waiting' || c.Step === 'WaitingForRelease') return 4;
+  return 3;
+}
+
 export function order(cards: Card[]): Card[] {
-  const rank = (c: Card): number => (c.Tab === 'Ready' ? 2 : 0) + (c.Mine ? 0 : 1);
-  return [...cards].sort((a, b) => rank(a) - rank(b));
+  const release = (c: Card): number => {
+    const t = c.ExpectedRelease ? Date.parse(c.ExpectedRelease) : NaN;
+    return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
+  };
+  return cards
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => group(a.c) - group(b.c)
+      || (group(a.c) === 4 ? release(a.c) - release(b.c) : 0)
+      || Number(b.c.Mine) - Number(a.c.Mine)
+      || a.i - b.i)
+    .map(x => x.c);
 }
 
 function homeSections(): HTMLElement | null {
@@ -90,14 +111,43 @@ function draw(): void {
     return;
   }
   row.dataset.sig = sig;
+  const kept = row.querySelector<HTMLElement>('.jdp-row-scroller')?.scrollLeft ?? 0;
   clear(row);
   const items = h('div', { class: 'jdp-row-items focuscontainer-x' });
   for (const c of cards) items.append(posterCard(c, s.IsAdmin));
+  const scroller = h('div', { class: 'padded-left padded-right jdp-row-scroller' }, items);
   row.append(
     h('div', { class: 'sectionTitleContainer sectionTitleContainer-cards padded-left' },
       h('a', { class: 'sectionTitle-link sectionTitleTextButton', attrs: { href: pageHref() } },
         h('h2', { class: 'sectionTitle sectionTitle-cards', text: 'On its way' }), icon('chevron_right'))),
-    h('div', { class: 'padded-left padded-right jdp-row-scroller' }, items));
+    scrollButtons(scroller),
+    scroller);
+  scroller.scrollLeft = kept;
+}
+
+/**
+ * The left/right buttons at the top right of the row, as Jellyfin's own home rows have them (same classes, so
+ * themes style them alike); the row itself has no scrollbar. Shown only when the row is wider than the screen.
+ */
+export function scrollButtons(scroller: HTMLElement): HTMLElement {
+  const button = (dir: 'left' | 'right'): HTMLButtonElement => h('button', {
+    class: 'emby-scrollbuttons-button paper-icon-button-light',
+    attrs: { type: 'button', 'data-direction': dir, title: dir === 'left' ? 'Previous' : 'Next', 'aria-label': dir === 'left' ? 'Previous' : 'Next' },
+    on: { click: () => scroller.scrollBy({ left: (dir === 'left' ? -1 : 1) * Math.max(100, scroller.clientWidth * 0.8), behavior: 'smooth' }) },
+  }, icon(dir === 'left' ? 'chevron_left' : 'chevron_right')) as HTMLButtonElement;
+  const left = button('left');
+  const right = button('right');
+  const wrap = h('div', { class: 'emby-scrollbuttons padded-right jdp-row-buttons' }, left, right);
+  const update = (): void => {
+    const max = scroller.scrollWidth - scroller.clientWidth;
+    wrap.hidden = max <= 1;
+    left.disabled = scroller.scrollLeft <= 1;
+    right.disabled = scroller.scrollLeft >= max - 1;
+  };
+  scroller.addEventListener('scroll', update, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(update).observe(scroller);
+  requestAnimationFrame(update);
+  return wrap;
 }
 
 export function visible(): boolean {
