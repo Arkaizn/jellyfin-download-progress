@@ -141,6 +141,22 @@ public sealed class AdminActions
         };
     }
 
+    /// <summary>
+    /// The Seerr requests "Remove request" deletes: the card's own ones, except a request another card that is not
+    /// finished also belongs to (Seerr cannot delete part of a request, for example one season of two).
+    /// </summary>
+    /// <param name="item">The card being removed.</param>
+    /// <param name="items">All current cards.</param>
+    /// <returns>The request ids to delete, and how many are kept.</returns>
+    public static (IReadOnlyList<int> Delete, int Kept) RequestsToDelete(TrackedItem item, IEnumerable<TrackedItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(items);
+        var shared = items.Where(i => i.Key != item.Key && i.Tab != Tab.Ready).SelectMany(i => i.SeerrRequestIds).ToHashSet();
+        var delete = item.SeerrRequestIds.Distinct().Where(id => !shared.Contains(id)).ToList();
+        return (delete, item.SeerrRequestIds.Distinct().Count() - delete.Count);
+    }
+
     /// <summary>Runs "search again" or "approve" on every card of a tab it applies to.</summary>
     /// <param name="action">Action.</param>
     /// <param name="tab">Tab.</param>
@@ -350,16 +366,10 @@ public sealed class AdminActions
             await UnmonitorSeasonAsync(arrId, item.SeasonNumber ?? 0, ct).ConfigureAwait(false);
         }
 
-        var others = _tracking.Current.Items.Where(i => i.Key != item.Key && i.Tab != Tab.Ready).ToList();
-        int deleted = 0, kept = 0;
-        foreach (var id in item.SeerrRequestIds)
+        var (delete, kept) = RequestsToDelete(item, _tracking.Current.Items);
+        var deleted = 0;
+        foreach (var id in delete)
         {
-            if (others.Any(o => o.SeerrRequestIds.Contains(id)))
-            {
-                kept++;
-                continue;
-            }
-
             await Send(ServiceKind.Seerr, HttpMethod.Delete, $"/api/v1/request/{id.ToString(CultureInfo.InvariantCulture)}", null, null, ct).ConfigureAwait(false);
             deleted++;
         }

@@ -44,3 +44,45 @@ public class BulkTargetsTests
     [InlineData(AdminAction.Approve, Tab.Waiting)]
     public void Nothing_else_runs_in_bulk(AdminAction action, Tab tab) => Assert.Empty(Keys(action, tab));
 }
+
+public class RequestsToDeleteTests
+{
+    private static TrackedItem Season(int n, Step step, params int[] requests) =>
+        new() { Key = $"tv:9:s{n}", SeasonNumber = n, ArrId = 9, Step = step, SeerrRequestIds = [.. requests] };
+
+    [Fact]
+    public void A_request_of_its_own_is_deleted()
+    {
+        var s1 = Season(1, Step.Searching, 40);
+        Expect([40], 0, s1, [s1, Season(2, Step.Downloading, 41)]);
+    }
+
+    [Fact]
+    public void A_request_shared_with_an_unfinished_season_is_kept()
+    {
+        var s1 = Season(1, Step.Searching, 40);
+        Expect([], 1, s1, [s1, Season(2, Step.Downloading, 40)]);
+        Expect([], 1, s1, [s1, Season(2, Step.WaitingForRelease, 40)]);
+    }
+
+    [Fact]
+    public void A_request_shared_only_with_a_ready_season_is_deleted()
+    {
+        var s1 = Season(1, Step.Searching, 40);
+        Expect([40], 0, s1, [s1, Season(2, Step.Ready, 40)]);
+    }
+
+    [Fact]
+    public void A_card_without_a_request_deletes_nothing()
+    {
+        var arrOnly = new TrackedItem { Key = "movie:5", IsMovie = true, ArrId = 5, ArrOnly = true, Step = Step.Searching };
+        Expect([], 0, arrOnly, [arrOnly]);
+    }
+
+    private static void Expect(int[] delete, int kept, TrackedItem item, TrackedItem[] all)
+    {
+        var r = AdminActions.RequestsToDelete(item, all);
+        Assert.Equal(delete, r.Delete);
+        Assert.Equal(kept, r.Kept);
+    }
+}
