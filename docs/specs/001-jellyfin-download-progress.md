@@ -50,11 +50,15 @@ themes. It is built to be extended to other download clients later.
 
 ### Who sees what
 
-- **Every signed-in Jellyfin user** sees download progress.
-- The Downloads page has two views: **"Mine"** (the user's own requests, shown first) and
-  **"Others"** (everyone else's requests, and all downloads without a Seerr request), each
-  card with its current step. For normal users, Others shows **no requester names**; admins
-  see them.
+- **Every signed-in Jellyfin user** sees download progress for every title on the **cards**: the
+  progress bars on posters and the "On its way" home row. For normal users these show **no
+  requester names**.
+- The **Downloads page** is per user: a normal user sees only **their own requests** there.
+  Admins see everything, with two views: **"Mine"** (their own requests, shown first) and
+  **"Others"** (everyone else's requests, and all downloads without a Seerr request), with
+  requester names. *(Changed by the maintainer on 2026-12-11: earlier, every user had the
+  Mine / Others views.)*
+- Alerts go only to the requester and admins (see Notifications).
 - "Own" is decided by the requesting user in Seerr, matched to the Jellyfin user. Requests
   can come from any Seerr frontend (Jellyfin Enhanced's Seerr integration, Moonfin, the Seerr
   web UI and so on); the source app does not matter.
@@ -66,10 +70,11 @@ themes. It is built to be extended to other download clients later.
 
 ### Downloads page
 
-- A **"Downloads"** entry in the Jellyfin sidebar, with a count of active items.
+- A **"Downloads"** entry in the Jellyfin sidebar, with a count of active items (for normal users:
+  their own active requests).
 - Status tabs, as in the mockup plus the maintainer's addition: **Active** (grabbed up to importing,
   including "needs attention") · **Requested** (pending approval, or approved and searching) ·
-  **Waiting for release** · **Ready**. The Mine / Others switch applies to every tab.
+  **Waiting for release** · **Ready**. For admins, the Mine / Others switch applies to every tab.
 - **"Released"** means Radarr considers the film available (its minimum-availability rule),
   or, for shows, that the requested episodes have aired according to Sonarr. In a partly
   aired season, aired episodes count as normal, and unaired ones count as "waiting for
@@ -156,7 +161,8 @@ themes. It is built to be extended to other download clients later.
 
 - An **"On its way"** row on the Jellyfin home screen, with the user's own active titles first,
   then the others. The posters carry progress bars and step labels. Clicking one opens the
-  Downloads page at that card.
+  Downloads page at that card; for a normal user, someone else's title opens its Jellyfin item
+  instead (the placeholder or the real item), since their Downloads page lists only their own.
 
 ### Notifications
 
@@ -316,8 +322,8 @@ The maintainer is careful with everything that leaves the setup; these are requi
 - **Download client or arr app unreachable:** cards show "Download client unavailable" or
   "Radarr unavailable" as their state. The last known progress is greyed out. Admins are
   alerted once per outage, not per poll.
-- **Seerr user not linked to a Jellyfin user:** the request appears under Others for everyone;
-  the requester alert goes to admins only.
+- **Seerr user not linked to a Jellyfin user:** the request appears under Others for admins
+  (and on the cards for everyone); the requester alert goes to admins only.
 - **Request declined or removed in Seerr, or title deleted in Radarr/Sonarr:** the card
   disappears and the placeholder is removed.
 - **Release found for a title marked "waiting for release" before the retry date:** it moves
@@ -369,7 +375,7 @@ The maintainer is careful with everything that leaves the setup; these are requi
 ## Assumptions (not confirmed by the maintainer)
 
 - "Mark as waiting for release" is admin-only.
-- Downloads without a Seerr request appear under Others. Their ready alert goes to admins only,
+- Downloads without a Seerr request appear under Others for admins. Their ready alert goes to admins only,
   since there is no requester.
 - Home row: the user's own titles first. Clicking a poster opens the Downloads page at that
   card.
@@ -417,11 +423,11 @@ Each has a fallback, so v1 does not block on it. All must be checked early in pl
 
 **Downloads page**
 - [ ] A signed-in non-admin user sees "Downloads" in the sidebar, with Active, Requested,
-      Waiting for release and Ready tabs and a Mine / Others switch. Their own requests are
-      under Mine, shown first.
-- [ ] Others shows no requester names to a non-admin user; the same view as admin shows them.
-      The server response for the non-admin contains no requester names, release names or
-      file paths.
+      Waiting for release and Ready tabs, listing only their own requests. An admin sees the
+      same tabs with a Mine / Others switch, own requests first.
+- [ ] Every user sees every title on the poster bars and the home row. A non-admin sees no
+      requester names there; the admin's Others view shows them. The server response for the
+      non-admin contains no requester names, release names or file paths.
 - [ ] A season card shows "N of M episodes done" and at most two states, the majority state
       first. No "missing" state appears anywhere.
 - [ ] A finished item is on Ready with a working Play button, and gone after 24 hours.
