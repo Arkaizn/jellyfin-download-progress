@@ -185,8 +185,8 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     }
 
     /// <summary>
-    /// Before uninstalling (spec: documented cleanup): takes the placeholder folders out of every library, so no new
-    /// placeholder is written, then deletes every placeholder whose marker verifies. Folders with files the plugin
+    /// Before uninstalling (spec: documented cleanup): deletes every placeholder whose marker verifies, then takes
+    /// the placeholder folders out of every library, so no new placeholder is written. Folders with files the plugin
     /// did not write stay and are reported. "Add placeholder folder" in the settings turns placeholders on again.
     /// </summary>
     /// <param name="cancellationToken">Cancellation.</param>
@@ -199,17 +199,8 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
             return (0, 0, []);
         }
 
-        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-        var paths = 0;
-        foreach (var v in _library.GetVirtualFolders())
-        {
-            foreach (var location in v.Locations.Where(l => LibraryIndex.IsUnder(l, full)).ToList())
-            {
-                _library.RemoveMediaPath(v.Name, location);
-                paths++;
-            }
-        }
-
+        // Placeholders first, while their paths still belong to the libraries, so the targeted refreshes drop
+        // their items; the memory keeps their paths meanwhile, so none is written again.
         var removed = 0;
         var left = new List<string>();
         if (Directory.Exists(root))
@@ -228,9 +219,26 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
                 }
                 else
                 {
-                    left.Add(folder);
+                    left.Add(folder); // its own files are gone: refresh it so its item leaves Jellyfin too
+                    await _refresh.RefreshAsync(folder, cancellationToken).ConfigureAwait(false);
                 }
             }
+        }
+
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        var paths = 0;
+        foreach (var v in _library.GetVirtualFolders())
+        {
+            foreach (var location in v.Locations.Where(l => LibraryIndex.IsUnder(l, full)).ToList())
+            {
+                _library.RemoveMediaPath(v.Name, location);
+                paths++;
+            }
+        }
+
+        if (paths > 0)
+        {
+            await _refresh.SyncLibraryPathsAsync(cancellationToken).ConfigureAwait(false);
         }
 
         _tracking.ForgetPlaceholders();

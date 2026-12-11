@@ -17,7 +17,8 @@
         [data-jdp-config] .jdp-status.jdp-bad::before { content: "\26A0  "; }
         [data-jdp-config] .jdp-service { margin-bottom: 1.5em; }
         [data-jdp-config] code.jdp-copy { user-select: all; word-break: break-all; }
-        [data-jdp-config] .jdp-overlap[hidden] { display: none; }
+        [data-jdp-config] .jdp-copy-button { margin: 0 0 0 .5em; padding: .2em .8em; font-size: .85em; }
+        [data-jdp-config] .jdp-overlap[hidden], [data-jdp-config] .jdp-leftovers[hidden] { display: none; }
         [data-jdp-config] .jdp-risk { border-left: 3px solid currentColor; padding-left: .8em; opacity: .85; }
     </style>
     <div data-role="content">
@@ -73,6 +74,7 @@
                     <button is="emby-button" type="button" class="raised button-submit jdp-save-mappings"><span>Save mappings</span></button>
                 </div>
                 <div class="jdp-status jdp-mappings-status" role="status"></div>
+                <div class="jdp-leftovers jdp-risk" hidden></div>
                 <h4>Placeholder folders</h4>
                 <div class="jdp-placeholder-libs"></div>
                 <div class="jdp-status jdp-placeholder-status" role="status"></div>
@@ -129,7 +131,7 @@
                     A call never changes anything by itself: the plugin only re-checks the real state.
                 </p>
                 <div class="jdp-webhook-urls"></div>
-                <p>Secret: <code class="jdp-copy jdp-inbound-secret"></code></p>
+                <p class="jdp-secret-line">Secret: <code class="jdp-copy jdp-inbound-secret"></code></p>
                 <button is="emby-button" type="button" class="raised jdp-regenerate"><span>Generate a new secret</span></button>
                 <div class="jdp-status jdp-inbound-status" role="status"></div>
             </div>
@@ -269,6 +271,27 @@
                 });
             }
 
+            // Copies the text of a code element; without the clipboard API (plain HTTP) it selects it for Ctrl+C.
+            function copyButton(code) {
+                var b = el('button', { is: 'emby-button', type: 'button', 'class': 'raised jdp-copy-button' }, 'Copy');
+                b.addEventListener('click', function () {
+                    var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); };
+                    var select = function () {
+                        var range = document.createRange();
+                        range.selectNodeContents(code);
+                        window.getSelection().removeAllRanges();
+                        window.getSelection().addRange(range);
+                        b.textContent = 'Selected: press Ctrl+C';
+                    };
+                    if (navigator.clipboard && window.isSecureContext) {
+                        navigator.clipboard.writeText(code.textContent).then(done, select);
+                    } else {
+                        select();
+                    }
+                });
+                return b;
+            }
+
             function fillWebhooks() {
                 var host = q('.jdp-webhook-urls');
                 host.replaceChildren();
@@ -276,10 +299,17 @@
                 ['Seerr', 'Radarr', 'Sonarr'].forEach(function (app) {
                     var p = el('p');
                     p.appendChild(document.createTextNode(app + ': '));
-                    p.appendChild(el('code', { 'class': 'jdp-copy' }, root + app));
+                    var code = el('code', { 'class': 'jdp-copy' }, root + app);
+                    p.appendChild(code);
+                    p.appendChild(document.createTextNode(' '));
+                    p.appendChild(copyButton(code));
                     host.appendChild(p);
                 });
-                q('.jdp-inbound-secret').textContent = settings.InboundWebhookSecret;
+                var secret = q('.jdp-inbound-secret');
+                secret.textContent = settings.InboundWebhookSecret;
+                var line = q('.jdp-secret-line');
+                line.querySelectorAll('.jdp-copy-button').forEach(function (b) { b.remove(); });
+                line.appendChild(copyButton(secret));
             }
 
             function fillAlerts() {
@@ -465,7 +495,26 @@
                 });
             }
 
+            function fillLeftovers() {
+                ApiClient.getJSON(ApiClient.getUrl(base + 'Placeholders/Problems')).then(function (list) {
+                    var box = q('.jdp-leftovers');
+                    box.replaceChildren();
+                    box.hidden = list.length === 0;
+                    if (list.length === 0) { return; }
+                    box.appendChild(el('p', {}, 'These placeholder folders were left in place because they hold files this plugin did not write. Check the files, then delete the folders yourself:'));
+                    var ul = el('ul');
+                    list.forEach(function (p) {
+                        var li = el('li');
+                        li.appendChild(el('code', {}, p.Folder));
+                        li.appendChild(document.createTextNode(': ' + p.Files.join(', ')));
+                        ul.appendChild(li);
+                    });
+                    box.appendChild(ul);
+                }, function () { q('.jdp-leftovers').hidden = true; });
+            }
+
             function fillLibraries() {
+                fillLeftovers();
                 mappings = (settings.LibraryMappings || []).map(function (m) { return Object.assign({}, m); });
                 return Promise.all([
                     ApiClient.getJSON(ApiClient.getUrl(base + 'Libraries')),

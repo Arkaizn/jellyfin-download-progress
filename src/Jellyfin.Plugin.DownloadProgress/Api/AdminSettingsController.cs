@@ -164,6 +164,18 @@ public class AdminSettingsController : ControllerBase
 
     private BadRequestObjectResult Error(string message) => BadRequest(new { errors = new List<string> { message } });
 
+    /// <summary>Placeholder folders left in place because they hold files the plugin did not write.</summary>
+    /// <param name="manager">Placeholder manager.</param>
+    /// <returns>Folder and the unknown file names.</returns>
+    [HttpGet("Placeholders/Problems")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "MVC actions are instance members.")]
+    public ActionResult<object> GetPlaceholderProblems([FromServices] PlaceholderManager manager)
+    {
+        ArgumentNullException.ThrowIfNull(manager);
+        return manager.Problems.OrderBy(p => p.Key, StringComparer.Ordinal)
+            .Select(p => new { Folder = p.Key, Files = p.Value.Select(Path.GetFileName).ToList() }).ToList();
+    }
+
     /// <summary>Before uninstalling: takes the placeholder folders out of the libraries and deletes the placeholders.</summary>
     /// <param name="manager">Placeholder manager.</param>
     /// <param name="cancellationToken">Cancellation.</param>

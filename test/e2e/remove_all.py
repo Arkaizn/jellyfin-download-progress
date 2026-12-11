@@ -1,14 +1,17 @@
 """Cleanup before uninstalling (spec: plugin uninstalled or disabled), live on the TEST stack.
 
-  1. A placeholder exists (approved request without a release), and a foreign file sits in a second placeholder.
-  2. Admin presses "Remove all placeholders": the placeholder folders leave every library, the plugin's placeholders
-     are deleted on disk and from Jellyfin, the folder with the foreign file stays and is named.
+  1. A placeholder exists (approved request without a release) and someone put a file of their own into it; a
+     second folder carries a forged marker.
+  2. Admin presses "Remove all placeholders": the placeholder folders leave every library, the plugin's own files
+     are deleted and the item leaves Jellyfin; the foreign file stays, its folder is named in the answer and in
+     the admin problem list; the forged folder is not touched.
   3. No placeholder comes back while the folders are out of the libraries; "Add placeholder folder" restores them.
 
 Usage: python3 -I test/e2e/remove_all.py
 """
 from __future__ import annotations
 
+import shutil
 import sys
 import time
 import urllib.parse
@@ -52,10 +55,11 @@ def main() -> int:
                     "placeholder", timeout=90, interval=1)
     item = card["BarItemIds"][0]
     folder = next(p for p in (PH / "movies").iterdir() if p.name.startswith("Caminandes"))
-    foreign_dir = PH / "movies" / "Someone Else (2001)"
-    foreign_dir.mkdir(exist_ok=True)
-    (foreign_dir / ".jdp-placeholder").write_text("not a real marker")
-    (foreign_dir / "keep-me.txt").write_text("a file the plugin did not write")
+    (folder / "keep-me.txt").write_text("a file the plugin did not write")
+    forged = PH / "movies" / "Someone Else (2001)"
+    forged.mkdir(exist_ok=True)
+    (forged / ".jdp-placeholder").write_text("not a real marker")
+    (forged / "film.mkv").write_text("a real film")
     before = placeholder_paths()
     with_folder = [l["Name"] for l in libraries() if l["HasPlaceholderFolder"]]
     check(len(before) >= 2, f"placeholder folders in {len(before)} libraries before")
@@ -63,8 +67,13 @@ def main() -> int:
     res = jf.post("/DownloadProgress/Admin/Placeholders/RemoveAll")
     print(f"   {res}")
     check(placeholder_paths() == [], "no library has a placeholder folder any more")
-    check(not folder.exists(), "the plugin's placeholder is deleted on disk")
-    check((foreign_dir / "keep-me.txt").exists(), "a folder with a foreign file stays")
+    left = sorted(x.name for x in folder.iterdir()) if folder.exists() else []
+    check(left == [".jdp-placeholder", "keep-me.txt"], f"only the foreign file and the marker are left: {left}")
+    check(any(f.endswith(folder.name) for f in res["Left"]), "the answer names that folder")
+    problems = jf.get("/DownloadProgress/Admin/Placeholders/Problems")
+    check(any(p["Folder"].endswith(folder.name) and p["Files"] == ["keep-me.txt"] for p in problems),
+          f"admins see it in the problem list: {problems}")
+    check(sorted(x.name for x in forged.iterdir()) == [".jdp-placeholder", "film.mkv"], "the forged folder is untouched")
     try:
         jf.get(f"/Items/{item}")
         gone = False
@@ -72,14 +81,13 @@ def main() -> int:
         gone = True
     check(gone, "the placeholder item is gone from Jellyfin")
     time.sleep(15)
-    check(not any(p.name.startswith("Caminandes") for p in (PH / "movies").iterdir()), "no placeholder comes back")
+    check(sorted(x.name for x in folder.iterdir()) == [".jdp-placeholder", "keep-me.txt"], "no placeholder comes back")
 
     for lib in with_folder:
         jf.post(f"/DownloadProgress/Admin/Libraries/{urllib.parse.quote(lib)}/AddPlaceholderFolder")
     check(len(placeholder_paths()) == len(before), "Add placeholder folder brings them all back")
-    (foreign_dir / "keep-me.txt").unlink()
-    (foreign_dir / ".jdp-placeholder").unlink()
-    foreign_dir.rmdir()
+    shutil.rmtree(folder)
+    shutil.rmtree(forged)
     forget()
     print("PASS" if not failures else f"{len(failures)} FAILED")
     return 1 if failures else 0
