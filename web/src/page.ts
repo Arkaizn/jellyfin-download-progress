@@ -151,7 +151,7 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
   }
 
   const bulk = s.IsAdmin ? bulkMenu(s, view, redraw) : null;
-  root.append(s.IsAdmin ? h('div', { class: 'jdp-toolbar' }, tabs, h('div', { class: 'jdp-toolbar-end' }, scope, bulk)) : h('div', { class: 'jdp-toolbar' }, tabs));
+  root.append(s.IsAdmin ? h('div', { class: 'jdp-toolbar' }, tabs, h('div', { class: 'jdp-toolbar-end' }, scope, bulk, settingsLink())) : h('div', { class: 'jdp-toolbar' }, tabs));
   const bulkNote = view.notes.get(BULK);
   if (bulkNote) root.append(h('p', { class: `jdp-result ${bulkNote.ok ? 'jdp-ok' : 'jdp-fail'}`, text: bulkNote.text, attrs: { role: 'status' } }));
 
@@ -179,6 +179,15 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
 }
 
 const BULK = '__bulk';
+
+/** Admins only: the plugin's settings page in one click. */
+export const SETTINGS_HREF = '#/configurationpage?name=Download%20Progress';
+export function settingsLink(): HTMLElement {
+  return h('a', {
+    class: 'emby-button button-flat jdp-more-toggle jdp-settings-link',
+    attrs: { href: SETTINGS_HREF, title: 'Download Progress settings', 'aria-label': 'Download Progress settings' },
+  }, icon('settings'));
+}
 
 /** Bulk counts as the server will pick them (all users' cards, not only the shown scope). */
 export function bulkCounts(items: Card[], tab: TabId): { search: number; approve: number } {

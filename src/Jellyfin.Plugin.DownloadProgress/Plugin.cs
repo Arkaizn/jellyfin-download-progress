@@ -77,6 +77,10 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
                     CultureInfo.InvariantCulture,
                     "{0}.Configuration.configPage.html",
                     GetType().Namespace),
+
+                // also listed in the admin dashboard's menu, so the settings are one click away
+                EnableInMainMenu = true,
+                MenuIcon = "download",
             },
         ];
     }

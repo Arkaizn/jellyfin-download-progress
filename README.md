@@ -69,7 +69,8 @@ The [quick start](#quick-start) installs from the plugin catalog. To build and i
 
 ## Set up
 
-Open *Dashboard › Plugins › Download Progress*.
+Open the settings with *Download Progress* in the admin dashboard's menu (under Plugins), or with the gear on the
+Downloads page (admins only).
 
 1. **Connections.** For each service enter the URL as the Jellyfin server reaches it (for example
    `http://radarr:7878`) and its API key, or the user name and password for qBittorrent. Press *Save*, then
