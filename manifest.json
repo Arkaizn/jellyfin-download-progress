@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.2.1.0",
+        "changelog": "\"Not searching\" cards (not in Radarr/Sonarr, or not monitored there): a Remove request button that deletes only the Seerr request, and an Open in Jellyfin link when the title is already there. The \"On its way\" home row leaves them out unless the new setting shows them.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Arkaizn/jellyfin-download-progress/releases/download/v0.2.1.0/download-progress_0.2.1.0.zip",
+        "checksum": "794887234692be27b028b51562ff5bd0",
+        "timestamp": "2026-12-11T17:19:18Z"
+      },
+      {
         "version": "0.2.0.0",
         "changelog": "Not found tab for released titles searched for 30 days without a release (keep waiting 3, 6 or 12 months, or remove the request without deleting files). Open in Radarr/Sonarr from cards and from Jellyfin's item menu, with optional link addresses. Normal users only see titles of libraries they can open. Settings in one click from the dashboard menu and the Downloads page.",
         "targetAbi": "12.4.0.0",
