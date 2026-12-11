@@ -15,9 +15,10 @@ public sealed class ReconcileOptions
     /// <summary>Gets or sets how long after the import Jellyfin may take before admins are told.</summary>
     public TimeSpan JellyfinTimeout { get; set; } = TimeSpan.FromMinutes(10);
 
-    /// <summary>Gets or sets items removed lately (key → when), kept by the caller between reconciles: the arr
-    /// history still lists their grabs for a while and must not bring them back.</summary>
-    public IDictionary<string, DateTimeOffset> RecentlyRemoved { get; set; } = new Dictionary<string, DateTimeOffset>();
+    /// <summary>Gets or sets items removed lately, kept by the caller between reconciles: when, and the latest grab
+    /// they knew. The arr history still lists that grab for a while and must not bring them back; a newer grab
+    /// does, even in the same second.</summary>
+    public IDictionary<string, RemovedItem> RecentlyRemoved { get; set; } = new Dictionary<string, RemovedItem>();
 
     /// <summary>Gets or sets the unpack estimate: size and time spent so far → time left, or null without history.</summary>
     public Func<long, TimeSpan, TimeSpan?>? UnpackEstimate { get; set; }
@@ -100,7 +101,7 @@ public static class Reconciler
             }
         }
 
-        foreach (var gone in options.RecentlyRemoved.Where(x => s.Now - x.Value > RemovedGrace).Select(x => x.Key).ToList())
+        foreach (var gone in options.RecentlyRemoved.Where(x => s.Now - x.Value.RemovedAt > RemovedGrace).Select(x => x.Key).ToList())
         {
             options.RecentlyRemoved.Remove(gone);
         }
@@ -114,8 +115,8 @@ public static class Reconciler
             }
 
             // A followed item keeps its card through the gap between leaving the queue and the import (a fast
-            // download is in neither for a moment). A removed one comes back only for a grab after its removal.
-            if (!memory.ContainsKey(key) && options.RecentlyRemoved.TryGetValue(key, out var removedAt) && grabbedAt <= removedAt)
+            // download is in neither for a moment). A removed one comes back only for a grab newer than it knew.
+            if (!memory.ContainsKey(key) && options.RecentlyRemoved.TryGetValue(key, out var tomb) && grabbedAt <= tomb.LastGrab)
             {
                 continue;
             }
@@ -152,7 +153,7 @@ public static class Reconciler
                 {
                     memory.Remove(d.Key);
                     removed.Add(mem);
-                    options.RecentlyRemoved[d.Key] = s.Now;
+                    options.RecentlyRemoved[d.Key] = new RemovedItem(s.Now, s.RecentGrabs.TryGetValue(d.Key, out var last) ? last : s.Now);
                 }
 
                 continue;
@@ -771,3 +772,8 @@ public static class Reconciler
         public bool FromMemoryOnly { get; set; }
     }
 }
+
+/// <summary>An item the reconciler stopped following: when, and the latest arr grab it knew then.</summary>
+/// <param name="RemovedAt">When it was removed.</param>
+/// <param name="LastGrab">Its latest grab in the arr history; the removal time when the read listed none.</param>
+public sealed record RemovedItem(DateTimeOffset RemovedAt, DateTimeOffset LastGrab);

@@ -333,6 +333,24 @@ public class ReconcilerTests
     }
 
     [Fact]
+    public void Deleted_and_grabbed_again_in_the_same_second_is_followed()
+    {
+        var s = Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie());
+        s.RecentGrabs = new Dictionary<string, DateTimeOffset> { [Key] = T0 };
+        Assert.Single(Run(s).Items);
+
+        // Deleted in Radarr and added again at once: the read that drops the old item already lists the old grab.
+        s = Snap(T0.AddSeconds(10));
+        s.RecentGrabs = new Dictionary<string, DateTimeOffset> { [Key] = T0 };
+        Assert.Empty(Run(s).Items);
+
+        // The new grab is older than the removal (same second, clocks of two apps) but newer than the old grab.
+        s = Snap(T0.AddSeconds(10.5), null, Movie());
+        s.RecentGrabs = new Dictionary<string, DateTimeOffset> { [Key] = T0.AddSeconds(9.9) };
+        Assert.Single(Run(s).Items);
+    }
+
+    [Fact]
     public void Queue_entries_without_a_root_folder_get_it_from_the_title_folder()
     {
         // Radarr's queue embeds the movie without rootFolderPath; only /api/v3/movie fills it in.

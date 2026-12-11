@@ -23,7 +23,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
 
     private readonly SnapshotGatherer _gatherer;
     private readonly UnpackEstimator? _unpack;
-    private readonly Dictionary<string, DateTimeOffset> _recentlyRemoved = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, RemovedItem> _recentlyRemoved = new(StringComparer.Ordinal);
     private readonly TrackingStore _store;
     private readonly ViewerRegistry _viewers;
     private readonly IConfigProvider _config;
