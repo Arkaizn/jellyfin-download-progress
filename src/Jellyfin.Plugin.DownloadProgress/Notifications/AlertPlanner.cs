@@ -64,7 +64,31 @@ public static class AlertPlanner
             }
         }
 
-        return alerts;
+        return Outages(alerts);
+    }
+
+    // An unreachable service puts every card on it into "needs attention": admins hear about the service once.
+    private static List<Alert> Outages(List<Alert> alerts)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<Alert>();
+        foreach (var a in alerts)
+        {
+            if (a.Kind == AlertKind.Attention && a.Reason is AttentionReason.ClientUnavailable or AttentionReason.ArrUnavailable)
+            {
+                var service = string.IsNullOrEmpty(a.Service) ? "A service" : a.Service;
+                if (seen.Add(service))
+                {
+                    result.Add(a with { Key = "service:" + service, Title = service, Year = null, SeasonNumber = null, PosterUrl = null, Requesters = [] });
+                }
+
+                continue;
+            }
+
+            result.Add(a);
+        }
+
+        return result;
     }
 
     private static void Attention(TrackedItem item, ItemMemory mem, DateTimeOffset now, List<Alert> alerts)
@@ -112,5 +136,8 @@ public static class AlertPlanner
         i.JellyfinItemId,
         i.Requesters.ToList(),
         i.Attention,
-        []);
+        [])
+    {
+        Service = i.Attention is AttentionReason.ClientUnavailable or AttentionReason.ArrUnavailable ? i.AttentionDetail : null,
+    };
 }

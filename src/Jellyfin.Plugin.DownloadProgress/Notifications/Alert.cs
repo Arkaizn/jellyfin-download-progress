@@ -41,6 +41,9 @@ public sealed record Alert(
     AttentionReason Reason,
     IReadOnlyList<int> Episodes)
 {
+    /// <summary>Gets the unreachable service, for outage alerts (internal: never sent as such).</summary>
+    public string? Service { get; init; }
+
     /// <summary>Gets the title with year or season, for messages.</summary>
     public string Name => SeasonNumber is { } s
         ? $"{Title}, season {s}"

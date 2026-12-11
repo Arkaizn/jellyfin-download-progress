@@ -110,6 +110,21 @@ public class AlertPlannerTests
     }
 
     [Fact]
+    public void An_outage_alerts_once_per_service_not_per_card()
+    {
+        var items = Enumerable.Range(1, 3).Select(n =>
+        {
+            var key = $"movie:{n}";
+            _memory[key] = new ItemMemory { Key = key, AlertsInitialized = true };
+            return new TrackedItem { Key = key, IsMovie = true, Title = $"Film {n}", Step = Step.Downloading, Attention = AttentionReason.ClientUnavailable, AttentionDetail = "SABnzbd" };
+        }).ToList();
+        var a = Assert.Single(AlertPlanner.Plan(items, _memory, T0));
+        Assert.Equal("SABnzbd", a.Name);
+        Assert.Equal("needs attention: download client unreachable", a.State);
+        Assert.Empty(AlertPlanner.Plan(items, _memory, T0.AddMinutes(1)));
+    }
+
+    [Fact]
     public void Items_without_memory_are_skipped()
     {
         var item = Film(Step.PendingApproval);
