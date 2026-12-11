@@ -227,3 +227,20 @@ public sealed class SonarrEpisode
     /// <summary>Gets or sets whether it is monitored.</summary>
     public bool Monitored { get; set; }
 }
+
+/// <summary>A Radarr/Sonarr root folder.</summary>
+public sealed class ArrRootFolder
+{
+    /// <summary>Gets or sets the path as the arr app sees it.</summary>
+    public string Path { get; set; } = string.Empty;
+}
+
+/// <summary>A Radarr/Sonarr quality profile.</summary>
+public sealed class ArrQualityProfile
+{
+    /// <summary>Gets or sets the id.</summary>
+    public int Id { get; set; }
+
+    /// <summary>Gets or sets the name.</summary>
+    public string Name { get; set; } = string.Empty;
+}

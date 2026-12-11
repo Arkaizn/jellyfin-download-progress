@@ -64,6 +64,41 @@ public class AdminSettingsController : ControllerBase
         };
     }
 
+    /// <summary>Root folders and quality profiles of Radarr and Sonarr, for the library mapping (null when unreachable).</summary>
+    /// <param name="api">Service API.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Per app: root folders and quality profiles.</returns>
+    [HttpGet("ArrFolders")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "MVC actions are instance members.")]
+    public async Task<ActionResult<object>> GetArrFolders([FromServices] IServiceApi api, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+        async Task<object?> Read(ServiceKind kind)
+        {
+            if (!api.IsConfigured(kind))
+            {
+                return null;
+            }
+
+            try
+            {
+                var folders = await api.GetAsync<List<Clients.Models.ArrRootFolder>>(kind, "/api/v3/rootfolder", null, cancellationToken).ConfigureAwait(false);
+                var profiles = await api.GetAsync<List<Clients.Models.ArrQualityProfile>>(kind, "/api/v3/qualityprofile", null, cancellationToken).ConfigureAwait(false);
+                return new
+                {
+                    RootFolders = folders.Select(f => Path.TrimEndingDirectorySeparator(f.Path)).ToList(),
+                    Profiles = profiles.Select(p => new { p.Id, p.Name }).ToList(),
+                };
+            }
+            catch (ServiceException)
+            {
+                return null;
+            }
+        }
+
+        return new { Radarr = await Read(ServiceKind.Radarr).ConfigureAwait(false), Sonarr = await Read(ServiceKind.Sonarr).ConfigureAwait(false) };
+    }
+
     /// <summary>Adds the plugin's placeholder folder for one library to that library (the one-click step).</summary>
     /// <param name="name">Library name, as listed.</param>
     /// <param name="library">Library manager.</param>

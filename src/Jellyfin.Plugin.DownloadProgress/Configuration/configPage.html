@@ -10,6 +10,8 @@
         [data-jdp-config] .jdp-row { display: flex; gap: .75em; align-items: flex-end; flex-wrap: wrap; }
         [data-jdp-config] .jdp-row > .inputContainer { flex: 1 1 18em; margin-bottom: 0; }
         [data-jdp-config] .jdp-row > button { margin: 0 0 .2em 0; }
+        [data-jdp-config] .jdp-row > .jdp-select { flex: 1 1 10em; margin-bottom: 0; }
+        [data-jdp-config] .jdp-mapping { padding: .5em 0; border-bottom: 1px solid rgba(128,128,128,.25); }
         [data-jdp-config] .jdp-status { opacity: .75; font-size: .9em; margin: .3em 0 1.2em; min-height: 1.2em; }
         [data-jdp-config] .jdp-status.jdp-ok::before { content: "\2713  "; }
         [data-jdp-config] .jdp-status.jdp-bad::before { content: "\26A0  "; }
@@ -56,6 +58,25 @@
                 <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
                 <div class="jdp-status jdp-general-status" role="status"></div>
             </form>
+
+            <div class="verticalSection jdp-libraries">
+                <h3 class="sectionTitle">Libraries</h3>
+                <p class="fieldDescription">
+                    Tell the plugin which Jellyfin library each Radarr/Sonarr root folder belongs to, and where Jellyfin sees
+                    that folder. A quality profile is optional: use it when one root folder feeds two libraries
+                    (for example anime). Placeholders appear only in libraries that have their placeholder folder;
+                    nothing in Jellyfin's library setup changes until you press "Add placeholder folder".
+                </p>
+                <div class="jdp-mappings"></div>
+                <div class="jdp-row">
+                    <button is="emby-button" type="button" class="raised jdp-add-mapping"><span>Add mapping</span></button>
+                    <button is="emby-button" type="button" class="raised button-submit jdp-save-mappings"><span>Save mappings</span></button>
+                </div>
+                <div class="jdp-status jdp-mappings-status" role="status"></div>
+                <h4>Placeholder folders</h4>
+                <div class="jdp-placeholder-libs"></div>
+                <div class="jdp-status jdp-placeholder-status" role="status"></div>
+            </div>
 
             <div class="verticalSection jdp-alerts">
                 <h3 class="sectionTitle">Alerts to a chat or phone</h3>
@@ -331,6 +352,148 @@
                 }, function () { alertStatus(false, 'Sending failed.'); });
             });
 
+            var mappings = [];
+            var libraries = [];
+            var arrFolders = { Radarr: null, Sonarr: null };
+
+            function select(options, value, label) {
+                var wrap = el('div', { 'class': 'selectContainer jdp-select' });
+                wrap.appendChild(el('label', { 'class': 'selectLabel' }, label));
+                var sel = el('select', { 'class': 'emby-select-withcolor emby-select', 'aria-label': label });
+                options.forEach(function (o) {
+                    var opt = el('option', { value: o[0] }, o[1]);
+                    if (o[0] === value) { opt.setAttribute('selected', 'selected'); }
+                    sel.appendChild(opt);
+                });
+                sel.value = value;
+                wrap.appendChild(sel);
+                return { wrap: wrap, input: sel };
+            }
+
+            function withCurrent(list, value) {
+                return value && list.indexOf(value) < 0 ? [value].concat(list) : list;
+            }
+
+            function guessPath(m) {
+                var lib = libraries.filter(function (l) { return l.Name === m.LibraryName; })[0];
+                if (!lib) { return; }
+                var real = lib.Locations.filter(function (l) { return l !== lib.PlaceholderFolder; });
+                if (real.indexOf(m.JellyfinPath) >= 0) { return; }
+                var base = (m.RootFolder || '').split('/').pop();
+                m.JellyfinPath = real.filter(function (l) { return l.split('/').pop() === base; })[0] || real[0] || '';
+            }
+
+            function renderMappings() {
+                var host = q('.jdp-mappings');
+                host.replaceChildren();
+                if (mappings.length === 0) {
+                    host.appendChild(el('p', { 'class': 'fieldDescription' }, 'No mappings yet: without one, cards still work but no placeholders are made.'));
+                }
+                mappings.forEach(function (m, i) {
+                    var row = el('div', { 'class': 'jdp-row jdp-mapping' });
+                    var app = m.Source === 'sonarr' ? arrFolders.Sonarr : arrFolders.Radarr;
+                    var src = select([['radarr', 'Radarr'], ['sonarr', 'Sonarr']], m.Source, 'App');
+                    src.input.addEventListener('change', function () { m.Source = src.input.value; m.RootFolder = ''; m.QualityProfileId = null; renderMappings(); });
+                    row.appendChild(src.wrap);
+                    var root;
+                    if (app) {
+                        var folders = withCurrent(app.RootFolders, m.RootFolder);
+                        if (!m.RootFolder && folders.length > 0) { m.RootFolder = folders[0]; }
+                        root = select(folders.map(function (f) { return [f, f]; }), m.RootFolder, 'Root folder');
+                        root.input.addEventListener('change', function () { m.RootFolder = root.input.value; guessPath(m); renderMappings(); });
+                    } else {
+                        root = input('RootFolder' + i, 'Root folder (app not reachable)', 'text', m.RootFolder);
+                        root.input.addEventListener('change', function () { m.RootFolder = root.input.value.trim(); });
+                    }
+                    row.appendChild(root.wrap);
+                    var profiles = [['', 'Any quality profile']].concat((app ? app.Profiles : []).map(function (p) { return [String(p.Id), p.Name]; }));
+                    var current = m.QualityProfileId == null ? '' : String(m.QualityProfileId);
+                    if (profiles.every(function (p) { return p[0] !== current; })) { profiles.push([current, 'Profile ' + current]); }
+                    var prof = select(profiles, current, 'Quality profile');
+                    prof.input.addEventListener('change', function () { m.QualityProfileId = prof.input.value === '' ? null : parseInt(prof.input.value, 10); });
+                    row.appendChild(prof.wrap);
+                    var names = withCurrent(libraries.map(function (l) { return l.Name; }), m.LibraryName);
+                    if (!m.LibraryName && names.length > 0) { m.LibraryName = names[0]; guessPath(m); }
+                    var lib = select(names.map(function (n) { return [n, n]; }), m.LibraryName, 'Jellyfin library');
+                    lib.input.addEventListener('change', function () { m.LibraryName = lib.input.value; m.JellyfinPath = ''; guessPath(m); renderMappings(); });
+                    row.appendChild(lib.wrap);
+                    var info = libraries.filter(function (l) { return l.Name === m.LibraryName; })[0];
+                    var paths = withCurrent(info ? info.Locations.filter(function (l) { return l !== info.PlaceholderFolder; }) : [], m.JellyfinPath);
+                    var path = select(paths.map(function (x) { return [x, x]; }), m.JellyfinPath, 'Same folder in Jellyfin');
+                    path.input.addEventListener('change', function () { m.JellyfinPath = path.input.value; });
+                    row.appendChild(path.wrap);
+                    var remove = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }, 'Remove');
+                    remove.addEventListener('click', function () { mappings.splice(i, 1); renderMappings(); });
+                    row.appendChild(remove);
+                    host.appendChild(row);
+                });
+                renderPlaceholderLibs();
+            }
+
+            function renderPlaceholderLibs() {
+                var host = q('.jdp-placeholder-libs');
+                host.replaceChildren();
+                var used = (settings.LibraryMappings || []).map(function (m) { return m.LibraryName; });
+                var shown = libraries.filter(function (l) { return used.indexOf(l.Name) >= 0; });
+                if (!settings.PlaceholderRoot) {
+                    host.appendChild(el('p', { 'class': 'fieldDescription' }, 'Set the placeholder folder under General first.'));
+                    return;
+                }
+                if (shown.length === 0) {
+                    host.appendChild(el('p', { 'class': 'fieldDescription' }, 'Save a mapping first; its libraries are listed here.'));
+                }
+                shown.forEach(function (l) {
+                    var row = el('div', { 'class': 'jdp-row' });
+                    row.appendChild(el('span', {}, l.Name + ': '));
+                    if (l.HasPlaceholderFolder) {
+                        row.appendChild(el('span', {}, 'placeholder folder added'));
+                    } else {
+                        var add = el('button', { is: 'emby-button', type: 'button', 'class': 'raised' }, 'Add placeholder folder');
+                        add.addEventListener('click', function () {
+                            setStatus(q('.jdp-placeholder-status'), null, 'Adding...');
+                            request('POST', 'Libraries/' + encodeURIComponent(l.Name) + '/AddPlaceholderFolder').then(function () {
+                                return fillLibraries();
+                            }).then(function () {
+                                setStatus(q('.jdp-placeholder-status'), true, 'Added to ' + l.Name + '.');
+                            }, function (err) {
+                                errorText(err).then(function (t) { setStatus(q('.jdp-placeholder-status'), false, t); });
+                            });
+                        });
+                        row.appendChild(add);
+                    }
+                    host.appendChild(row);
+                });
+            }
+
+            function fillLibraries() {
+                mappings = (settings.LibraryMappings || []).map(function (m) { return Object.assign({}, m); });
+                return Promise.all([
+                    ApiClient.getJSON(ApiClient.getUrl(base + 'Libraries')),
+                    ApiClient.getJSON(ApiClient.getUrl(base + 'ArrFolders')).then(null, function () { return { Radarr: null, Sonarr: null }; })
+                ]).then(function (r) {
+                    libraries = r[0].Libraries;
+                    arrFolders = r[1];
+                    renderMappings();
+                });
+            }
+
+            q('.jdp-add-mapping').addEventListener('click', function () {
+                var m = { Source: 'radarr', RootFolder: '', QualityProfileId: null, LibraryName: '', JellyfinPath: '' };
+                mappings.push(m);
+                renderMappings();
+            });
+
+            q('.jdp-save-mappings').addEventListener('click', function () {
+                var status = q('.jdp-mappings-status');
+                setStatus(status, null, 'Saving...');
+                request('POST', 'Settings', { LibraryMappings: mappings }).then(function (s) {
+                    settings = s;
+                    return fillLibraries();
+                }).then(function () { setStatus(status, true, 'Saved.'); }, function (err) {
+                    errorText(err).then(function (t) { setStatus(status, false, t); });
+                });
+            });
+
             function fillOverlaps() {
                 ApiClient.getJSON(ApiClient.getUrl(base + 'Overlaps')).then(function (list) {
                     var box = q('.jdp-overlap');
@@ -358,6 +521,7 @@
                     fillGeneral();
                     fillAlerts();
                     fillWebhooks();
+                    return fillLibraries();
                 });
             }
 

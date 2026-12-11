@@ -39,6 +39,10 @@ def main() -> int:
         check(status(anon, "POST", path, {"Endpoint": "https://fcm.googleapis.com/fcm/send/x"}) == 401, f"anonymous {path} -> 401")
     check(status(bob, "POST", "/DownloadProgress/Admin/Notifications/Test") == 403, "user test alert -> 403")
     check(status(anon, "POST", "/DownloadProgress/Admin/Notifications/Test") == 401, "anonymous test alert -> 401")
+    for method, path in (("GET", "/DownloadProgress/Admin/ArrFolders"), ("GET", "/DownloadProgress/Admin/Overlaps"),
+                         ("POST", "/DownloadProgress/Admin/Placeholders/RemoveAll")):
+        check(status(bob, method, path) == 403, f"user {path} -> 403")
+        check(status(anon, method, path) == 401, f"anonymous {path} -> 401")
     action = {"Key": "movie:1", "Action": "Remove"}
     check(status(bob, "POST", "/DownloadProgress/Admin/Items/Action", action) == 403, "user action -> 403")
     check(status(anon, "POST", "/DownloadProgress/Admin/Items/Action", action) == 401, "anonymous action -> 401")
