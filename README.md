@@ -4,11 +4,12 @@ A Jellyfin server plugin that shows where every requested film or show stands, i
 request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the import, up to "ready to watch".
 
 - A **Downloads** page in the sidebar with the tabs *On its way*, *Needs attention*, *Waiting* and *Ready*.
-  Your own requests come first, then everyone else's (other users see no names).
+  Users see their own requests there; admins see everyone's, with a Mine / Others switch.
 - A **placeholder** in the right library as soon as a released title is approved. It has the cover and a
   progress bar on the poster, and when played it shows a short "not ready yet" clip. The real file replaces it
   without a full library scan.
-- An **"On its way"** row on the home screen.
+- An **"On its way"** row on the home screen and progress bars on posters, for every user and every title
+  (other users see no names).
 - **"Ready to watch"** alerts as an in-app message, a web push and an optional Discord or other webhook.
 - **Admin actions** on the page: approve or decline, blocklist and search again, search again, pause or resume,
   remove, and "wait for a release" for 20 days, 1 month or 2 months.
