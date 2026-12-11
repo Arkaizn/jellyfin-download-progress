@@ -71,13 +71,7 @@ function cardSig(c: Card, view: View): string {
 
 /** Updates only the moving numbers of a card that is already on screen. */
 function patchCard(el: HTMLElement, c: Card): void {
-  const t = f.tone(c);
-  const fg = el.querySelector<HTMLElement>('.jdp-card-body > .jdp-bar .itemProgressBarForeground');
-  if (fg) {
-    const pct = Math.max(0, Math.min(100, (c.Step === 'Ready' ? 1 : c.Progress) * 100));
-    fg.style.width = `${pct.toFixed(1)}%`;
-    fg.parentElement?.setAttribute('aria-valuenow', pct.toFixed(0));
-  }
+  setBar(el.querySelector('.jdp-card-body > .jdp-bar'), c.Step === 'Ready' ? 1 : c.Progress);
   const note = el.querySelector('.jdp-card-note');
   const text = c.Tab === 'Waiting' ? null : f.timeNote(c);
   if (note && text) note.textContent = text;
@@ -89,7 +83,6 @@ function patchCard(el: HTMLElement, c: Card): void {
     const st = ep.querySelector('.jdp-ep-state');
     if (e && st) st.textContent = e.State === 'downloading' ? `downloading ${Math.floor(e.Progress * 100)} %` : e.State;
   }
-  void t;
 }
 
 function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: () => void): void {
@@ -242,6 +235,15 @@ function chain(c: Card): HTMLElement {
     ol.append(h('li', { class: `jdp-chain-${state}`, text: name, attrs: i === at ? { 'aria-current': 'step' } : {} }));
   });
   return ol;
+}
+
+/** Moves an existing bar instead of drawing a new one. */
+export function setBar(barEl: Element | null, progress: number): void {
+  const fg = barEl?.querySelector<HTMLElement>('.itemProgressBarForeground');
+  if (!barEl || !fg) return;
+  const pct = Math.max(0, Math.min(100, progress * 100));
+  fg.style.width = `${pct.toFixed(1)}%`;
+  barEl.setAttribute('aria-valuenow', pct.toFixed(0));
 }
 
 export function bar(progress: number, t: string): HTMLElement {

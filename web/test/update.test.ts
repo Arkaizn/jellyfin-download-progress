@@ -36,3 +36,29 @@ describe('live updates', () => {
     expect(root.querySelector('.jdp-step')!.textContent).toBe('Unpacking');
   });
 });
+
+describe('home row live updates', () => {
+  it('moves bars in place and rebuilds only when a step changes', async () => {
+    const store = await import('../src/store');
+    const row = await import('../src/homerow');
+    const home = document.createElement('div');
+    home.className = 'homePage';
+    const sections = document.createElement('div');
+    sections.className = 'sections';
+    home.append(sections);
+    document.body.append(home);
+    row.start();
+    const c = card({ Key: 'movie:9', Progress: 0.1 });
+    store.publish({ ...state([c]), Version: 10 });
+    const el = document.querySelector('.jdp-row-card');
+    expect(el).not.toBeNull();
+
+    store.publish({ ...state([{ ...c, Progress: 0.5 }]), Version: 11 });
+    expect(document.querySelector('.jdp-row-card')).toBe(el);
+    expect(el!.querySelector<HTMLElement>('.itemProgressBarForeground')!.style.width).toBe('50%');
+    expect(el!.querySelector('.jdp-row-step')!.textContent).toBe('Downloading 50 %');
+
+    store.publish({ ...state([{ ...c, Step: 'Importing', Progress: 1 }]), Version: 12 });
+    expect(document.querySelector('.jdp-row-card')).not.toBe(el);
+  });
+});

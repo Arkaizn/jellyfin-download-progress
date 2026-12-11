@@ -24,9 +24,36 @@ function ensureAppBar(): void {
   stack.append(link);
 }
 
+/** 12.x phone layout: the React drawer, mounted each time it opens. Copies its own Favorites row. */
+function ensureMuiDrawer(): void {
+  for (const list of Array.from(document.querySelectorAll<HTMLElement>('.MuiDrawer-root ul.MuiList-root'))) {
+    if (!list.querySelector('a[href="#/home"]') || list.querySelector(`.${NAV}`)) continue;
+    const sample = list.querySelector('a[href^="#/home?tab="]')?.closest('li') ?? list.lastElementChild;
+    if (!(sample instanceof HTMLElement)) continue;
+    const li = sample.cloneNode(true) as HTMLElement;
+    const a = li.querySelector('a');
+    if (!a) continue;
+    a.setAttribute('href', pageHref());
+    a.classList.add(NAV);
+    a.addEventListener('click', () => {
+      // the native entries close the drawer; do the same (MUI's modal closes on Escape)
+      // after this click has finished: MUI ignores an Escape sent from inside the click
+      const root = li.closest<HTMLElement>('.MuiDrawer-root');
+      const paper = root?.querySelector<HTMLElement>('.MuiDrawer-paper') ?? root;
+      window.setTimeout(() => paper?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })), 0);
+    });
+    const iconBox = li.querySelector('.MuiListItemIcon-root');
+    if (iconBox) iconBox.replaceChildren(icon('download'));
+    const text = li.querySelector('.MuiListItemText-primary') ?? li.querySelector('.MuiListItemText-root span');
+    if (text) text.replaceChildren('Downloads', h('span', { class: 'jdp-count', text: countText }));
+    list.append(li);
+  }
+}
+
 export function ensure(): void {
   if (!pluginPagesLoaded()) return;
   ensureAppBar();
+  ensureMuiDrawer();
   const drawer = document.querySelector<HTMLElement>('.mainDrawer-scrollContainer');
   if (!drawer || drawer.querySelector(`.${NAV}`)) return;
   const slot = drawer.querySelector('.customMenuOptions') ?? drawer.querySelector('.libraryMenuOptions');

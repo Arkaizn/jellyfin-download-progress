@@ -1,7 +1,7 @@
 // Progress bars on posters: every card in the page whose item belongs to a running download.
 import { h } from './dom';
 import * as f from './format';
-import { bar } from './page';
+import { bar, setBar } from './page';
 import * as store from './store';
 import type { Card, ItemsResponse } from './types';
 
@@ -31,8 +31,15 @@ export function decorate(root: ParentNode = document): void {
     if (!host) continue;
     let overlay = host.querySelector<HTMLElement>(`:scope > [${ATTR}]`);
     const label = f.posterLabel(c);
-    const key = `${c.Step}|${c.Attention ?? ''}|${c.Progress.toFixed(3)}`;
-    if (overlay?.dataset.state === key) continue;
+    const key = `${c.Step}|${c.Attention ?? ''}`;
+    if (overlay?.dataset.state === key) {
+      // same step: only the numbers move
+      setBar(overlay.querySelector('.jdp-bar'), c.Step === 'Ready' ? 1 : c.Progress);
+      const text = overlay.querySelector('.jdp-poster-label');
+      if (text && text.textContent !== label) text.textContent = label;
+      overlay.title = label;
+      continue;
+    }
     overlay?.remove();
     overlay = poster(c, label);
     overlay.setAttribute(ATTR, id);

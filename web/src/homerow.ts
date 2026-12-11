@@ -3,7 +3,7 @@ import * as api from './api';
 import { clear, h, icon } from './dom';
 import * as f from './format';
 import { pageHref } from './page';
-import { bar } from './page';
+import { bar, setBar } from './page';
 import * as store from './store';
 import type { Card } from './types';
 
@@ -54,12 +54,26 @@ function draw(): void {
     else host.prepend(row);
   }
 
-  const sig = s.Version.toString();
-  if (row.dataset.version === sig) return;
-  row.dataset.version = sig;
+  const cards = order(s.Items);
+  // Rebuild only when the set of cards or a step changes; progress just moves the bars,
+  // so the row keeps its scroll position and focus.
+  const sig = JSON.stringify(cards.map(c => [c.Key, c.Step, c.Attention ?? '', c.Tab, c.ItemId ?? '', c.PosterUrl ?? '']));
+  if (row.dataset.sig === sig) {
+    for (const c of cards) {
+      const el = Array.from(row.querySelectorAll<HTMLElement>('.jdp-row-card')).find(x => x.dataset.key === c.Key);
+      if (!el) continue;
+      setBar(el.querySelector('.jdp-bar'), c.Step === 'Ready' ? 1 : c.Progress);
+      const label = f.posterLabel(c);
+      const step = el.querySelector('.jdp-row-step > span');
+      if (step && step.textContent !== label) step.textContent = label;
+      el.querySelector('.jdp-row-link')?.setAttribute('aria-label', `${f.title(c)}: ${label}`);
+    }
+    return;
+  }
+  row.dataset.sig = sig;
   clear(row);
   const items = h('div', { class: 'jdp-row-items focuscontainer-x' });
-  for (const c of order(s.Items)) items.append(posterCard(c));
+  for (const c of cards) items.append(posterCard(c));
   row.append(
     h('div', { class: 'sectionTitleContainer sectionTitleContainer-cards padded-left' },
       h('a', { class: 'sectionTitle-link sectionTitleTextButton', attrs: { href: pageHref() } },

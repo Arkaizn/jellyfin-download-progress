@@ -22,6 +22,13 @@ for m in r.get("/api/v3/movie", params={"tmdbId": TMDB}):
 media = (s.get(f"/api/v1/movie/{TMDB}").get("mediaInfo") or {}).get("id")
 if media:
     s.delete(f"/api/v1/media/{media}")
+# SABnzbd keeps a job (and its finished articles) after Radarr forgets the film: start from zero.
+for slot in sab("queue")["queue"]["slots"]:
+    if "Tears.of.Steel" in slot["filename"]:
+        sab("queue", name="delete", value=slot["nzo_id"], del_files=1)
+for slot in sab("history")["history"]["slots"]:
+    if "Tears.of.Steel" in slot["name"]:
+        sab("history", name="delete", value=slot["nzo_id"], del_files=1)
 time.sleep(3)
 seerr_login(env["JF_USER1"], env["JF_USER1_PASS"]).post("/api/v1/request", {"mediaType": "movie", "mediaId": TMDB})
 
