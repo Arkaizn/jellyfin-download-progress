@@ -117,8 +117,11 @@ public sealed class TrackedItem
     /// <summary>Gets or sets when the plugin first saw it.</summary>
     public DateTimeOffset FirstSeen { get; set; }
 
+    /// <summary>Gets a value indicating whether Radarr/Sonarr will not search for it (a lasting setup state, not a live problem).</summary>
+    public bool NotSearched => Attention is AttentionReason.NotInArr or AttentionReason.NotMonitored;
+
     /// <summary>Gets the tab.</summary>
-    public Tab Tab => Attention != AttentionReason.None && Step < Step.Ready
+    public Tab Tab => Attention != AttentionReason.None && Step < Step.Ready && !NotSearched
         ? Tab.Active
         : Step switch
         {

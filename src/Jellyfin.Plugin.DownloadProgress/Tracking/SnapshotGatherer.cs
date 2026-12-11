@@ -24,6 +24,7 @@ public sealed class SnapshotGatherer
     private readonly Lock _lock = new();
     private readonly Dictionary<string, TitleInfo> _titles = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unavailable = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _arrRead = new(StringComparer.Ordinal);
 
     private List<SeerrRequest> _requests = [];
     private Dictionary<int, RadarrMovie> _movies = [];
@@ -161,6 +162,7 @@ public sealed class SnapshotGatherer
                 InJellyfin = _inJellyfin,
                 Titles = new Dictionary<string, TitleInfo>(_titles, StringComparer.Ordinal),
                 Unavailable = _unavailable.ToHashSet(StringComparer.Ordinal),
+                ArrRead = _arrRead.ToHashSet(StringComparer.Ordinal),
             };
         }
     }
@@ -244,6 +246,7 @@ public sealed class SnapshotGatherer
                 _radarrGrabs = grabs;
                 _radarrFailures = failures;
                 _radarrHistoryFrom = readAt;
+                _arrRead.Add(ServiceNames.Radarr);
             }
         }).ConfigureAwait(false);
     }
@@ -305,6 +308,7 @@ public sealed class SnapshotGatherer
                 _sonarrGrabs = grabs;
                 _sonarrFailures = failures;
                 _sonarrHistoryFrom = readAt;
+                _arrRead.Add(ServiceNames.Sonarr);
             }
         }).ConfigureAwait(false);
     }

@@ -86,6 +86,11 @@ public sealed class AdminActions
             return new ActionResult(false, "This card no longer exists.");
         }
 
+        if (item.NotSearched && action is AdminAction.SearchAgain or AdminAction.MarkWaiting)
+        {
+            return new ActionResult(false, "Radarr/Sonarr does not search for this title: fix it there first.");
+        }
+
         try
         {
             var result = action switch
@@ -124,7 +129,7 @@ public sealed class AdminActions
         return action switch
         {
             AdminAction.SearchAgain when tab is Tab.Requested or Tab.Waiting =>
-                items.Where(i => i.Tab == tab && i.Step is Step.Searching or Step.WaitingForRelease && i.ArrId is not null).ToList(),
+                items.Where(i => i.Tab == tab && i.Step is Step.Searching or Step.WaitingForRelease && i.ArrId is not null && !i.NotSearched).ToList(),
             AdminAction.Approve when tab == Tab.Requested =>
                 items.Where(i => i.Step == Step.PendingApproval && i.SeerrRequestIds.Count > 0).ToList(),
             _ => [],

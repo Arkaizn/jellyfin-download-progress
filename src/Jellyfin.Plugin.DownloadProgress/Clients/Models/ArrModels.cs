@@ -145,7 +145,7 @@ public sealed class RadarrMovie
     public bool IsAvailable { get; set; }
 
     /// <summary>Gets or sets whether it is monitored.</summary>
-    public bool Monitored { get; set; }
+    public bool Monitored { get; set; } = true;
 
     /// <summary>Gets or sets the root folder.</summary>
     public string? RootFolderPath { get; set; }
@@ -198,6 +198,22 @@ public sealed class SonarrSeries
 
     /// <summary>Gets or sets anime, daily or standard.</summary>
     public string? SeriesType { get; set; }
+
+    /// <summary>Gets or sets whether the series is monitored.</summary>
+    public bool Monitored { get; set; } = true;
+
+    /// <summary>Gets or sets the seasons Sonarr knows (empty when not read).</summary>
+    public IReadOnlyList<SonarrSeason> Seasons { get; set; } = [];
+}
+
+/// <summary>A season as Sonarr lists it on the series.</summary>
+public sealed class SonarrSeason
+{
+    /// <summary>Gets or sets the season number.</summary>
+    public int SeasonNumber { get; set; }
+
+    /// <summary>Gets or sets whether the season is monitored.</summary>
+    public bool Monitored { get; set; } = true;
 }
 
 /// <summary>A Sonarr episode.</summary>

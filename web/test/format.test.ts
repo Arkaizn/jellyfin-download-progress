@@ -46,6 +46,8 @@ describe('format', () => {
     expect(actionsFor(card({ Step: 'WaitingForRelease', Tab: 'Waiting', OnHold: true, Downloads: [] })).map(a => a.label)).toEqual(['Search now']);
     expect(actionsFor(card({ Step: 'Ready', Tab: 'Ready' }))).toEqual([]);
     expect(actionsFor(card({ Step: 'WaitingForJellyfin', Tab: 'Active', Downloads: [], Attention: 'NotInJellyfin' }))).toEqual([]);
+    expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }))).toEqual([]);
+    expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored' }))).toEqual([]);
     expect(actionsFor(card({ Step: 'Importing', Tab: 'Active', Downloads: [] })).map(a => a.action)).not.toContain('MarkWaiting');
   });
 

@@ -22,7 +22,14 @@ const ATTENTION: Record<string, string> = {
   ClientUnavailable: 'Download client not reachable',
   ArrUnavailable: 'Radarr or Sonarr not reachable',
   NotInJellyfin: 'Imported, not in Jellyfin yet',
+  NotInArr: 'Not searching: not in Radarr/Sonarr',
+  NotMonitored: 'Not searching: not monitored',
 };
+
+/** Radarr/Sonarr will not search for this card (it is not there, or not monitored). */
+export function notSearched(c: { Attention?: string | null }): boolean {
+  return c.Attention === 'NotInArr' || c.Attention === 'NotMonitored';
+}
 
 /** The chain shown on a card, in order. */
 export const CHAIN = ['Requested', 'Approved', 'Grabbed', 'Downloading', 'Unpacking', 'Importing', 'Ready'] as const;

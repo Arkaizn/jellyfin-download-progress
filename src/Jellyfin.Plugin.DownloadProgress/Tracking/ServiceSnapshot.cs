@@ -49,6 +49,9 @@ public sealed class ServiceSnapshot
 
     /// <summary>Gets or sets the services that did not answer this cycle.</summary>
     public ISet<string> Unavailable { get; set; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Gets or sets the arr apps read successfully at least once: only then does "not there" mean something.</summary>
+    public ISet<string> ArrRead { get; set; } = new HashSet<string>(StringComparer.Ordinal);
 }
 
 /// <summary>Display data for a title, from Seerr (TMDB) or the arr app.</summary>

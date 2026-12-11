@@ -85,6 +85,47 @@ public class ReconcilerTests
     }
 
     [Fact]
+    public void Approved_film_radarr_does_not_have_says_nothing_searches_once_radarr_was_read()
+    {
+        var s = Snap(T0, [Request(1, SeerrRequestStatus.Approved)]);
+        var item = One(s);
+        Assert.Equal(AttentionReason.None, item.Attention); // Radarr never read: no claim
+
+        s = Snap(T0.AddMinutes(5), [Request(1, SeerrRequestStatus.Approved)]);
+        s.ArrRead.Add(ServiceNames.Radarr);
+        Assert.Equal(AttentionReason.None, One(s).Attention); // Seerr may still be sending it
+
+        s = Snap(T0.AddHours(30), [Request(1, SeerrRequestStatus.Approved)]);
+        s.ArrRead.Add(ServiceNames.Radarr);
+        item = One(s);
+        Assert.Equal(AttentionReason.NotInArr, item.Attention); // replaces "no release found"
+        Assert.Equal(Step.Searching, item.Step);
+        Assert.Equal(Tab.Requested, item.Tab);
+        Assert.Contains("Radarr does not have", item.AttentionDetail, StringComparison.Ordinal);
+        var alerts = DownloadProgress.Notifications.AlertPlanner.Plan([item], _memory, s.Now);
+        Assert.DoesNotContain(alerts, a => a.Kind == DownloadProgress.Notifications.AlertKind.Attention); // a setup state, not a push
+
+        s = Snap(T0.AddHours(31), [Request(1, SeerrRequestStatus.Approved)], unavailable: ServiceNames.Radarr);
+        s.ArrRead.Add(ServiceNames.Radarr);
+        Assert.NotEqual(AttentionReason.NotInArr, One(s).Attention); // Radarr down: absence means nothing
+    }
+
+    [Fact]
+    public void Unmonitored_film_says_nothing_searches()
+    {
+        var movie = Movie();
+        movie.Monitored = false;
+        var s = Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie);
+        s.ArrRead.Add(ServiceNames.Radarr);
+        One(s);
+        s.Now = T0.AddHours(1);
+        var item = One(s);
+        Assert.Equal(AttentionReason.NotMonitored, item.Attention);
+        Assert.Equal(Tab.Requested, item.Tab);
+        Assert.Empty(AdminActions.BulkTargets([item], AdminAction.SearchAgain, Tab.Requested));
+    }
+
+    [Fact]
     public void Approved_but_not_released_waits_with_the_release_date()
     {
         var movie = Movie(available: false);

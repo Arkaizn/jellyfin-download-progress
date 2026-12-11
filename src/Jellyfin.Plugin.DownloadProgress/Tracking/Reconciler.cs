@@ -15,6 +15,9 @@ public sealed class ReconcileOptions
     /// <summary>Gets or sets how long after the import Jellyfin may take before admins are told.</summary>
     public TimeSpan JellyfinTimeout { get; set; } = TimeSpan.FromMinutes(10);
 
+    /// <summary>Gets or sets how long an approved title may be missing from Radarr/Sonarr before the card says so (Seerr sends it right after approval).</summary>
+    public TimeSpan ArrMissingAfter { get; set; } = TimeSpan.FromMinutes(10);
+
     /// <summary>Gets or sets items removed lately, kept by the caller between reconciles: when, and the latest grab
     /// they knew. The arr history still lists that grab for a while and must not bring them back; a newer grab
     /// does, even in the same second.</summary>
@@ -263,6 +266,14 @@ public static class Reconciler
         else
         {
             Searching(item, mem, o, s.Now);
+            if (movie is null)
+            {
+                NotSearched(item, s, mem, o, ServiceNames.Radarr, AttentionReason.NotInArr, "Radarr does not have this film, so nothing searches for it. It was probably removed there: send the request again from Seerr or add the film in Radarr.");
+            }
+            else if (!movie.Monitored)
+            {
+                NotSearched(item, s, mem, o, ServiceNames.Radarr, AttentionReason.NotMonitored, "Radarr does not monitor this film, so it never searches for it. Turn monitoring on in Radarr.");
+            }
         }
 
         Unavailable(item, s, movie is null && d.Records.Count == 0 ? null : ServiceNames.Radarr);
@@ -352,6 +363,11 @@ public static class Reconciler
         if (series is null)
         {
             item.Step = pending ? Step.PendingApproval : Step.Searching; // Seerr has not sent it to Sonarr yet
+            if (!pending)
+            {
+                NotSearched(item, s, mem, o, ServiceNames.Sonarr, AttentionReason.NotInArr, "Sonarr does not have this show, so nothing searches for it. It was probably removed there: send the request again from Seerr or add the show in Sonarr.");
+            }
+
             Unavailable(item, s, null);
             return item;
         }
@@ -398,6 +414,11 @@ public static class Reconciler
             if (!pending)
             {
                 Searching(item, mem, o, s.Now);
+                var season = series.Seasons.FirstOrDefault(x => x.SeasonNumber == seasonNo);
+                if (!series.Monitored || season is { Monitored: false })
+                {
+                    NotSearched(item, s, mem, o, ServiceNames.Sonarr, AttentionReason.NotMonitored, $"Sonarr does not monitor season {seasonNo} of this show, so it never searches for it. Turn monitoring on in Sonarr.");
+                }
             }
         }
         else if (states.Any(x => x.Step == Step.WaitingForRelease))
@@ -414,6 +435,11 @@ public static class Reconciler
         else
         {
             item.Step = pending ? Step.PendingApproval : Step.Searching;
+            if (!pending && series.Seasons.Count > 0 && series.Seasons.All(x => x.SeasonNumber != seasonNo))
+            {
+                // Seerr counts seasons by TMDB, Sonarr by TVDB: the two do not always agree
+                NotSearched(item, s, mem, o, ServiceNames.Sonarr, AttentionReason.NotInArr, $"Sonarr has no season {seasonNo} of this show, so nothing searches for it. Seerr and Sonarr sometimes number seasons differently.");
+            }
         }
 
         if (item.Attention == AttentionReason.None && mem?.FailedAt is not null && item.Step < Step.Grabbed && item.Step != Step.WaitingForRelease)
@@ -512,6 +538,18 @@ public static class Reconciler
         {
             item.Attention = AttentionReason.NoReleaseFound;
         }
+    }
+
+    /// <summary>Marks a card Radarr/Sonarr will not search for, once that app was read and the title had time to arrive there.</summary>
+    private static void NotSearched(TrackedItem item, ServiceSnapshot s, ItemMemory? mem, ReconcileOptions o, string arr, AttentionReason reason, string detail)
+    {
+        if (!s.ArrRead.Contains(arr) || s.Unavailable.Contains(arr) || mem is null || s.Now - mem.FirstSeen < o.ArrMissingAfter)
+        {
+            return;
+        }
+
+        item.Attention = reason; // replaces "no release found": a search cannot find anything here
+        item.AttentionDetail = detail;
     }
 
     private static void Apply(TrackedItem item, Snapshot d)

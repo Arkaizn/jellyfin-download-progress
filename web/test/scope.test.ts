@@ -56,6 +56,7 @@ describe('requested tab and bulk actions', () => {
       card({ Key: 'movie:10', Title: 'Searching one', Step: 'Searching', Tab: 'Requested', Mine: false }),
       card({ Key: 'movie:11', Title: 'Pending one', Step: 'PendingApproval', Tab: 'Requested', Mine: true }),
       card({ Key: 'movie:12', Title: 'Waiting one', Step: 'WaitingForRelease', Tab: 'Waiting' }),
+      card({ Key: 'movie:13', Title: 'Gone from Radarr', Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }),
     ];
     expect(page.bulkCounts(items, 'Requested')).toEqual({ search: 1, approve: 1 });
     expect(page.bulkCounts(items, 'Waiting')).toEqual({ search: 1, approve: 0 });

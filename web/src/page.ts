@@ -165,10 +165,11 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
 
   const ul = h('ul', { class: 'jdp-cards' });
   if (view.tab === 'Requested') {
-    // Requests to approve first, then the ones Radarr/Sonarr is searching for, each under its own heading.
+    // Requests to approve first, then the ones Radarr/Sonarr is searching for, then the ones it will not search for.
     const pending = list.filter(c => c.Step === 'PendingApproval');
-    const searching = list.filter(c => c.Step !== 'PendingApproval');
-    for (const [label, group] of [['Needs approval', pending], ['Searching', searching]] as const) {
+    const idle = list.filter(c => c.Step !== 'PendingApproval' && f.notSearched(c));
+    const searching = list.filter(c => c.Step !== 'PendingApproval' && !f.notSearched(c));
+    for (const [label, group] of [['Needs approval', pending], ['Searching', searching], ['Not searching', idle]] as const) {
       if (group.length === 0) continue;
       ul.append(h('li', { class: 'jdp-group', attrs: { role: 'presentation' } }, h('h3', { class: 'jdp-group-title', text: `${label} (${group.length})` })));
       for (const c of group) ul.append(card(c, s.IsAdmin, view, redraw));
@@ -184,7 +185,7 @@ const BULK = '__bulk';
 /** Bulk counts as the server will pick them (all users' cards, not only the shown scope). */
 export function bulkCounts(items: Card[], tab: TabId): { search: number; approve: number } {
   return {
-    search: tab === 'Requested' || tab === 'Waiting' ? items.filter(c => c.Tab === tab && ['Searching', 'WaitingForRelease'].includes(c.Step)).length : 0,
+    search: tab === 'Requested' || tab === 'Waiting' ? items.filter(c => c.Tab === tab && ['Searching', 'WaitingForRelease'].includes(c.Step) && !f.notSearched(c)).length : 0,
     approve: tab === 'Requested' ? items.filter(c => c.Step === 'PendingApproval').length : 0,
   };
 }
@@ -341,6 +342,7 @@ export function actionsFor(c: Card): Act[] {
     ];
   }
   const out: Act[] = [];
+  if (f.notSearched(c)) return out; // the fix is in Radarr/Sonarr or Seerr: a search here would find nothing
   const hasDownload = (c.Downloads?.length ?? 0) > 0 || (c.Tab === 'Active' && c.Step !== 'WaitingForJellyfin');
   if (hasDownload && c.Step !== 'Ready') {
     if (c.Step === 'Paused') out.push({ action: 'Resume', label: 'Resume', ask: `Resume the download of ${name}?` });

@@ -58,6 +58,41 @@ public class ReconcilerSeasonTests
     private TrackedItem One(ServiceSnapshot s) => Assert.Single(Reconciler.Build(s, _memory, new ReconcileOptions()).Items);
 
     [Fact]
+    public void Season_sonarr_does_not_have_or_does_not_monitor_says_nothing_searches()
+    {
+        var s = Snap(T0, Episodes(3));
+        s.ArrRead.Add(ServiceNames.Sonarr);
+        One(s);
+
+        // monitored season: a normal search
+        s = Snap(T0.AddHours(1), Episodes(3));
+        s.ArrRead.Add(ServiceNames.Sonarr);
+        s.Series[SeriesId].Seasons = [new SonarrSeason { SeasonNumber = 1, Monitored = true }];
+        Assert.Equal(AttentionReason.None, One(s).Attention);
+
+        s.Series[SeriesId].Seasons = [new SonarrSeason { SeasonNumber = 1, Monitored = false }];
+        var item = One(s);
+        Assert.Equal(AttentionReason.NotMonitored, item.Attention);
+        Assert.Equal(Tab.Requested, item.Tab);
+
+        // Seerr asked for a season Sonarr numbers differently
+        s = Snap(T0.AddHours(1), []);
+        s.ArrRead.Add(ServiceNames.Sonarr);
+        s.Series[SeriesId].Seasons = [new SonarrSeason { SeasonNumber = 0 }, new SonarrSeason { SeasonNumber = 2 }];
+        item = One(s);
+        Assert.Equal(AttentionReason.NotInArr, item.Attention);
+        Assert.Contains("no season 1", item.AttentionDetail, StringComparison.Ordinal);
+
+        // the show is gone from Sonarr
+        s = Snap(T0.AddHours(1), []);
+        s.ArrRead.Add(ServiceNames.Sonarr);
+        s.Series = new Dictionary<int, SonarrSeries>();
+        item = One(s);
+        Assert.Equal(AttentionReason.NotInArr, item.Attention);
+        Assert.Equal(Tab.Requested, item.Tab);
+    }
+
+    [Fact]
     public void Mixed_season_lists_every_requested_episode_and_is_active()
     {
         var eps = Episodes(6, hasFile: n => n <= 3);

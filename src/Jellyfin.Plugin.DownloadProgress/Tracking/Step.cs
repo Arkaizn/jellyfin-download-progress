@@ -63,6 +63,12 @@ public enum AttentionReason
 
     /// <summary>Imported, but Jellyfin has not shown the real item for too long.</summary>
     NotInJellyfin,
+
+    /// <summary>Approved, but Radarr/Sonarr does not have the title (or this season): nothing searches for it.</summary>
+    NotInArr,
+
+    /// <summary>Radarr/Sonarr has it but does not monitor it: nothing searches for it.</summary>
+    NotMonitored,
 }
 
 /// <summary>The Downloads page tabs.</summary>

@@ -72,6 +72,8 @@ public sealed record Alert(
         AttentionReason.ClientUnavailable => "download client unreachable",
         AttentionReason.ArrUnavailable => "Radarr or Sonarr unreachable",
         AttentionReason.NotInJellyfin => "imported, but not in Jellyfin yet",
+        AttentionReason.NotInArr => "not in Radarr or Sonarr",
+        AttentionReason.NotMonitored => "not monitored in Radarr or Sonarr",
         _ => "check the Downloads page",
     };
 }
