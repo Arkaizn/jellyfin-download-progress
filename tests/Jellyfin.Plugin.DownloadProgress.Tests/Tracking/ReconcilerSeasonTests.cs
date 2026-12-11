@@ -75,16 +75,19 @@ public class ReconcilerSeasonTests
         Assert.Equal(AttentionReason.NotMonitored, item.Attention);
         Assert.Equal(Tab.Requested, item.Tab);
 
-        // Seerr asked for a season Sonarr numbers differently
+        // Seerr asked for a season Sonarr numbers differently (TMDB vs TVDB): no card for a season Sonarr does not have
         s = Snap(T0.AddHours(1), []);
         s.ArrRead.Add(ServiceNames.Sonarr);
         s.Series[SeriesId].Seasons = [new SonarrSeason { SeasonNumber = 0 }, new SonarrSeason { SeasonNumber = 2 }];
-        item = One(s);
-        Assert.Equal(AttentionReason.NotInArr, item.Attention);
-        Assert.Contains("no season 1", item.AttentionDetail, StringComparison.Ordinal);
+        Assert.Empty(Reconciler.Build(s, _memory, new ReconcileOptions()).Items);
 
-        // the show is gone from Sonarr
+        // while Sonarr cannot be read, the card stays as it was rather than vanish
         s = Snap(T0.AddHours(1), []);
+        s.Series[SeriesId].Seasons = [new SonarrSeason { SeasonNumber = 0 }, new SonarrSeason { SeasonNumber = 2 }];
+        Assert.Single(Reconciler.Build(s, _memory, new ReconcileOptions()).Items);
+
+        // the show is gone from Sonarr (the card was seen again an hour ago: past the 10 minutes)
+        s = Snap(T0.AddHours(2), []);
         s.ArrRead.Add(ServiceNames.Sonarr);
         s.Series = new Dictionary<int, SonarrSeries>();
         item = One(s);

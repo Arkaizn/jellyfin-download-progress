@@ -320,6 +320,15 @@ public static class Reconciler
             return null; // no request any more and nothing searches for it (for example after "Remove request")
         }
 
+        // Seerr counts seasons by TMDB, Sonarr by TVDB, and they do not always agree: a requested season Sonarr does
+        // not have at all (with nothing for it in the queue) is not a season of this show there, so it gets no card.
+        if (series is not null && s.ArrRead.Contains(ServiceNames.Sonarr) && !s.Unavailable.Contains(ServiceNames.Sonarr)
+            && series.Seasons.Count > 0 && series.Seasons.All(x => x.SeasonNumber != seasonNo)
+            && d.Records.Count == 0 && episodes.Count == 0)
+        {
+            return null;
+        }
+
         var item = NewItem(d, s, mem, ItemKeys.Series(tvdb));
         item.SeasonNumber = seasonNo;
         if (series is not null)
@@ -447,11 +456,6 @@ public static class Reconciler
         else
         {
             item.Step = pending ? Step.PendingApproval : Step.Searching;
-            if (!pending && series.Seasons.Count > 0 && series.Seasons.All(x => x.SeasonNumber != seasonNo))
-            {
-                // Seerr counts seasons by TMDB, Sonarr by TVDB: the two do not always agree
-                NotSearched(item, s, mem, o, ServiceNames.Sonarr, AttentionReason.NotInArr, $"Sonarr has no season {seasonNo} of this show, so nothing searches for it. Seerr and Sonarr sometimes number seasons differently.");
-            }
         }
 
         if (item.Attention == AttentionReason.None && mem?.FailedAt is not null && item.Step < Step.Grabbed && item.Step != Step.WaitingForRelease)
