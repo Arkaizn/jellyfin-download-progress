@@ -54,6 +54,41 @@
                 <div class="jdp-status jdp-general-status" role="status"></div>
             </form>
 
+            <div class="verticalSection jdp-alerts">
+                <h3 class="sectionTitle">Alerts to a chat or phone</h3>
+                <p class="fieldDescription">
+                    Admin alerts (ready to watch, needs attention, waiting for approval) can also go to a Discord channel
+                    or another HTTPS webhook. The address is a secret: it is kept on the server and never shown again.
+                    Messages carry the title, year, state, the public poster from TMDB and, if switched on below, the
+                    requester's name. Never keys, server addresses, file paths or release names.
+                </p>
+                <div class="jdp-row">
+                    <div class="inputContainer">
+                        <input is="emby-input" type="password" name="DiscordWebhookUrl" autocomplete="off" label="Discord webhook URL" />
+                    </div>
+                    <button is="emby-button" type="button" class="raised button-submit jdp-save-discord"><span>Save</span></button>
+                    <button is="emby-button" type="button" class="raised jdp-clear-discord"><span>Remove</span></button>
+                </div>
+                <div class="jdp-row">
+                    <div class="inputContainer">
+                        <input is="emby-input" type="password" name="GenericWebhookUrl" autocomplete="off" label="Other webhook URL (ntfy or your own)" />
+                    </div>
+                    <button is="emby-button" type="button" class="raised button-submit jdp-save-generic"><span>Save</span></button>
+                    <button is="emby-button" type="button" class="raised jdp-clear-generic"><span>Remove</span></button>
+                </div>
+                <div class="checkboxContainer">
+                    <label><input is="emby-checkbox" type="checkbox" name="WebhookIncludeRequesterName" /><span>Include the requester's name</span></label>
+                </div>
+                <p class="fieldDescription jdp-risk">
+                    With this on, the name of the person who asked for a title leaves this server: it is stored on Discord's
+                    (or the webhook's) servers together with what they requested, and everyone in the channel can read it.
+                    Turn it off to send titles and states only.
+                </p>
+                <button is="emby-button" type="button" class="raised jdp-test-alert"><span>Send a test alert</span></button>
+                <div class="fieldDescription">Goes to your own open Jellyfin sessions and to the webhooks above.</div>
+                <div class="jdp-status jdp-alerts-status" role="status"></div>
+            </div>
+
             <div class="verticalSection">
                 <h3 class="sectionTitle">Webhooks from Seerr, Radarr and Sonarr</h3>
                 <p class="fieldDescription">
@@ -205,11 +240,72 @@
                 q('.jdp-inbound-secret').textContent = settings.InboundWebhookSecret;
             }
 
+            function fillAlerts() {
+                [['DiscordWebhookUrl', 'Discord webhook URL'], ['GenericWebhookUrl', 'Other webhook URL (ntfy or your own)']].forEach(function (x) {
+                    var i = q('[name="' + x[0] + '"]');
+                    var isSet = settings.SecretsSet[x[0]] === true;
+                    i.value = '';
+                    i.setAttribute('placeholder', isSet ? 'set: enter a new URL to replace it' : 'not set');
+                    i.setAttribute('label', x[1] + (isSet ? ' (set)' : ' (not set)'));
+                    var lbl = i.parentNode.querySelector('label');
+                    if (lbl) { lbl.textContent = x[1] + (isSet ? ' (set)' : ' (not set)'); }
+                });
+                q('[name="WebhookIncludeRequesterName"]').checked = settings.WebhookIncludeRequesterName === true;
+            }
+
+            function alertStatus(ok, text) { setStatus(q('.jdp-alerts-status'), ok, text); }
+
+            function saveSecret(name, value) {
+                return request('POST', 'Secrets/' + name, { Value: value }).then(load).then(function () {
+                    alertStatus(true, 'Saved.');
+                }, function (err) {
+                    errorText(err).then(function (t) { alertStatus(false, t); });
+                });
+            }
+
+            q('.jdp-save-discord').addEventListener('click', function () {
+                var v = q('[name="DiscordWebhookUrl"]').value.trim();
+                if (v) { saveSecret('DiscordWebhookUrl', v); }
+            });
+
+            q('.jdp-save-generic').addEventListener('click', function () {
+                var v = q('[name="GenericWebhookUrl"]').value.trim();
+                var host;
+                try { host = new URL(v).hostname; } catch (e) { alertStatus(false, 'This is not a URL.'); return; }
+                if (!window.confirm('Alerts will be sent to ' + host + '. Send them there?')) { return; }
+                request('POST', 'Settings', { GenericWebhookConfirmedHost: host }).then(function () {
+                    return saveSecret('GenericWebhookUrl', v);
+                }, function (err) {
+                    errorText(err).then(function (t) { alertStatus(false, t); });
+                });
+            });
+
+            [['.jdp-clear-discord', 'DiscordWebhookUrl'], ['.jdp-clear-generic', 'GenericWebhookUrl']].forEach(function (x) {
+                q(x[0]).addEventListener('click', function () {
+                    request('DELETE', 'Secrets/' + x[1]).then(load).then(function () { alertStatus(true, 'Removed.'); });
+                });
+            });
+
+            q('[name="WebhookIncludeRequesterName"]').addEventListener('change', function (e) {
+                request('POST', 'Settings', { WebhookIncludeRequesterName: e.target.checked }).then(function (s) {
+                    settings = s;
+                    alertStatus(true, e.target.checked ? 'Names are included.' : 'Names are left out.');
+                });
+            });
+
+            q('.jdp-test-alert').addEventListener('click', function () {
+                alertStatus(null, 'Sending...');
+                request('POST', 'Notifications/Test').then(function () {
+                    alertStatus(true, 'Sent. Check your open Jellyfin windows and the webhook channel.');
+                }, function () { alertStatus(false, 'Sending failed.'); });
+            });
+
             function load() {
                 return ApiClient.getJSON(ApiClient.getUrl(base + 'Settings')).then(function (s) {
                     settings = s;
                     buildServices();
                     fillGeneral();
+                    fillAlerts();
                     fillWebhooks();
                 });
             }
