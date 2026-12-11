@@ -18,6 +18,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the Sonarr base URL.</summary>
     public string SonarrUrl { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets the Radarr address as admins' browsers reach it, for "Open in Radarr" (empty: the Radarr URL).</summary>
+    public string RadarrLinkUrl { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the Sonarr address as admins' browsers reach it, for "Open in Sonarr" (empty: the Sonarr URL).</summary>
+    public string SonarrLinkUrl { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the SABnzbd base URL.</summary>
     public string SabnzbdUrl { get; set; } = string.Empty;
 

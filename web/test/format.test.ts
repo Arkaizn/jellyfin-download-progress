@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as f from '../src/format';
-import { actionsFor } from '../src/page';
+import { actionsFor, arrLinks, externalUrl } from '../src/page';
 import { order } from '../src/homerow';
 import { card } from './fixtures';
 
@@ -88,5 +88,22 @@ describe('episode air dates', () => {
     expect(f.nextEpisode(eps, now)).toMatch(/^next episode .*18/);
     expect(f.nextEpisode([{ Number: 1, State: 'waiting', Progress: 0 }], now)).toBe('next air date not announced');
     expect(f.nextEpisode([{ Number: 1, State: 'done', Progress: 1 }], now)).toBeNull();
+  });
+});
+
+describe('open in radarr/sonarr', () => {
+  it('offers the title page and, while downloading, the queue', () => {
+    expect(arrLinks(card({ Kind: 'movie', ArrUrl: 'https://radarr.example.org/movie/603' })).map(l => l.text)).toEqual(['Open in Radarr']);
+    expect(arrLinks(card({ Kind: 'season', ArrUrl: 'http://sonarr:8989/series/pioneer-one', ArrQueueUrl: 'http://sonarr:8989/activity/queue' })).map(l => l.text))
+      .toEqual(['Open in Sonarr', 'Open Sonarr queue']);
+    expect(arrLinks(card({}))).toEqual([]);
+  });
+
+  it('accepts only plain http(s) addresses', () => {
+    expect(externalUrl('https://radarr.example.org/movie/603')).toBe(true);
+    expect(externalUrl('javascript:alert(1)')).toBe(false);
+    expect(externalUrl('https://user@evil.example/')).toBe(false);
+    expect(externalUrl('//evil.example/x')).toBe(false);
+    expect(arrLinks(card({ ArrUrl: 'javascript:alert(1)' }))).toEqual([]);
   });
 });

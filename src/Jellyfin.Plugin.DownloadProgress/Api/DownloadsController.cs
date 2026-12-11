@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Mime;
 using System.Security.Claims;
+using Jellyfin.Plugin.DownloadProgress.Configuration;
 using Jellyfin.Plugin.DownloadProgress.Tracking;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -17,16 +18,19 @@ public class DownloadsController : ControllerBase
 {
     private readonly TrackingService _tracking;
     private readonly ViewerRegistry _viewers;
+    private readonly IConfigProvider _config;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DownloadsController"/> class.
     /// </summary>
     /// <param name="tracking">Tracking.</param>
     /// <param name="viewers">Viewers.</param>
-    public DownloadsController(TrackingService tracking, ViewerRegistry viewers)
+    /// <param name="config">Configuration, for the admins' Radarr/Sonarr links.</param>
+    public DownloadsController(TrackingService tracking, ViewerRegistry viewers, IConfigProvider config)
     {
         _tracking = tracking;
         _viewers = viewers;
+        _config = config;
     }
 
     /// <summary>Gets the cards for the caller. Polled about every second while a progress view is open.</summary>
@@ -44,7 +48,8 @@ public class DownloadsController : ControllerBase
         }
 
         var state = _tracking.Current;
-        var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{(admin ? 'a' : 'u')}\"");
+        var links = admin ? ArrLinks.From(_config.Current) : null;
+        var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{(admin ? "a" + (uint)links!.GetHashCode() : "u")}\"");
         Response.Headers.CacheControl = "private, no-cache";
         Response.Headers.ETag = etag;
         if (Request.Headers.IfNoneMatch.Contains(etag))
@@ -52,7 +57,7 @@ public class DownloadsController : ControllerBase
             return StatusCode(StatusCodes.Status304NotModified);
         }
 
-        return Projection.For(state, user, admin);
+        return Projection.For(state, user, admin, links);
     }
 
     /// <summary>

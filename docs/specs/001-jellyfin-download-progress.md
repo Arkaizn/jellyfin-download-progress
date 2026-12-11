@@ -401,6 +401,11 @@ Asked for by the maintainer on 2026-12-11. Not built in v1.
   language, release group, the rejection reasons) and works the same way, through their API.
 - **Open in Radarr or Sonarr.** Every film and series gets an entry in its item menu that opens it
   directly in Radarr or Sonarr: either its film or series page, or its activity page there.
+  *Built so far (2026-12-11):* on the Downloads page, each admin card's "…" menu has "Open in
+  Radarr/Sonarr" (the title's page) and, while it downloads, "Open Radarr/Sonarr queue". The
+  addresses come from optional settings "Radarr/Sonarr address for links" (as admins' browsers
+  reach them); empty means the connection URL. Only admins get the links, and the server builds
+  them from those settings and Radarr/Sonarr's own ids.
 
 ## Confirmed by the maintainer after the draft
 

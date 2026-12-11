@@ -15,12 +15,13 @@ public static class Projection
     /// <param name="state">State.</param>
     /// <param name="userId">Caller.</param>
     /// <param name="isAdmin">Whether the caller is an admin.</param>
+    /// <param name="links">Radarr/Sonarr addresses for admins' links.</param>
     /// <returns>The response.</returns>
-    public static DownloadsResponse For(TrackingState state, Guid userId, bool isAdmin)
+    public static DownloadsResponse For(TrackingState state, Guid userId, bool isAdmin, ArrLinks? links = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         var cards = state.Items
-            .Select(i => Card(i, userId, isAdmin))
+            .Select(i => Card(i, userId, isAdmin, links))
             .OrderByDescending(c => c.Mine)
             .ToList();
         return new DownloadsResponse
@@ -36,8 +37,9 @@ public static class Projection
     /// <param name="i">Item.</param>
     /// <param name="userId">Caller.</param>
     /// <param name="isAdmin">Admin.</param>
+    /// <param name="links">Radarr/Sonarr addresses for admins' links.</param>
     /// <returns>The card.</returns>
-    public static CardDto Card(TrackedItem i, Guid userId, bool isAdmin)
+    public static CardDto Card(TrackedItem i, Guid userId, bool isAdmin, ArrLinks? links = null)
     {
         ArgumentNullException.ThrowIfNull(i);
         return new CardDto
@@ -70,6 +72,8 @@ public static class Projection
             RetryAt = AdminActions.IsOnHold(i.RetryAt) ? null : i.RetryAt,
             OnHold = AdminActions.IsOnHold(i.RetryAt),
             ReadyAt = i.ReadyAt,
+            ArrUrl = isAdmin ? links?.Page(i) : null,
+            ArrQueueUrl = isAdmin ? links?.Queue(i) : null,
             Downloads = isAdmin ? i.Downloads.Select(d => new DownloadDto(d.ReleaseTitle, d.Indexer, d.ClientName, d.Protocol)).ToList() : null,
         };
     }

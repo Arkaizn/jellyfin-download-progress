@@ -35,6 +35,12 @@ public sealed class SettingsDto
     /// <summary>Gets or sets after how many days without a release a title moves to Not found.</summary>
     public int NotFoundAfterDays { get; set; }
 
+    /// <summary>Gets or sets the Radarr address for links (empty: the Radarr URL).</summary>
+    public string RadarrLinkUrl { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the Sonarr address for links (empty: the Sonarr URL).</summary>
+    public string SonarrLinkUrl { get; set; } = string.Empty;
+
     /// <summary>Gets or sets a value indicating whether the requester is notified.</summary>
     public bool NotifyRequester { get; set; }
 
@@ -78,6 +84,8 @@ public sealed class SettingsDto
             GracePeriodSeconds = c.GracePeriodSeconds,
             ReadyRetentionHours = c.ReadyRetentionHours,
             NotFoundAfterDays = c.NotFoundAfterDays,
+            RadarrLinkUrl = c.RadarrLinkUrl,
+            SonarrLinkUrl = c.SonarrLinkUrl,
             NotifyRequester = c.NotifyRequester,
             NotifyAdmins = c.NotifyAdmins,
             WebhookIncludeRequesterName = c.WebhookIncludeRequesterName,
@@ -129,6 +137,12 @@ public sealed class SettingsUpdateDto
     /// <summary>Gets or sets after how many days without a release a title moves to Not found.</summary>
     public int? NotFoundAfterDays { get; set; }
 
+    /// <summary>Gets or sets the Radarr address for links.</summary>
+    public string? RadarrLinkUrl { get; set; }
+
+    /// <summary>Gets or sets the Sonarr address for links.</summary>
+    public string? SonarrLinkUrl { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the requester is notified.</summary>
     public bool? NotifyRequester { get; set; }
 
@@ -166,6 +180,8 @@ public sealed class SettingsUpdateDto
             GracePeriodSeconds = GracePeriodSeconds ?? current.GracePeriodSeconds,
             ReadyRetentionHours = ReadyRetentionHours ?? current.ReadyRetentionHours,
             NotFoundAfterDays = NotFoundAfterDays ?? current.NotFoundAfterDays,
+            RadarrLinkUrl = Url("Radarr link", RadarrLinkUrl ?? current.RadarrLinkUrl, errors),
+            SonarrLinkUrl = Url("Sonarr link", SonarrLinkUrl ?? current.SonarrLinkUrl, errors),
             NotifyRequester = NotifyRequester ?? current.NotifyRequester,
             NotifyAdmins = NotifyAdmins ?? current.NotifyAdmins,
             WebhookIncludeRequesterName = WebhookIncludeRequesterName ?? current.WebhookIncludeRequesterName,

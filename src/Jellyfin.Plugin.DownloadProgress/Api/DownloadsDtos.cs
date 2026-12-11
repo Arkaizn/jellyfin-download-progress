@@ -98,6 +98,12 @@ public sealed class CardDto
     /// <summary>Gets or sets since when Radarr/Sonarr have searched without finding a release.</summary>
     public DateTimeOffset? SearchingSince { get; set; }
 
+    /// <summary>Gets or sets the title's page in Radarr/Sonarr (admins only).</summary>
+    public string? ArrUrl { get; set; }
+
+    /// <summary>Gets or sets the Radarr/Sonarr queue page while it downloads (admins only).</summary>
+    public string? ArrQueueUrl { get; set; }
+
     /// <summary>Gets or sets the retry date.</summary>
     public DateTimeOffset? RetryAt { get; set; }
 

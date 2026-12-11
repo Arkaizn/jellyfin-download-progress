@@ -230,6 +230,7 @@ public static class Reconciler
             item.Year = movie.Year > 0 ? movie.Year : item.Year;
             item.ImdbId = movie.ImdbId;
             item.ArrId = movie.Id;
+            item.ArrSlug = movie.TitleSlug;
             item.RootFolder = RootOf(movie.RootFolderPath, movie.Path);
             item.ArrPath = movie.Path;
             item.QualityProfileId = movie.QualityProfileId;
@@ -327,6 +328,7 @@ public static class Reconciler
             item.Year = series.Year > 0 ? series.Year : item.Year;
             item.ImdbId = series.ImdbId;
             item.ArrId = series.Id;
+            item.ArrSlug = series.TitleSlug;
             item.RootFolder = RootOf(series.RootFolderPath, series.Path);
             item.ArrPath = series.Path;
             item.QualityProfileId = series.QualityProfileId;

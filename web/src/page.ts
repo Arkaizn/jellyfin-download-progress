@@ -442,10 +442,28 @@ function adminButtons(c: Card, view: View, redraw: () => void): HTMLElement[] {
   const direct = c.Step === 'PendingApproval' ? acts : acts.slice(0, 1);
   const rest = acts.slice(direct.length);
   const out = direct.map(button);
-  if (rest.length) {
-    out.push(moreMenu(`More actions for ${f.title(c)}`, rest.map(a => ({ text: a.label, danger: a.danger, disabled: busy, run: () => { void run(c.Key, a, view, redraw); } }))));
-  }
+  const items = rest.map(a => ({ text: a.label, danger: a.danger, disabled: busy, run: () => { void run(c.Key, a, view, redraw); } }));
+  for (const l of arrLinks(c)) items.push({ text: l.text, danger: false, disabled: false, run: () => openExternal(l.url) });
+  if (items.length) out.push(moreMenu(`More actions for ${f.title(c)}`, items));
   return out;
+}
+
+/** "Open in Radarr/Sonarr" entries: the title's page there and, while it downloads, the queue. */
+export function arrLinks(c: Card): { text: string; url: string }[] {
+  const app = c.Kind === 'movie' ? 'Radarr' : 'Sonarr';
+  const out: { text: string; url: string }[] = [];
+  if (c.ArrUrl && externalUrl(c.ArrUrl)) out.push({ text: `Open in ${app}`, url: c.ArrUrl });
+  if (c.ArrQueueUrl && externalUrl(c.ArrQueueUrl)) out.push({ text: `Open ${app} queue`, url: c.ArrQueueUrl });
+  return out;
+}
+
+/** Links to Radarr/Sonarr come from the admin's settings: plain http(s) addresses only, opened without an opener. */
+export function externalUrl(u: string): boolean {
+  return /^https?:\/\/[^/\s?#@]+(\/[^\s]*)?$/.test(u);
+}
+
+function openExternal(url: string): void {
+  if (externalUrl(url)) window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 /** A small themed confirm dialog (native <dialog>, text only). */

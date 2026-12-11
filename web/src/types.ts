@@ -29,6 +29,8 @@ export interface Card {
   OnHold?: boolean;
   RetryAt?: string;
   SearchingSince?: string;
+  ArrUrl?: string;
+  ArrQueueUrl?: string;
   ReadyAt?: string;
   Downloads?: Download[];
 }

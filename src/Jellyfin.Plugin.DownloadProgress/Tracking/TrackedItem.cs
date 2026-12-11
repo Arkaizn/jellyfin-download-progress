@@ -17,6 +17,9 @@ public sealed class TrackedItem
     /// <summary>Gets or sets the year.</summary>
     public int? Year { get; set; }
 
+    /// <summary>Gets or sets the title's slug in Radarr/Sonarr (its page address there).</summary>
+    public string? ArrSlug { get; set; }
+
     /// <summary>Gets or sets the public TMDB poster path.</summary>
     public string? PosterPath { get; set; }
 

@@ -61,7 +61,9 @@ def main() -> int:
     names = {n for c in items for n in c.get("Requesters") or []}
     releases = {d["Release"] for c in items for d in c.get("Downloads") or [] if d.get("Release")}
     details = {c["AttentionDetail"] for c in items if c.get("AttentionDetail")}
-    for secret in names | releases | details | {"/media/", "Fake Usenet", "Fake Torrents", "SABnzbd", "qBittorrent"}:
+    links = {c[k] for c in items for k in ("ArrUrl", "ArrQueueUrl") if c.get(k)}
+    check(bool(links), f"admin gets Radarr/Sonarr links ({len(links)})")
+    for secret in names | releases | details | links | {"/media/", "Fake Usenet", "Fake Torrents", "SABnzbd", "qBittorrent", "ArrUrl", ":7878", ":8989"}:
         check(secret not in u, f"user response hides {secret[:40]!r}")
     check(len(json.loads(u)["Items"]) == len(items), f"user sees all {len(items)} cards (others without names)")
     print(f"\n{len(failures)} failure(s)")

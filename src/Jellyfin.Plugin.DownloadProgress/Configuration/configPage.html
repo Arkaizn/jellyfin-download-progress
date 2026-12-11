@@ -50,6 +50,14 @@
                     <div class="fieldDescription">A released title Radarr/Sonarr have searched for this long without finding a release moves from Requested to the Not found tab.</div>
                 </div>
                 <div class="inputContainer">
+                    <input is="emby-input" type="url" name="RadarrLinkUrl" label="Radarr address for links (optional)" />
+                    <div class="fieldDescription">Where admins' browsers reach Radarr, for "Open in Radarr" on the Downloads page, for example https://radarr.example.com. Empty: the Radarr URL above.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="url" name="SonarrLinkUrl" label="Sonarr address for links (optional)" />
+                    <div class="fieldDescription">The same for Sonarr. Empty: the Sonarr URL above.</div>
+                </div>
+                <div class="inputContainer">
                     <input is="emby-input" type="text" name="PlaceholderRoot" label="Placeholder folder (absolute path on the Jellyfin server)" />
                     <div class="fieldDescription">A folder only this plugin writes to, never inside a Radarr/Sonarr root folder.</div>
                 </div>
@@ -262,7 +270,7 @@
 
             function fillGeneral() {
                 var form = q('.jdp-general');
-                ['GracePeriodSeconds', 'ReadyRetentionHours', 'NotFoundAfterDays', 'PlaceholderRoot'].forEach(function (n) {
+                ['GracePeriodSeconds', 'ReadyRetentionHours', 'NotFoundAfterDays', 'RadarrLinkUrl', 'SonarrLinkUrl', 'PlaceholderRoot'].forEach(function (n) {
                     form.querySelector('[name="' + n + '"]').value = settings[n];
                 });
                 ['NotifyRequester', 'NotifyAdmins'].forEach(function (n) {
@@ -571,6 +579,8 @@
                     GracePeriodSeconds: parseInt(form.querySelector('[name="GracePeriodSeconds"]').value, 10),
                     ReadyRetentionHours: parseInt(form.querySelector('[name="ReadyRetentionHours"]').value, 10),
                     NotFoundAfterDays: parseInt(form.querySelector('[name="NotFoundAfterDays"]').value, 10),
+                    RadarrLinkUrl: form.querySelector('[name="RadarrLinkUrl"]').value,
+                    SonarrLinkUrl: form.querySelector('[name="SonarrLinkUrl"]').value,
                     PlaceholderRoot: form.querySelector('[name="PlaceholderRoot"]').value,
                     NotifyRequester: form.querySelector('[name="NotifyRequester"]').checked,
                     NotifyAdmins: form.querySelector('[name="NotifyAdmins"]').checked
