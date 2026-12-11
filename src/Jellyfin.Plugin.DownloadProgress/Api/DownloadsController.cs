@@ -30,14 +30,19 @@ public class DownloadsController : ControllerBase
     }
 
     /// <summary>Gets the cards for the caller. Polled about every second while a progress view is open.</summary>
+    /// <param name="watch">False for a background refresh that must not count as someone watching.</param>
     /// <returns>The cards, or 304 when nothing changed.</returns>
     [HttpGet("Items")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status304NotModified)]
-    public ActionResult<DownloadsResponse> GetItems()
+    public ActionResult<DownloadsResponse> GetItems([FromQuery] bool watch = true)
     {
         var (user, admin) = Caller();
-        _viewers.Touch(user);
+        if (watch)
+        {
+            _viewers.Touch(user); // a progress view is on screen: live progress from the download clients
+        }
+
         var state = _tracking.Current;
         var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{(admin ? 'a' : 'u')}\"");
         Response.Headers.CacheControl = "private, no-cache";
@@ -57,7 +62,7 @@ public class DownloadsController : ControllerBase
     {
         var (user, _) = Caller();
         var items = _tracking.Current.Items.Where(i => i.Tab == Tab.Active).ToList();
-        return new { Active = items.Count, Mine = items.Count(i => i.Requesters.Any(r => r.JellyfinUserId == user)) };
+        return new { Active = items.Count, Mine = items.Count(i => i.Requesters.Any(r => r.JellyfinUserId == user)), _tracking.Current.Version };
     }
 
     private (Guid User, bool Admin) Caller()

@@ -1,0 +1,92 @@
+/* Download Progress: layout only. Colours, fonts and surfaces come from the active Jellyfin/KefinTweaks theme
+   through Jellyfin's own classes (emby-button, itemProgressBar, sectionTitle, cards); the few step colours
+   below are tints of currentColor or of the theme's progress colour. */
+
+.jdp-page { padding: 1.5em 3.3% 3em; max-width: 72em; }
+.jdp-heading { margin: 0 0 .6em; }
+.jdp-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75em 1.5em; margin-bottom: 1.2em; }
+.jdp-tabs, .jdp-scope { display: flex; flex-wrap: wrap; gap: .5em; }
+.jdp-pill { min-height: 2.75em; padding: 0 1.1em; border-radius: 1.4em; margin: 0; border: 1px solid rgba(128, 128, 128, .35); background: transparent; color: inherit; font-size: .95em; }
+.jdp-pill-small { min-height: 2.5em; font-size: .88em; }
+.jdp-pill-on { background: currentColor; border-color: transparent; }
+.jdp-pill-on { color: inherit; background: rgba(128, 128, 128, .28); font-weight: 600; }
+.jdp-notice { display: flex; gap: .4em; align-items: center; opacity: .85; }
+.jdp-empty { margin-top: 2em; }
+
+.jdp-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75em; }
+.jdp-card { display: flex; gap: 1.1em; align-items: flex-start; padding: .9em; border-radius: .5em; background: rgba(128, 128, 128, .1); }
+.jdp-card.jdp-focus { outline: 2px solid currentColor; outline-offset: 2px; }
+.jdp-cover { flex: 0 0 4.2em; aspect-ratio: 2 / 3; border-radius: .3em; overflow: hidden; background: rgba(128, 128, 128, .2); display: flex; align-items: center; justify-content: center; }
+.jdp-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.jdp-card-body { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: .5em; }
+.jdp-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
+.jdp-card-title { margin: 0; font-size: 1.05em; font-weight: 600; overflow-wrap: anywhere; }
+.jdp-card-note { white-space: nowrap; opacity: .75; font-size: .88em; }
+.jdp-card-line { margin: 0; display: flex; flex-wrap: wrap; gap: .35em .8em; align-items: center; font-size: .9em; }
+.jdp-bit { opacity: .78; }
+.jdp-step { padding: .15em .7em; border-radius: 1em; font-weight: 600; background: rgba(128, 128, 128, .2); }
+.jdp-detail, .jdp-meta { margin: 0; font-size: .85em; opacity: .75; overflow-wrap: anywhere; }
+.jdp-card-actions { display: flex; flex-wrap: wrap; gap: .5em; margin-top: .2em; }
+.jdp-action, .jdp-play { margin: 0; min-height: 2.6em; font-size: .88em; display: inline-flex; align-items: center; gap: .3em; }
+.jdp-link { margin: 0; padding: .2em 0; font-size: .88em; text-decoration: underline; }
+.jdp-result { margin: 0; font-size: .88em; }
+/* problems: a filled pill with white text reads on dark and light skins alike */
+.jdp-tone-problem .jdp-step, .jdp-row-step.jdp-tone-problem > span { background: #b3261e; color: #fff; }
+.jdp-row-step.jdp-tone-problem > span { display: inline-block; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; padding: .05em .55em; border-radius: 1em; font-weight: 600; }
+.jdp-fail { font-weight: 600; }
+.jdp-danger { color: inherit; opacity: .9; }
+
+/* chain of steps */
+.jdp-chain { list-style: none; display: flex; flex-wrap: wrap; gap: .25em; margin: 0; padding: 0; font-size: .78em; }
+.jdp-chain li { padding: .1em .5em; border-radius: .8em; opacity: .45; }
+.jdp-chain li + li::before { content: "›"; margin-right: .45em; opacity: .7; }
+.jdp-chain .jdp-chain-done { opacity: .75; }
+.jdp-chain .jdp-chain-now { opacity: 1; font-weight: 700; }
+
+/* bars reuse Jellyfin's watch-progress bar, so the theme colours them */
+.jdp-bar.itemProgressBar { position: relative; height: .4em; border-radius: .2em; overflow: hidden; margin: 0; }
+.jdp-bar .itemProgressBarForeground { height: 100%; transition: width .6s linear; }
+.jdp-bar-wait .itemProgressBarForeground { opacity: .45; }
+.jdp-bar-problem .itemProgressBarForeground { background: #d2463c; }
+
+.jdp-episodes { font-size: .9em; }
+.jdp-episode-list { list-style: none; margin: .4em 0 0; padding: 0; display: grid; gap: .25em; }
+.jdp-episode-list li { display: grid; grid-template-columns: 3.2em 1fr auto; gap: .6em; opacity: .85; }
+.jdp-ep-state { opacity: .8; }
+
+/* posters (library grids, home rows, search, detail page) */
+.jdp-poster { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; pointer-events: none; display: flex; flex-direction: column; gap: .2em; padding: 1.6em .45em .35em; background: linear-gradient(transparent, rgba(0, 0, 0, .78)); color: #fff; border-radius: 0 0 inherit inherit; }
+.jdp-poster-label { font-size: .72em; font-weight: 600; line-height: 1.2; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jdp-poster .jdp-bar.itemProgressBar { height: .3em; background: rgba(255, 255, 255, .25); }
+
+/* home row */
+.jdp-home-row .sectionTitle-link { display: inline-flex; align-items: center; gap: .2em; text-decoration: none; color: inherit; }
+.jdp-row-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.jdp-row-icon { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 3em; opacity: .5; }
+.jdp-row-items { display: flex; gap: 0; padding-bottom: .5em; }
+.jdp-row-items > .card { flex: 0 0 auto; }
+.jdp-row-scroller { overflow-x: auto; }
+.jdp-row-step { font-size: .85em; opacity: .85; }
+
+/* sidebar */
+.jdp-count { margin-left: auto; padding: 0 .55em; border-radius: 1em; font-size: .8em; font-weight: 600; background: rgba(128, 128, 128, .3); }
+.jdp-count:empty { display: none; }
+
+/* confirm dialog */
+.jdp-dialog.dialog { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(28em, 90vw); }
+.jdp-dialog { max-width: 28em; border: none; border-radius: .5em; padding: 1.4em; color: inherit; }
+.jdp-dialog::backdrop { background: rgba(0, 0, 0, .55); }
+.jdp-dialog-text { margin: 0 0 1.2em; }
+.jdp-dialog-buttons { display: flex; justify-content: flex-end; gap: .6em; }
+.jdp-dialog-buttons .emby-button { margin: 0; }
+
+@media (max-width: 40em) {
+  .jdp-card { gap: .8em; }
+  .jdp-cover { flex-basis: 3.2em; }
+  .jdp-card-head { flex-direction: column; gap: .2em; }
+}
+
+/* top app bar link (12.x desktop layout) */
+.jdp-nav-bar .jdp-nav-icon { font-size: 1.25em; }
+.jdp-nav-bar .jdp-count { margin-left: .4em; }
+.jdp-poster-bare { padding-top: .35em; background: none; }

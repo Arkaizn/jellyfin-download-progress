@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build and test the plugin inside the .NET SDK container (no SDK needed on the host).
-#   scripts/build.sh            web bundle + build + tests
+#   scripts/build.sh            web tests + bundle + build + tests
 #   scripts/build.sh build      web bundle + Release publish into dist/
 #   scripts/build.sh test       tests only
 set -euo pipefail
@@ -24,6 +24,7 @@ docker volume inspect jdp-nuget >/dev/null 2>&1 || {
 
 case "$MODE" in
   all)
+    (cd web && npm test --silent)
     dotnet_run dotnet build Jellyfin.Plugin.DownloadProgress.sln -c Release -nologo -v q
     dotnet_run dotnet test Jellyfin.Plugin.DownloadProgress.sln -c Release --no-build -nologo -v q ;;
   test)

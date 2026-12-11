@@ -1,0 +1,349 @@
+import * as api from './api';
+import { clear, h, icon } from './dom';
+import * as f from './format';
+import * as store from './store';
+import type { Card, ItemsResponse } from './types';
+
+const TABS = [
+  { id: 'Active', label: 'Active' },
+  { id: 'Requested', label: 'Requested' },
+  { id: 'Waiting', label: 'Waiting for release' },
+  { id: 'Ready', label: 'Ready' },
+] as const;
+
+type TabId = (typeof TABS)[number]['id'];
+
+interface View { tab: TabId; mine: boolean | null; open: Set<string>; busy: Set<string>; notes: Map<string, { ok: boolean; text: string }>; focusKey: string | null }
+
+export const PAGE_URL = '/DownloadProgress/Web/Page';
+
+export function pageHref(cardKey?: string): string {
+  return `#/userpluginsettings.html?pageUrl=${PAGE_URL}${cardKey ? `&card=${encodeURIComponent(cardKey)}` : ''}`;
+}
+
+/** Mounts the page into its host element; returns an unmount function. */
+export function mount(root: HTMLElement): () => void {
+  const view: View = { tab: 'Active', mine: null, open: new Set(), busy: new Set(), notes: new Map(), focusKey: null };
+  const params = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  view.focusKey = params.get('card');
+  root.classList.add('jdp-page');
+  let last: ItemsResponse | null = null;
+
+  const render = (s: ItemsResponse): void => {
+    last = s;
+    if (view.focusKey) {
+      const target = s.Items.find(c => c.Key === view.focusKey);
+      if (target) {
+        view.tab = target.Tab;
+        view.mine = target.Mine;
+      }
+    }
+    draw(root, s, view, () => last && render(last));
+    if (view.focusKey) {
+      const el = byKey(root.querySelector('.jdp-cards'), view.focusKey);
+      if (el) {
+        el.scrollIntoView({ block: 'center' });
+        el.classList.add('jdp-focus');
+        view.focusKey = null;
+      }
+    }
+  };
+
+  const unsub = store.subscribe(render);
+  const unwatch = store.watch(() => root.isConnected && !root.closest('.hide'));
+  if (!store.current()) draw(root, null, view, () => undefined);
+  return () => {
+    unsub();
+    unwatch();
+  };
+}
+
+function byKey(list: Element | null, key: string): HTMLElement | null {
+  for (const el of Array.from(list?.children ?? [])) if ((el as HTMLElement).dataset.key === key) return el as HTMLElement;
+  return null;
+}
+
+/** What a card shows apart from its moving numbers; a change rebuilds the card. */
+function cardSig(c: Card, view: View): string {
+  const { Progress: _p, LeftBytes: _l, EtaSeconds: eta, Episodes: eps, ...rest } = c;
+  return JSON.stringify([rest, eta == null, eps?.map(e => [e.Number, e.State]), view.open.has(c.Key), view.busy.has(c.Key), view.notes.get(c.Key)]);
+}
+
+/** Updates only the moving numbers of a card that is already on screen. */
+function patchCard(el: HTMLElement, c: Card): void {
+  const t = f.tone(c);
+  const fg = el.querySelector<HTMLElement>('.jdp-card-body > .jdp-bar .itemProgressBarForeground');
+  if (fg) {
+    const pct = Math.max(0, Math.min(100, (c.Step === 'Ready' ? 1 : c.Progress) * 100));
+    fg.style.width = `${pct.toFixed(1)}%`;
+    fg.parentElement?.setAttribute('aria-valuenow', pct.toFixed(0));
+  }
+  const note = el.querySelector('.jdp-card-note');
+  const text = c.Tab === 'Waiting' ? null : f.timeNote(c);
+  if (note && text) note.textContent = text;
+  const size = el.querySelector('.jdp-size');
+  const sizeText = f.sizeLine(c);
+  if (size && sizeText) size.textContent = sizeText;
+  for (const ep of Array.from(el.querySelectorAll<HTMLElement>('.jdp-episode-list li[data-ep]'))) {
+    const e = c.Episodes?.find(x => String(x.Number) === ep.dataset.ep);
+    const st = ep.querySelector('.jdp-ep-state');
+    if (e && st) st.textContent = e.State === 'downloading' ? `downloading ${Math.floor(e.Progress * 100)} %` : e.State;
+  }
+  void t;
+}
+
+function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: () => void): void {
+  if (s) {
+    const mineCount = s.Items.filter(c => c.Mine).length;
+    if (view.mine === null) view.mine = mineCount > 0;
+    const scoped = s.Items.filter(c => c.Mine === view.mine);
+    const list = scoped.filter(c => c.Tab === view.tab);
+    const frame = JSON.stringify([s.IsAdmin, s.Unavailable, view.tab, view.mine, mineCount, s.Items.length,
+      TABS.map(t => scoped.filter(c => c.Tab === t.id).length), list.map(c => c.Key)]);
+    if (root.dataset.frame === frame) {
+      const ul = root.querySelector<HTMLElement>('.jdp-cards');
+      for (const c of list) {
+        const el = byKey(ul, c.Key);
+        if (!el) continue;
+        const sig = cardSig(c, view);
+        if (el.dataset.sig === sig) patchCard(el, c);
+        else el.replaceWith(card(c, s.IsAdmin, view, redraw));
+      }
+      return;
+    }
+    root.dataset.frame = frame;
+  }
+
+  clear(root);
+  root.append(h('h1', { class: 'jdp-heading', text: 'Downloads' }));
+  if (!s) {
+    root.append(h('p', { class: 'fieldDescription', text: 'Loading…' }));
+    return;
+  }
+
+  if (s.Unavailable.length > 0) {
+    root.append(h('p', { class: 'jdp-notice', attrs: { role: 'status' } }, icon('warning'),
+      s.IsAdmin ? ` Not reachable right now: ${s.Unavailable.join(', ')}. Cards show the last known state.`
+        : ' Some services are not reachable right now. Cards show the last known state.'));
+  }
+
+  const mineCount = s.Items.filter(c => c.Mine).length;
+  if (view.mine === null) view.mine = mineCount > 0;
+  const scoped = s.Items.filter(c => c.Mine === view.mine);
+
+  const tabs = h('div', { class: 'jdp-tabs', attrs: { role: 'tablist', 'aria-label': 'Download status' } });
+  for (const t of TABS) {
+    const n = scoped.filter(c => c.Tab === t.id).length;
+    const selected = view.tab === t.id;
+    tabs.append(h('button', {
+      class: `emby-button jdp-pill${selected ? ' jdp-pill-on' : ''}`,
+      text: `${t.label} (${n})`,
+      attrs: { type: 'button', role: 'tab', 'aria-selected': String(selected) },
+      on: { click: () => { view.tab = t.id; delete root.dataset.frame; redraw(); } },
+    }));
+  }
+
+  const scope = h('div', { class: 'jdp-scope', attrs: { role: 'group', 'aria-label': 'Whose requests' } });
+  for (const [mine, label] of [[true, `Mine (${mineCount})`], [false, `Others (${s.Items.length - mineCount})`]] as const) {
+    scope.append(h('button', {
+      class: `emby-button jdp-pill jdp-pill-small${view.mine === mine ? ' jdp-pill-on' : ''}`,
+      text: label,
+      attrs: { type: 'button', 'aria-pressed': String(view.mine === mine) },
+      on: { click: () => { view.mine = mine; delete root.dataset.frame; redraw(); } },
+    }));
+  }
+
+  root.append(h('div', { class: 'jdp-toolbar' }, tabs, scope));
+
+  const list = scoped.filter(c => c.Tab === view.tab);
+  if (list.length === 0) {
+    root.append(h('p', { class: 'jdp-empty fieldDescription', text: emptyText(view.tab, view.mine) }));
+    return;
+  }
+
+  const ul = h('ul', { class: 'jdp-cards' });
+  for (const c of list) ul.append(card(c, s.IsAdmin, view, redraw));
+  root.append(ul);
+}
+
+function emptyText(tab: TabId, mine: boolean | null): string {
+  const who = mine ? 'Your requests' : 'Nothing from others';
+  switch (tab) {
+    case 'Active': return mine ? 'None of your requests is downloading right now.' : 'Nothing else is downloading right now.';
+    case 'Requested': return `${who}: nothing waiting for approval or a release search.`;
+    case 'Waiting': return 'Nothing is waiting for its release.';
+    default: return 'Nothing finished in the last day.';
+  }
+}
+
+function cover(c: Card): HTMLElement {
+  const id = c.ItemId ?? c.BarItemIds?.[0];
+  const src = id ? api.itemImage(id, 180) : c.PosterUrl;
+  return h('div', { class: 'jdp-cover' }, src ? h('img', { attrs: { src, alt: '', loading: 'lazy', decoding: 'async' } }) : icon(c.Kind === 'movie' ? 'movie' : 'tv'));
+}
+
+function card(c: Card, isAdmin: boolean, view: View, redraw: () => void): HTMLElement {
+  const t = f.tone(c);
+  const problem = f.attentionLabel(c.Attention);
+  const li = h('li', { class: `jdp-card jdp-tone-${t}`, attrs: { 'data-key': c.Key, 'data-sig': cardSig(c, view) } });
+
+  const note = c.Tab === 'Waiting' ? (f.date(c.ExpectedRelease) ? `expected ${f.date(c.ExpectedRelease)}` : f.date(c.RetryAt) ? `next try ${f.date(c.RetryAt)}` : null)
+    : f.timeNote(c);
+  const head = h('div', { class: 'jdp-card-head' },
+    h('h2', { class: 'jdp-card-title', text: f.title(c) }),
+    note ? h('span', { class: 'jdp-card-note', text: note }) : null);
+
+  const body = h('div', { class: 'jdp-card-body' }, head, chain(c));
+
+  if (c.Tab === 'Active' || (c.Step === 'Ready' && c.Kind === 'season')) {
+    body.append(bar(c.Step === 'Ready' ? 1 : c.Progress, t));
+  }
+
+  const line = h('p', { class: 'jdp-card-line' },
+    h('span', { class: `jdp-step jdp-step-${t}`, text: problem ?? f.stepLabel(c.Step) }));
+  const bits: string[] = [];
+  const season = f.seasonLines(c.Summary);
+  if (season) bits.push(season.count, season.states);
+  const size = c.Tab === 'Active' ? f.sizeLine(c) : null;
+  if (size) bits.push(size);
+  if (c.SlowUpdates && c.Tab === 'Active') bits.push('updates about every minute');
+  if (c.Step === 'Unpacking' && c.EtaSeconds == null) bits.push('no estimate yet');
+  for (const b of bits.filter(Boolean)) line.append(h('span', { class: b === size ? 'jdp-bit jdp-size' : 'jdp-bit', text: b }));
+  body.append(line);
+
+  if (problem && isAdmin && c.AttentionDetail) body.append(h('p', { class: 'jdp-detail', text: c.AttentionDetail }));
+  if (isAdmin) {
+    const who = c.Requesters?.length ? `Requested by ${c.Requesters.join(', ')}` : c.ArrOnly ? 'Added in Radarr/Sonarr, no request' : null;
+    const dl = c.Downloads?.[0];
+    const meta = [who, dl ? [dl.Release, dl.Client, dl.Indexer].filter(Boolean).join(' · ') : null].filter(Boolean) as string[];
+    if (meta.length) body.append(h('p', { class: 'jdp-meta', text: meta.join(' — ') }));
+  }
+
+  if (c.Kind === 'season' && c.Episodes?.length) body.append(episodes(c, view, redraw));
+
+  const footer = h('div', { class: 'jdp-card-actions' });
+  if (c.Step === 'Ready' && c.ItemId) {
+    footer.append(h('a', { class: 'emby-button raised button-submit jdp-play', attrs: { href: `#/details?id=${c.ItemId}` } }, icon('play_arrow'), ' Play'));
+  }
+  if (isAdmin) for (const b of adminButtons(c, view, redraw)) footer.append(b);
+  if (footer.childElementCount) body.append(footer);
+  const result = view.notes.get(c.Key);
+  if (result) body.append(h('p', { class: `jdp-result ${result.ok ? 'jdp-ok' : 'jdp-fail'}`, text: result.text, attrs: { role: 'status' } }));
+
+  li.append(cover(c), body);
+  return li;
+}
+
+function chain(c: Card): HTMLElement {
+  const at = f.chainIndex(c.Step);
+  const ol = h('ol', { class: 'jdp-chain', attrs: { 'aria-label': `Step: ${f.stepLabel(c.Step)}` } });
+  f.CHAIN.forEach((name, i) => {
+    const state = i < at || c.Step === 'Ready' ? 'done' : i === at ? 'now' : 'todo';
+    ol.append(h('li', { class: `jdp-chain-${state}`, text: name, attrs: i === at ? { 'aria-current': 'step' } : {} }));
+  });
+  return ol;
+}
+
+export function bar(progress: number, t: string): HTMLElement {
+  const pct = Math.max(0, Math.min(100, progress * 100));
+  return h('div', {
+    class: `itemProgressBar jdp-bar jdp-bar-${t}`,
+    attrs: { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': pct.toFixed(0) },
+  }, h('div', { class: 'itemProgressBarForeground', attrs: { style: `width:${pct.toFixed(1)}%` } }));
+}
+
+function episodes(c: Card, view: View, redraw: () => void): HTMLElement {
+  const open = view.open.has(c.Key);
+  const wrap = h('div', { class: 'jdp-episodes' });
+  wrap.append(h('button', {
+    class: 'emby-button button-flat jdp-link',
+    text: open ? 'Hide episodes' : `Show ${c.Episodes!.length} episodes`,
+    attrs: { type: 'button', 'aria-expanded': String(open) },
+    on: { click: () => { if (open) view.open.delete(c.Key); else view.open.add(c.Key); redraw(); } },
+  }));
+  if (open) {
+    const ul = h('ul', { class: 'jdp-episode-list' });
+    for (const e of c.Episodes!) {
+      const label = e.State === 'downloading' ? `downloading ${Math.floor(e.Progress * 100)} %` : e.State;
+      ul.append(h('li', { attrs: { 'data-ep': String(e.Number) } }, h('span', { class: 'jdp-ep-no', text: `E${String(e.Number).padStart(2, '0')}` }),
+        h('span', { class: 'jdp-ep-title', text: e.Title ?? '' }), h('span', { class: 'jdp-ep-state', text: label })));
+    }
+    wrap.append(ul);
+  }
+  return wrap;
+}
+
+interface Act { action: string; label: string; ask: string; days?: number; danger?: boolean }
+
+export function actionsFor(c: Card): Act[] {
+  const name = f.title(c);
+  if (c.Step === 'PendingApproval') {
+    return [
+      { action: 'Approve', label: 'Approve', ask: `Approve the request for ${name}?` },
+      { action: 'Decline', label: 'Decline', ask: `Decline the request for ${name}?`, danger: true },
+    ];
+  }
+  const out: Act[] = [];
+  const hasDownload = (c.Downloads?.length ?? 0) > 0 || (c.Tab === 'Active' && c.Step !== 'WaitingForJellyfin');
+  if (hasDownload && c.Step !== 'Ready') {
+    if (c.Step === 'Paused') out.push({ action: 'Resume', label: 'Resume', ask: `Resume the download of ${name}?` });
+    else if (['Grabbed', 'Downloading'].includes(c.Step) && !c.Attention) out.push({ action: 'Pause', label: 'Pause', ask: `Pause the download of ${name}?` });
+    out.push({ action: 'BlocklistAndSearch', label: 'Blocklist and search', ask: `Blocklist this release of ${name} and search for another one?`, danger: true });
+    out.push({ action: 'Remove', label: 'Remove download', ask: `Remove the download of ${name}? Radarr/Sonarr will not search again by itself.`, danger: true });
+  }
+  if (['Searching', 'WaitingForRelease'].includes(c.Step) || c.Attention === 'NoReleaseFound') {
+    out.push({ action: 'SearchAgain', label: 'Search again', ask: `Search for ${name} again?` });
+  }
+  if (!hasDownload && c.Step !== 'Ready' && c.Tab !== 'Waiting') {
+    for (const [days, label] of [[20, '20 days'], [30, '1 month'], [60, '2 months']] as const) {
+      out.push({ action: 'MarkWaiting', days, label: `Waiting, retry in ${label}`, ask: `Move ${name} to Waiting for release and search again in ${label}?` });
+    }
+  }
+  return out;
+}
+
+function adminButtons(c: Card, view: View, redraw: () => void): HTMLElement[] {
+  return actionsFor(c).map(a => h('button', {
+    class: `emby-button ${a.danger ? 'button-flat jdp-danger' : 'raised'} jdp-action`,
+    text: a.label,
+    attrs: { type: 'button', ...(view.busy.has(c.Key) ? { disabled: 'disabled' } : {}) },
+    on: {
+      click: () => {
+        void confirmDialog(a.ask).then(async yes => {
+          if (!yes) return;
+          view.busy.add(c.Key);
+          view.notes.set(c.Key, { ok: true, text: 'Working…' });
+          redraw();
+          const r = await api.action(c.Key, a.action, a.days).catch(() => ({ Ok: false, Message: 'The server did not answer.' }));
+          view.busy.delete(c.Key);
+          view.notes.set(c.Key, { ok: r.Ok, text: r.Ok ? `Done: ${r.Message}` : `Failed: ${r.Message}` });
+          window.setTimeout(() => { view.notes.delete(c.Key); redraw(); }, 8000);
+          redraw();
+          store.kick();
+        });
+      },
+    },
+  }));
+}
+
+/** A small themed confirm dialog (native <dialog>, text only). */
+export function confirmDialog(question: string): Promise<boolean> {
+  return new Promise(resolve => {
+    const yes = h('button', { class: 'emby-button raised button-submit', text: 'Yes', attrs: { type: 'button' } });
+    const no = h('button', { class: 'emby-button raised button-cancel', text: 'Cancel', attrs: { type: 'button' } });
+    const dlg = h('dialog', { class: 'jdp-dialog dialog', attrs: { 'aria-label': 'Confirm' } },
+      h('p', { class: 'jdp-dialog-text', text: question }), h('div', { class: 'jdp-dialog-buttons' }, no, yes));
+    const done = (v: boolean): void => {
+      dlg.close();
+      dlg.remove();
+      resolve(v);
+    };
+    yes.addEventListener('click', () => done(true));
+    no.addEventListener('click', () => done(false));
+    dlg.addEventListener('cancel', e => { e.preventDefault(); done(false); });
+    document.body.append(dlg);
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+    no.focus();
+  });
+}

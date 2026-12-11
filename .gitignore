@@ -1,7 +1,7 @@
 # build
 bin/
 obj/
-node_modules/
+node_modules
 src/Jellyfin.Plugin.DownloadProgress/Web/dist/
 dist/
 *.user
