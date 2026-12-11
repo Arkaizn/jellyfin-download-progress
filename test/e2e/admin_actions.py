@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "stack" / "lib"))
-from stack import jellyfin_admin, load_env, qbit, radarr, sab, seerr_admin, seerr_login, wait_for  # noqa: E402
+from stack import JELLYFIN, Client, jellyfin_admin, load_env, qbit, radarr, sab, seerr_admin, seerr_login, wait_for  # noqa: E402
 
 TMDB, TITLE = 457784, "Agent 327"
 KEY = f"movie:{TMDB}"
@@ -60,6 +60,11 @@ def main() -> int:
         q.post_form("/api/v2/torrents/delete", {"hashes": "|".join(hashes), "deleteFiles": "true"})
     sab("config", name="speedlimit", value="100K")
     q.post_form("/api/v2/transfer/setDownloadLimit", {"limit": str(100 * 1024)})
+
+    # a card left by an aborted run still holds the old request id: let the plugin drop it first
+    secret = jf.get("/DownloadProgress/Admin/Settings")["InboundWebhookSecret"]
+    Client(JELLYFIN, {"Authorization": f"Bearer {secret}"}).post("/DownloadProgress/Webhook/seerr", {"notification_type": "TEST_NOTIFICATION"})
+    wait_for(lambda: card() is None, "old card gone", timeout=60, interval=0.5)
 
     alice = seerr_login(env["JF_USER1"], env["JF_USER1_PASS"])
     alice.post("/api/v1/request", {"mediaType": "movie", "mediaId": TMDB})
