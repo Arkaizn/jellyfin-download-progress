@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import json
 import sqlite3
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -96,6 +97,8 @@ def main() -> int:
     c = on_tab(key, "NotFound")
     check(c["Attention"] == "NoReleaseFound" and c.get("SearchingSince"), f"film on Not found, searching since {c.get('SearchingSince')}")
     check(not c.get("BarItemIds"), "no poster bar for a Not found card")
+    rc = subprocess.run(["scripts/browser.sh", "not_found_tab.mjs", c["Title"]], cwd=Path(__file__).resolve().parents[2], check=False).returncode
+    check(rc == 0, "browser: Not found tab, card and its actions")
     mine = card(key, alice_jf)
     check(mine is not None and mine["Tab"] == "NotFound" and not mine.get("AttentionDetail"), "alice sees her card on Not found")
 

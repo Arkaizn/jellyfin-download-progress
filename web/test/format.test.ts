@@ -61,6 +61,8 @@ describe('format', () => {
     expect(f.searchingFor('2026-10-25T08:00:00Z', now)).toBe('searching for 47 days');
     expect(f.searchingFor('2026-12-10T08:00:00Z', now)).toBe('searching for 1 day');
     expect(f.searchingFor(undefined, now)).toBeNull();
+    expect(f.tone({ Step: 'Searching', Attention: 'NoReleaseFound' })).toBe('wait');
+    expect(f.tone({ Step: 'Searching', Attention: 'NotInArr' })).toBe('problem');
   });
 
   it('home row puts own titles first and ready ones last', () => {

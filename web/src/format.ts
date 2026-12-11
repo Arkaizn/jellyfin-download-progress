@@ -18,7 +18,7 @@ const STEP: Record<string, string> = {
 const ATTENTION: Record<string, string> = {
   DownloadFailed: 'Download failed',
   ImportBlocked: 'Import needs attention',
-  NoReleaseFound: 'No release found yet',
+  NoReleaseFound: 'No release found',
   ClientUnavailable: 'Download client not reachable',
   ArrUnavailable: 'Radarr or Sonarr not reachable',
   NotInJellyfin: 'Imported, not in Jellyfin yet',
@@ -58,6 +58,7 @@ export function chainIndex(step: string): number {
 
 /** Kind of step for colouring: work, wait, done or problem. */
 export function tone(c: Pick<Card, 'Step' | 'Attention'>): 'problem' | 'done' | 'work' | 'wait' {
+  if (c.Attention === 'NoReleaseFound') return 'wait'; // the Not found tab: a slow state, not an error
   if (c.Attention) return 'problem';
   if (c.Step === 'Ready') return 'done';
   if (['PendingApproval', 'Searching', 'WaitingForRelease', 'Paused'].includes(c.Step)) return 'wait';
