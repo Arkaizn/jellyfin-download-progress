@@ -23,15 +23,28 @@ function rowBar(c: Card): HTMLElement {
   return h('div', { class: `jdp-poster jdp-poster-bare jdp-tone-${t}` }, bar(c.Step === 'Ready' ? 1 : c.Progress, t));
 }
 
-function posterCard(c: Card): HTMLElement {
+/**
+ * Where a poster leads. Own titles (and every title for admins) open the Downloads page at the card; a normal
+ * user's page lists only their own requests, so someone else's title opens its Jellyfin item, or nothing.
+ */
+export function rowHref(c: Card, isAdmin: boolean): string | null {
+  if (c.Mine || isAdmin) return pageHref(c.Key);
   const id = c.ItemId ?? c.BarItemIds?.[0];
+  return id ? `#/details?id=${encodeURIComponent(id)}` : null;
+}
+
+function posterCard(c: Card, isAdmin: boolean): HTMLElement {
+  const id = c.ItemId ?? c.BarItemIds?.[0];
+  const href = rowHref(c, isAdmin);
   const src = id ? api.itemImage(id, 360) : c.PosterUrl;
   const img = src ? h('img', { class: 'jdp-row-img', attrs: { src, alt: '', loading: 'lazy', decoding: 'async' } }) : icon(c.Kind === 'movie' ? 'movie' : 'tv', 'jdp-row-icon');
   return h('div', { class: 'card overflowPortraitCard card-hoverable jdp-row-card', attrs: { 'data-key': c.Key } },
     h('div', { class: 'cardBox cardBox-bottompadded' },
       h('div', { class: 'cardScalable' },
         h('div', { class: 'cardPadder cardPadder-overflowPortrait' }),
-        h('a', { class: 'cardImageContainer coveredImage cardContent jdp-row-link', attrs: { href: pageHref(c.Key), 'aria-label': `${f.title(c)}: ${f.posterLabel(c)}` } }, img),
+        href
+          ? h('a', { class: 'cardImageContainer coveredImage cardContent jdp-row-link', attrs: { href, 'aria-label': `${f.title(c)}: ${f.posterLabel(c)}` } }, img)
+          : h('div', { class: 'cardImageContainer coveredImage cardContent jdp-row-link', attrs: { role: 'img', 'aria-label': `${f.title(c)}: ${f.posterLabel(c)}` } }, img),
         rowBar(c)),
       h('div', { class: 'cardText cardTextCentered cardText-first', text: c.Kind === 'season' && c.Season != null ? `${c.Title} S${c.Season}` : c.Title }),
       h('div', { class: `cardText cardTextCentered cardText-secondary jdp-row-step jdp-tone-${f.tone(c)}` }, h('span', { text: f.posterLabel(c) }))));
@@ -57,7 +70,7 @@ function draw(): void {
   const cards = order(s.Items);
   // Rebuild only when the set of cards or a step changes; progress just moves the bars,
   // so the row keeps its scroll position and focus.
-  const sig = JSON.stringify(cards.map(c => [c.Key, c.Step, c.Attention ?? '', c.Tab, c.ItemId ?? '', c.PosterUrl ?? '']));
+  const sig = JSON.stringify([s.IsAdmin, cards.map(c => [c.Key, c.Step, c.Attention ?? '', c.Tab, c.ItemId ?? '', c.PosterUrl ?? '', c.BarItemIds?.[0] ?? ''])]);
   if (row.dataset.sig === sig) {
     for (const c of cards) {
       const el = Array.from(row.querySelectorAll<HTMLElement>('.jdp-row-card')).find(x => x.dataset.key === c.Key);
@@ -73,7 +86,7 @@ function draw(): void {
   row.dataset.sig = sig;
   clear(row);
   const items = h('div', { class: 'jdp-row-items focuscontainer-x' });
-  for (const c of cards) items.append(posterCard(c));
+  for (const c of cards) items.append(posterCard(c, s.IsAdmin));
   row.append(
     h('div', { class: 'sectionTitleContainer sectionTitleContainer-cards padded-left' },
       h('a', { class: 'sectionTitle-link sectionTitleTextButton', attrs: { href: pageHref() } },

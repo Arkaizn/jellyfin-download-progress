@@ -36,10 +36,15 @@ describe('who sees which card', () => {
     expect(titles).toEqual(['Mine (2012)']);
     expect(root.querySelector('.jdp-scope')).toBeNull();
     expect(home.querySelector('.jdp-home-row')?.textContent).toContain('Theirs');
+    const links = [...home.querySelectorAll<HTMLElement>('.jdp-row-card')].map(el => [el.dataset.key, el.querySelector('a')?.getAttribute('href') ?? null]);
+    expect(links).toContainEqual(['movie:2', '#/details?id=99999999-2222-3333-4444-555555555555']);
+    expect(links.find(l => l[0] === 'movie:1')?.[1]).toContain('movie%3A1');
     expect(count).toBe(1);
 
     store.publish({ ...state([mine, other], true), Version: 2 });
     expect(root.querySelector('.jdp-scope')).not.toBeNull();
+    const admin = home.querySelector<HTMLElement>('.jdp-row-card[data-key="movie:2"] a')?.getAttribute('href') ?? '';
+    expect(admin).not.toContain('details');
     expect(count).toBe(2);
   });
 });
