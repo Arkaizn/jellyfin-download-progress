@@ -16,7 +16,11 @@ public sealed class SnapshotGatherer
     private const int MaxPages = 20;
     private const int SabHistoryLimit = 40;
 
-    /// <summary>Failed reads in a row before a service counts as not reachable (one slow answer is no outage).</summary>
+    /// <summary>
+    /// Failed reads in a row before a download client counts as not reachable: they are read every second while
+    /// someone watches, and one slow answer (SABnzbd while it unpacks) is no outage. Seerr, Radarr and Sonarr are
+    /// read minutes apart, so one failure there already counts.
+    /// </summary>
     public const int FailuresBeforeUnavailable = 3;
 
     // While every download is still in SABnzbd's queue its history has nothing new for the cards; read it now and then.
@@ -32,6 +36,7 @@ public sealed class SnapshotGatherer
     private readonly HashSet<string> _unavailable = new(StringComparer.Ordinal);
     private readonly HashSet<string> _arrRead = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _failures = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _failedThisRead = new(StringComparer.Ordinal);
     private SabHistoryResponse? _sabHistory;
     private DateTimeOffset _sabHistoryAt;
 
@@ -85,6 +90,11 @@ public sealed class SnapshotGatherer
     public async Task<ServiceSnapshot> FullAsync(IReadOnlyCollection<ItemMemory> memory, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(memory);
+        lock (_lock)
+        {
+            _failedThisRead.Clear();
+        }
+
         await ReadSeerrAsync(cancellationToken).ConfigureAwait(false);
         var wantedMovies = _requests.Where(r => r.Type == "movie" && r.Media?.TmdbId is not null).Select(r => r.Media!.TmdbId!.Value)
             .Concat(memory.Select(m => m.Last).Where(l => l is { IsMovie: true, TmdbId: not null }).Select(l => l!.TmdbId!.Value))
@@ -117,6 +127,11 @@ public sealed class SnapshotGatherer
     /// <returns>The snapshot.</returns>
     public async Task<ServiceSnapshot> ClientsAsync(CancellationToken cancellationToken)
     {
+        lock (_lock)
+        {
+            _failedThisRead.Clear();
+        }
+
         await ReadClientsAsync(cancellationToken).ConfigureAwait(false);
         return Compose();
     }
@@ -171,6 +186,7 @@ public sealed class SnapshotGatherer
                 InJellyfin = _inJellyfin,
                 Titles = new Dictionary<string, TitleInfo>(_titles, StringComparer.Ordinal),
                 Unavailable = _unavailable.ToHashSet(StringComparer.Ordinal),
+                FailedReads = _failedThisRead.ToHashSet(StringComparer.Ordinal),
                 ArrRead = _arrRead.ToHashSet(StringComparer.Ordinal),
             };
         }
@@ -464,7 +480,8 @@ public sealed class SnapshotGatherer
             }
             catch (ServiceException)
             {
-                // Titles are cosmetic; the arr app's title is used meanwhile.
+                // Titles are cosmetic; the arr app's title is used meanwhile. Seerr not answering: try next time.
+                break;
             }
         }
     }
@@ -488,8 +505,10 @@ public sealed class SnapshotGatherer
             lock (_lock)
             {
                 // The last answer's data stays in use until the service has failed several reads in a row.
+                _failedThisRead.Add(service);
                 var failed = _failures[service] = _failures.GetValueOrDefault(service) + 1;
-                if (failed < FailuresBeforeUnavailable)
+                var client = service is ServiceNames.Sabnzbd or ServiceNames.QBittorrent;
+                if (client && failed < FailuresBeforeUnavailable)
                 {
                     _logger.LogDebug("{Service} did not answer ({Failed} in a row): {Reason}", service, failed, ex.Reason);
                 }

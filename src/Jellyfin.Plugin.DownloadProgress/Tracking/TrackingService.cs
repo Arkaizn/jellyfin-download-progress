@@ -243,7 +243,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
         if (full)
         {
             FullReads++;
-            LastFullReadComplete = snapshot.Unavailable.Count == 0;
+            LastFullReadComplete = snapshot.Unavailable.Count == 0 && snapshot.FailedReads.Count == 0;
         }
         else
         {

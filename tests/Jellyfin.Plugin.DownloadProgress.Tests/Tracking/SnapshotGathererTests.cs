@@ -93,13 +93,6 @@ public class SnapshotGathererTests
         Assert.Single(first.RadarrQueue);
 
         api.Down.Add(ServiceKind.Radarr);
-        for (var i = 1; i < SnapshotGatherer.FailuresBeforeUnavailable; i++)
-        {
-            var slow = await g.FullAsync([], CancellationToken.None);
-            Assert.Single(slow.RadarrQueue);
-            Assert.DoesNotContain(ServiceNames.Radarr, slow.Unavailable); // a few slow answers are no outage
-        }
-
         var second = await g.FullAsync([], CancellationToken.None);
         Assert.Single(second.RadarrQueue);
         Assert.Contains(ServiceNames.Radarr, second.Unavailable);
@@ -107,6 +100,30 @@ public class SnapshotGathererTests
         api.Down.Clear();
         var third = await g.FullAsync([], CancellationToken.None);
         Assert.DoesNotContain(ServiceNames.Radarr, third.Unavailable);
+    }
+
+    [Fact]
+    public async Task A_download_client_counts_as_unreachable_only_after_three_failed_reads_in_a_row()
+    {
+        var api = new FakeApi();
+        api.Responses["Radarr /api/v3/queue"] = "queue-radarr-importblocked-manual.json"; // a Usenet download
+        api.Responses["Sabnzbd /api queue"] = "api-sab-queue.json";
+        api.Responses["Sabnzbd /api history"] = "api-sab-history.json";
+        var g = Gatherer(api);
+        await g.FullAsync([], CancellationToken.None);
+        api.Down.Add(ServiceKind.Sabnzbd);
+        for (var i = 1; i < SnapshotGatherer.FailuresBeforeUnavailable; i++)
+        {
+            var slow = await g.ClientsAsync(CancellationToken.None);
+            Assert.DoesNotContain(ServiceNames.Sabnzbd, slow.Unavailable);
+            Assert.Contains(ServiceNames.Sabnzbd, slow.FailedReads);
+        }
+
+        Assert.Contains(ServiceNames.Sabnzbd, (await g.ClientsAsync(CancellationToken.None)).Unavailable);
+        api.Down.Clear();
+        var back = await g.ClientsAsync(CancellationToken.None);
+        Assert.DoesNotContain(ServiceNames.Sabnzbd, back.Unavailable);
+        Assert.Empty(back.FailedReads);
     }
 
     [Fact]
