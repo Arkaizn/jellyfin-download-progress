@@ -399,6 +399,7 @@ Asked for by the maintainer on 2026-12-11. Not built in v1.
   from that card inside Jellyfin. It shows the same information and offers the same choices as
   the manual import in Radarr/Sonarr (files, matched title, season and episodes, quality,
   language, release group, the rejection reasons) and works the same way, through their API.
+  Design below, for review; not built.
 - **Open in Radarr or Sonarr.** Every film and series gets an entry in its item menu that opens it
   directly in Radarr or Sonarr: either its film or series page, or its activity page there.
   *Built (2026-12-11):* Jellyfin's own item menu (the "…" on a film, series, season or episode
@@ -408,6 +409,65 @@ Asked for by the maintainer on 2026-12-11. Not built in v1.
   Radarr/Sonarr queue". The addresses come from optional settings "Radarr/Sonarr address for
   links" (as admins' browsers reach them); empty means the connection URL. Only admins get the
   links, and the server builds them from those settings and Radarr/Sonarr's own ids.
+
+### Manual import: design (2026-12-11, for review)
+
+Checked against the test stack's Radarr (Big Buck Bunny, rejected as "Sample"; Cosmos Laundromat,
+"not found in the grabbed release"). Only reading calls and the re-check were run; the import
+command itself was not sent.
+
+**Where.** A card on Active with "Import needs attention" (Radarr/Sonarr `importBlocked` or
+`importPending` with a message) gets **"Import manually…"** for admins, as its main button. It
+opens a dialog on the Downloads page, like Radarr/Sonarr's own manual import, for that one
+download.
+
+**What the dialog shows**, one row per file of the download, from
+`GET /api/v3/manualimport?downloadId=<id>&filterExistingFiles=true`:
+- file name (relative path) and size;
+- matched title: the film (Radarr) or series, season and episodes (Sonarr);
+- quality (for example WEBDL-480p), languages, release group;
+- the **rejection reasons** in plain words (for example "Sample", "not found in the grabbed
+  release"), marked as permanent or temporary;
+- a checkbox per file; files with a permanent rejection start unticked.
+
+**What can be changed per row**, with choices the server reads from Radarr/Sonarr (never free
+text that is sent on as an address or path):
+- the film (search among Radarr's films), or the series, season and episodes (Sonarr's
+  episodes of that series);
+- quality (`/api/v3/qualitydefinition`), languages (`/api/v3/language`), release group (text,
+  length-limited, sent as data only).
+After a change the server asks Radarr/Sonarr to re-check the rows (`POST /api/v3/manualimport`
+with the changed rows; it answers with fresh rejections and changes nothing), so the dialog shows
+what Radarr/Sonarr would say before importing.
+
+**Import.** "Import" with a confirmation ("Import 1 file into Cosmos Laundromat (2015)? Radarr moves
+or copies it as set in Radarr.") sends `POST /api/v3/command` with `name: "ManualImport"`,
+`importMode: "auto"` and the ticked rows (`path`, `movieId` or `seriesId` + `episodeIds`,
+`quality`, `languages`, `releaseGroup`, `downloadId`, `indexerFlags`). The card follows the
+command (`GET /api/v3/command/<id>`) and then the usual import steps; the result shows on the
+card like other actions.
+
+**Security.**
+- Admin only (elevation policy), like the other actions.
+- **The browser never sends a path.** The server keeps the candidate list it fetched for that
+  download (by card key and download id, a few minutes) and the browser refers to rows by their
+  index there; the server fills in the paths. A row whose path is not under the download's
+  output path from the queue is refused.
+- Film, series, episode, quality and language choices are ids the server checks against what
+  Radarr/Sonarr returned; anything else is refused.
+- Non-admins never see paths or release names (as now).
+
+**Open questions for the maintainer.**
+1. Import mode: always "auto" (Radarr/Sonarr's own setting: move for Usenet, copy or hardlink
+   for torrents), or a choice in the dialog like in Radarr/Sonarr (move / copy)?
+2. Imports into a different title than the one requested (the "wrong film" case): allowed, or
+   only into the card's own title? Allowing it is more flexible; restricting it avoids mistakes.
+3. Rows with a permanent rejection such as "Sample": importable after ticking them (Radarr allows
+   it), or hidden?
+4. Downloads without a card (only in the Radarr/Sonarr queue, not tracked): out of scope, or a
+   small "Queue problems" list for admins?
+5. Season packs with many files: is one dialog with all episodes fine, or should it group by
+   season?
 
 ## Confirmed by the maintainer after the draft
 
