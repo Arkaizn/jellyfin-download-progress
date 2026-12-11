@@ -22,6 +22,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
     private static readonly TimeSpan[] AfterWebhook = [TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(40)];
 
     private readonly SnapshotGatherer _gatherer;
+    private readonly UnpackEstimator? _unpack;
     private readonly TrackingStore _store;
     private readonly ViewerRegistry _viewers;
     private readonly IConfigProvider _config;
@@ -44,8 +45,10 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
     /// <param name="config">Configuration.</param>
     /// <param name="time">Clock.</param>
     /// <param name="logger">Logger.</param>
-    public TrackingService(SnapshotGatherer gatherer, TrackingStore store, ViewerRegistry viewers, IConfigProvider config, TimeProvider time, ILogger<TrackingService> logger)
+    /// <param name="unpack">Unpack estimator (optional in tests).</param>
+    public TrackingService(SnapshotGatherer gatherer, TrackingStore store, ViewerRegistry viewers, IConfigProvider config, TimeProvider time, ILogger<TrackingService> logger, UnpackEstimator? unpack = null)
     {
+        _unpack = unpack;
         _gatherer = gatherer;
         _store = store;
         _viewers = viewers;
@@ -223,7 +226,11 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
         }
 
         var cfg = _config.Current;
-        var options = new ReconcileOptions { ReadyRetention = TimeSpan.FromHours(Math.Max(1, cfg.ReadyRetentionHours)) };
+        var options = new ReconcileOptions
+        {
+            ReadyRetention = TimeSpan.FromHours(Math.Max(1, cfg.ReadyRetentionHours)),
+            UnpackEstimate = _unpack is null ? null : _unpack.Remaining,
+        };
         ReconcileResult result;
         lock (_lock)
         {

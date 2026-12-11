@@ -19,6 +19,7 @@ public sealed class SnapshotGatherer
     private readonly IServiceApi _api;
     private readonly IJellyfinIndex _index;
     private readonly TimeProvider _time;
+    private readonly UnpackEstimator? _unpack;
     private readonly ILogger<SnapshotGatherer> _logger;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, TitleInfo> _titles = new(StringComparer.Ordinal);
@@ -45,12 +46,14 @@ public sealed class SnapshotGatherer
     /// <param name="index">Jellyfin index.</param>
     /// <param name="time">Clock.</param>
     /// <param name="logger">Logger.</param>
-    public SnapshotGatherer(IServiceApi api, IJellyfinIndex index, TimeProvider time, ILogger<SnapshotGatherer> logger)
+    /// <param name="unpack">Unpack estimator that learns from SABnzbd's history (optional in tests).</param>
+    public SnapshotGatherer(IServiceApi api, IJellyfinIndex index, TimeProvider time, ILogger<SnapshotGatherer> logger, UnpackEstimator? unpack = null)
     {
         _api = api;
         _index = index;
         _time = time;
         _logger = logger;
+        _unpack = unpack;
     }
 
     /// <summary>Gets the services that failed in their last read.</summary>
@@ -298,6 +301,7 @@ public sealed class SnapshotGatherer
                 var history = await _api.GetAsync<SabHistoryResponse>(ServiceKind.Sabnzbd, "/api",
                     Q(("mode", "history"), ("limit", SabHistoryLimit.ToString(CultureInfo.InvariantCulture))), ct).ConfigureAwait(false);
                 var jobs = ClientDownloadMapper.FromSabnzbd(queue, history);
+                _unpack?.Learn(history.History.Slots);
                 lock (_lock)
                 {
                     _sabJobs = jobs;

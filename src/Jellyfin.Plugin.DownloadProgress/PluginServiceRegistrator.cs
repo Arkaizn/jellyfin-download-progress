@@ -33,6 +33,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Tracking.IJellyfinIndex, Placeholders.LibraryIndex>();
         serviceCollection.AddSingleton<Tracking.SnapshotGatherer>();
         serviceCollection.AddSingleton<Tracking.TrackingStore>();
+        serviceCollection.AddSingleton<Tracking.UnpackEstimator>();
         serviceCollection.AddSingleton<Tracking.ViewerRegistry>();
         serviceCollection.AddSingleton<Tracking.TrackingService>();
         serviceCollection.AddSingleton<Tracking.AdminActions>();

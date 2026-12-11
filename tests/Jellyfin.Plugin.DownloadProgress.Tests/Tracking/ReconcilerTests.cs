@@ -132,6 +132,38 @@ public class ReconcilerTests
     }
 
     [Fact]
+    public void Unpacking_shows_no_time_without_history()
+    {
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Unpacking)]));
+        Assert.Null(item.Eta);
+    }
+
+    [Theory]
+    [InlineData(ClientPhase.Verifying)]
+    [InlineData(ClientPhase.Repairing)]
+    public void Repair_shows_no_time_even_with_history(ClientPhase phase)
+    {
+        _options.UnpackEstimate = (_, _) => TimeSpan.FromMinutes(3);
+        Assert.Null(One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie(), [Record("SAB1")], [Job("SAB1", phase)])).Eta);
+    }
+
+    [Fact]
+    public void Unpacking_estimate_counts_from_when_unpacking_started()
+    {
+        var spent = new List<TimeSpan>();
+        _options.UnpackEstimate = (bytes, elapsed) =>
+        {
+            spent.Add(elapsed);
+            return TimeSpan.FromMinutes(5) - elapsed;
+        };
+        var req = Request(1, SeerrRequestStatus.Approved);
+        One(Snap(T0, [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Unpacking)]));
+        var item = One(Snap(T0.AddMinutes(2), [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Unpacking)]));
+        Assert.Equal([TimeSpan.Zero, TimeSpan.FromMinutes(2)], spent);
+        Assert.Equal(TimeSpan.FromMinutes(3), item.Eta);
+    }
+
+    [Fact]
     public void Blocked_import_needs_attention_with_the_arr_reason()
     {
         var rec = Record("SAB1", state: "importBlocked", status: "completed", left: 0);

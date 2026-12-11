@@ -99,6 +99,17 @@ public sealed class SabHistorySlot
 
     /// <summary>Gets or sets the unix time completed.</summary>
     public long Completed { get; set; }
+
+    /// <summary>Gets or sets the post-processing stages the job went through (only their names are used).</summary>
+    [JsonPropertyName("stage_log")]
+    public List<SabStage> StageLog { get; set; } = [];
+}
+
+/// <summary>One post-processing stage of a finished job.</summary>
+public sealed class SabStage
+{
+    /// <summary>Gets or sets the stage name: Source, Download, Repair, Unpack, …</summary>
+    public string? Name { get; set; }
 }
 
 /// <summary>One qBittorrent torrent (<c>/api/v2/torrents/info</c>).</summary>

@@ -14,6 +14,9 @@ public sealed class ReconcileOptions
 
     /// <summary>Gets or sets how long after the import Jellyfin may take before admins are told.</summary>
     public TimeSpan JellyfinTimeout { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Gets or sets the unpack estimate: size and time spent so far → time left, or null without history.</summary>
+    public Func<long, TimeSpan, TimeSpan?>? UnpackEstimate { get; set; }
 }
 
 /// <summary>Result of one reconcile.</summary>
@@ -151,6 +154,13 @@ public static class Reconciler
             }
 
             Remember(item, d, mem, s.Now);
+            if (item.Step is Step.Verifying or Step.Repairing or Step.Unpacking)
+            {
+                // a client's download time means nothing here; unpacking gets an estimate only with history
+                item.Eta = item.Step == Step.Unpacking && options.UnpackEstimate is { } estimate && mem.StepTimes.TryGetValue(Step.Unpacking, out var since)
+                    ? estimate(item.TotalBytes, s.Now - since)
+                    : null;
+            }
             if (item.Step == Step.Ready && mem.ReadyAt + options.ReadyRetention < s.Now)
             {
                 memory.Remove(d.Key);
