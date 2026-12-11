@@ -14,7 +14,8 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]['id'];
 
-interface View { alerts?: HTMLElement; tab: TabId; mine: boolean | null; open: Set<string>; busy: Set<string>; notes: Map<string, { ok: boolean; text: string }>; focusKey: string | null }
+type Scope = 'all' | 'mine' | 'others';
+interface View { alerts?: HTMLElement; tab: TabId; mine: Scope | null; open: Set<string>; busy: Set<string>; notes: Map<string, { ok: boolean; text: string }>; focusKey: string | null }
 
 export const PAGE_URL = '/DownloadProgress/Web/Page';
 
@@ -37,7 +38,7 @@ export function mount(root: HTMLElement): () => void {
       const target = s.Items.find(c => c.Key === view.focusKey);
       if (target) {
         view.tab = target.Tab;
-        view.mine = target.Mine;
+        if (view.mine !== 'all') view.mine = target.Mine ? 'mine' : 'others';
       }
     }
     draw(root, s, view, () => last && render(last));
@@ -90,9 +91,7 @@ function patchCard(el: HTMLElement, c: Card): void {
 function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: () => void): void {
   if (s) {
     const mineCount = s.Items.filter(c => c.Mine).length;
-    if (!s.IsAdmin) view.mine = true;
-    else if (view.mine === null) view.mine = mineCount > 0;
-    const scoped = s.Items.filter(c => c.Mine === view.mine);
+    const scoped = inScope(s, view);
     const list = scoped.filter(c => c.Tab === view.tab);
     const frame = JSON.stringify([s.IsAdmin, s.Unavailable, view.tab, view.mine, mineCount, s.Items.length, view.notes.get(BULK)?.text ?? '', bulkCounts(s.Items, view.tab),
       TABS.map(t => scoped.filter(c => c.Tab === t.id).length), list.map(c => c.Key)]);
@@ -126,9 +125,7 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
 
   // Normal users see only their own requests here; everyone's titles still show on posters and the home row.
   const mineCount = s.Items.filter(c => c.Mine).length;
-  if (!s.IsAdmin) view.mine = true;
-  else if (view.mine === null) view.mine = mineCount > 0;
-  const scoped = s.Items.filter(c => c.Mine === view.mine);
+  const scoped = inScope(s, view);
 
   const tabs = h('div', { class: 'jdp-tabs', attrs: { role: 'tablist', 'aria-label': 'Download status' } });
   for (const t of TABS) {
@@ -143,7 +140,7 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
   }
 
   const scope = h('div', { class: 'jdp-scope', attrs: { role: 'group', 'aria-label': 'Whose requests' } });
-  for (const [mine, label] of [[true, `Mine (${mineCount})`], [false, `Others (${s.Items.length - mineCount})`]] as const) {
+  for (const [mine, label] of [['all', `All (${s.Items.length})`], ['mine', `Mine (${mineCount})`], ['others', `Others (${s.Items.length - mineCount})`]] as const) {
     scope.append(h('button', {
       class: `emby-button jdp-pill jdp-pill-small${view.mine === mine ? ' jdp-pill-on' : ''}`,
       text: label,
@@ -210,10 +207,18 @@ function bulkMenu(s: ItemsResponse, view: View, redraw: () => void): HTMLElement
   return items.length ? moreMenu('Actions for this tab', items) : null;
 }
 
-function emptyText(tab: TabId, mine: boolean | null): string {
-  const who = mine ? 'Your requests' : 'Nothing from others';
+/** The cards for the chosen scope: normal users see only their own; admins choose all (own first), mine or others. */
+export function inScope(s: ItemsResponse, view: { mine: Scope | null }): Card[] {
+  if (!s.IsAdmin) view.mine = 'mine';
+  else if (view.mine === null) view.mine = 'all';
+  if (view.mine === 'all') return [...s.Items].sort((a, b) => Number(b.Mine) - Number(a.Mine));
+  return s.Items.filter(c => c.Mine === (view.mine === 'mine'));
+}
+
+function emptyText(tab: TabId, mine: Scope | null): string {
+  const who = mine === 'mine' ? 'Your requests' : mine === 'all' ? 'Requests' : 'Nothing from others';
   switch (tab) {
-    case 'Active': return mine ? 'None of your requests is downloading right now.' : 'Nothing else is downloading right now.';
+    case 'Active': return mine === 'mine' ? 'None of your requests is downloading right now.' : mine === 'all' ? 'Nothing is downloading right now.' : 'Nothing else is downloading right now.';
     case 'Requested': return `${who}: nothing waiting for approval or a release search.`;
     case 'Waiting': return 'Nothing is waiting for its release.';
     default: return 'Nothing finished in the last day.';

@@ -43,6 +43,10 @@ describe('who sees which card', () => {
 
     store.publish({ ...state([mine, other], true), Version: 2 });
     expect(root.querySelector('.jdp-scope')).not.toBeNull();
+    const pills = [...root.querySelectorAll('.jdp-scope button')].map(b => [b.textContent, b.getAttribute('aria-pressed')]);
+    expect(pills.map(x => x[0])).toEqual(['All (2)', 'Mine (1)', 'Others (1)']);
+    root.querySelector<HTMLElement>('.jdp-scope button')?.click(); // All: own requests first
+    expect([...root.querySelectorAll('.jdp-card-title')].map(e => e.textContent)).toEqual(['Mine (2012)', 'Theirs (2012)']);
     const admin = home.querySelector<HTMLElement>('.jdp-row-card[data-key="movie:2"] a')?.getAttribute('href') ?? '';
     expect(admin).not.toContain('details');
     expect(count).toBe(2);
@@ -61,5 +65,17 @@ describe('requested tab and bulk actions', () => {
     expect(page.bulkCounts(items, 'Requested')).toEqual({ search: 1, approve: 1 });
     expect(page.bulkCounts(items, 'Waiting')).toEqual({ search: 1, approve: 0 });
     expect(page.bulkCounts(items, 'Active')).toEqual({ search: 0, approve: 0 });
+  });
+});
+
+describe('admin scope', () => {
+  it('starts admins on All with their own requests first; normal users only get their own', async () => {
+    const page = await import('../src/page');
+    const items = [card({ Key: 'movie:2', Title: 'Theirs', Mine: false }), card({ Key: 'movie:1', Title: 'Mine', Mine: true })];
+    const admin = { mine: null as null | 'all' | 'mine' | 'others' };
+    expect(page.inScope({ Items: items, IsAdmin: true } as never, admin).map(c => c.Key)).toEqual(['movie:1', 'movie:2']);
+    expect(admin.mine).toBe('all');
+    const user = { mine: null as null | 'all' | 'mine' | 'others' };
+    expect(page.inScope({ Items: items, IsAdmin: false } as never, user).map(c => c.Key)).toEqual(['movie:1']);
   });
 });

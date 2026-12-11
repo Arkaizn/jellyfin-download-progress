@@ -54,10 +54,10 @@ themes. It is built to be extended to other download clients later.
   progress bars on posters and the "On its way" home row. For normal users these show **no
   requester names**.
 - The **Downloads page** is per user: a normal user sees only **their own requests** there.
-  Admins see everything, with two views: **"Mine"** (their own requests, shown first) and
-  **"Others"** (everyone else's requests, and all downloads without a Seerr request), with
-  requester names. *(Changed by the maintainer on 2026-12-11: earlier, every user had the
-  Mine / Others views.)*
+  Admins see everything, with three views: **"All"** (the default, their own requests first),
+  **"Mine"** (their own requests) and **"Others"** (everyone else's requests, and all downloads
+  without a Seerr request), with requester names. *(Changed by the maintainer on 2026-12-11:
+  earlier, every user had the Mine / Others views; "All" was added the same day.)*
 - Alerts go only to the requester and admins (see Notifications).
 - "Own" is decided by the requesting user in Seerr, matched to the Jellyfin user. Requests
   can come from any Seerr frontend (Jellyfin Enhanced's Seerr integration, Moonfin, the Seerr
@@ -75,7 +75,7 @@ themes. It is built to be extended to other download clients later.
 - Status tabs, as in the mockup plus the maintainer's addition: **Active** (grabbed up to importing,
   including "needs attention") · **Requested** (pending approval, or approved and searching; shown in
   two groups, "Needs approval" first, then "Searching") · **Waiting** (not released yet, a retry date, or
-  on hold) · **Ready**. For admins, the Mine / Others switch applies to every tab.
+  on hold) · **Ready**. For admins, the All / Mine / Others switch applies to every tab.
 - Season cards and their episode lists show when unaired episodes air ("airs 18 Dec", "next episode
   18 Dec"), or that no air date is announced.
 - **"Released"** means Radarr considers the film available (its minimum-availability rule),
@@ -432,7 +432,7 @@ Each has a fallback, so v1 does not block on it. All must be checked early in pl
 **Downloads page**
 - [ ] A signed-in non-admin user sees "Downloads" in the sidebar, with Active, Requested,
       Waiting for release and Ready tabs, listing only their own requests. An admin sees the
-      same tabs with a Mine / Others switch, own requests first.
+      same tabs with an All / Mine / Others switch, starting on All with own requests first.
 - [ ] Every user sees every title on the poster bars and the home row. A non-admin sees no
       requester names there; the admin's Others view shows them. The server response for the
       non-admin contains no requester names, release names or file paths.
