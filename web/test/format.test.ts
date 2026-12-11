@@ -49,6 +49,18 @@ describe('format', () => {
     expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }))).toEqual([]);
     expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored' }))).toEqual([]);
     expect(actionsFor(card({ Step: 'Importing', Tab: 'Active', Downloads: [] })).map(a => a.action)).not.toContain('MarkWaiting');
+    const notFound = actionsFor(card({ Step: 'Searching', Tab: 'NotFound', Attention: 'NoReleaseFound', Downloads: [] }));
+    expect(notFound.map(a => [a.action, a.days ?? null])).toEqual([['SearchAgain', null], ['MarkWaiting', 90], ['MarkWaiting', 180], ['MarkWaiting', 365], ['RemoveRequest', null]]);
+    expect(notFound.at(-1)?.label).toBe('Remove request');
+    expect(notFound.at(-1)?.ask).toContain('No files are deleted');
+    expect(actionsFor(card({ Step: 'Searching', Tab: 'NotFound', Attention: 'NoReleaseFound', ArrOnly: true, Downloads: [] })).at(-1)?.label).toBe('Stop searching');
+  });
+
+  it('counts the days a not found title has been searched for', () => {
+    const now = Date.parse('2026-12-11T12:00:00Z');
+    expect(f.searchingFor('2026-10-25T08:00:00Z', now)).toBe('searching for 47 days');
+    expect(f.searchingFor('2026-12-10T08:00:00Z', now)).toBe('searching for 1 day');
+    expect(f.searchingFor(undefined, now)).toBeNull();
   });
 
   it('home row puts own titles first and ready ones last', () => {

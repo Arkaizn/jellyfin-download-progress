@@ -10,7 +10,7 @@ export interface Card {
   PosterUrl?: string;
   ItemId?: string;
   BarItemIds?: string[];
-  Tab: 'Active' | 'Requested' | 'Waiting' | 'Ready';
+  Tab: 'Active' | 'Requested' | 'NotFound' | 'Waiting' | 'Ready';
   Step: string;
   Attention?: string;
   AttentionDetail?: string;
@@ -28,6 +28,7 @@ export interface Card {
   ExpectedRelease?: string;
   OnHold?: boolean;
   RetryAt?: string;
+  SearchingSince?: string;
   ReadyAt?: string;
   Downloads?: Download[];
 }

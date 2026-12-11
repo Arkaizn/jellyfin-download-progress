@@ -98,6 +98,9 @@ public sealed class TrackedItem
     /// <summary>Gets or sets the expected release date, when known.</summary>
     public DateTimeOffset? ExpectedRelease { get; set; }
 
+    /// <summary>Gets or sets since when Radarr/Sonarr have been searching for it without a release (released and added).</summary>
+    public DateTimeOffset? SearchingSince { get; set; }
+
     /// <summary>Gets or sets the admin's "search again at" date.</summary>
     public DateTimeOffset? RetryAt { get; set; }
 
@@ -121,7 +124,9 @@ public sealed class TrackedItem
     public bool NotSearched => Attention is AttentionReason.NotInArr or AttentionReason.NotMonitored;
 
     /// <summary>Gets the tab.</summary>
-    public Tab Tab => Attention != AttentionReason.None && Step < Step.Ready && !NotSearched
+    public Tab Tab => Attention == AttentionReason.NoReleaseFound && Step == Step.Searching
+        ? Tab.NotFound
+        : Attention != AttentionReason.None && Step < Step.Ready && !NotSearched
         ? Tab.Active
         : Step switch
         {

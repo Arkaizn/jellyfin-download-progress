@@ -95,6 +95,14 @@ export function timeNote(c: Pick<Card, 'Step' | 'EtaSeconds' | 'Stalled'>): stri
   return null;
 }
 
+/** "searching for 47 days" on a Not found card. */
+export function searchingFor(since: string | undefined, now = Date.now()): string | null {
+  const t = since ? new Date(since).getTime() : NaN;
+  if (Number.isNaN(t)) return null;
+  const days = Math.max(0, Math.floor((now - t) / 86_400_000));
+  return `searching for ${days} day${days === 1 ? '' : 's'}`;
+}
+
 export function date(iso: string | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);

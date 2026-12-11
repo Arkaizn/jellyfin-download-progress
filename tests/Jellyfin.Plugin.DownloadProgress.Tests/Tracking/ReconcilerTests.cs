@@ -73,15 +73,73 @@ public class ReconcilerTests
     }
 
     [Fact]
-    public void Approved_and_released_without_a_download_is_searching_then_needs_attention()
+    public void Approved_and_released_without_a_download_is_searching_then_not_found_after_30_days()
     {
         var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], Movie()));
         Assert.Equal(Step.Searching, item.Step);
         Assert.Equal(AttentionReason.None, item.Attention);
+        Assert.Equal(T0, item.SearchingSince); // Radarr gave no "added" date: the plugin's own first sight
 
-        item = One(Snap(T0.AddHours(25), [Request(1, SeerrRequestStatus.Approved)], Movie()));
+        item = One(Snap(T0.AddDays(29), [Request(1, SeerrRequestStatus.Approved)], Movie()));
+        Assert.Equal(AttentionReason.None, item.Attention); // no more "needs attention" after a day
+        Assert.Equal(Tab.Requested, item.Tab);
+
+        var s = Snap(T0.AddDays(30), [Request(1, SeerrRequestStatus.Approved)], Movie());
+        item = One(s);
         Assert.Equal(AttentionReason.NoReleaseFound, item.Attention);
-        Assert.Equal(Tab.Active, item.Tab);
+        Assert.Equal(Tab.NotFound, item.Tab);
+        var alerts = DownloadProgress.Notifications.AlertPlanner.Plan([item], _memory, s.Now);
+        Assert.DoesNotContain(alerts, a => a.Kind == DownloadProgress.Notifications.AlertKind.Attention); // a slow state, no push
+    }
+
+    [Fact]
+    public void Not_found_clock_starts_when_radarr_added_the_film_or_when_it_came_out()
+    {
+        // added 40 days ago, out for years: not found on first sight
+        var movie = Movie();
+        movie.Added = T0.AddDays(-40);
+        movie.DigitalRelease = T0.AddYears(-3);
+        var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie));
+        Assert.Equal(Tab.NotFound, item.Tab);
+        Assert.Equal(T0.AddDays(-40), item.SearchingSince);
+
+        // added long ago, but only out on digital 10 days ago: still a normal search
+        _memory.Clear();
+        movie.Added = T0.AddDays(-200);
+        movie.DigitalRelease = T0.AddDays(-10);
+        movie.InCinemas = T0.AddDays(-100);
+        item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie));
+        Assert.Equal(Tab.Requested, item.Tab);
+        Assert.Equal(T0.AddDays(-10), item.SearchingSince);
+
+        // the threshold is a setting
+        _memory.Clear();
+        _options.NotFoundAfter = TimeSpan.FromDays(7);
+        Assert.Equal(Tab.NotFound, One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie)).Tab);
+    }
+
+    [Fact]
+    public void Not_found_title_marked_waiting_moves_to_waiting_and_unmonitored_stays_on_requested()
+    {
+        var movie = Movie();
+        movie.Added = T0.AddDays(-60);
+        One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie));
+        _memory[Key].WaitingUntil = T0.AddDays(180);
+        var item = One(Snap(T0.AddMinutes(1), [Request(1, SeerrRequestStatus.Approved)], movie));
+        Assert.Equal(Tab.Waiting, item.Tab);
+        Assert.Equal(T0.AddDays(180), item.RetryAt);
+
+        // nothing searches for an unmonitored film: that is "not searching", not "not found"
+        _memory[Key].WaitingUntil = null;
+        movie.Monitored = false;
+        var s = Snap(T0.AddHours(1), [Request(1, SeerrRequestStatus.Approved)], movie);
+        s.ArrRead.Add(ServiceNames.Radarr);
+        item = One(s);
+        Assert.Equal(AttentionReason.NotMonitored, item.Attention);
+        Assert.Equal(Tab.Requested, item.Tab);
+
+        // request deleted and monitoring off ("Remove request"): the card goes
+        Assert.Empty(Run(Snap(T0.AddHours(2), [], movie)).Items);
     }
 
     [Fact]

@@ -32,6 +32,9 @@ public sealed class SettingsDto
     /// <summary>Gets or sets the Ready retention in hours.</summary>
     public int ReadyRetentionHours { get; set; }
 
+    /// <summary>Gets or sets after how many days without a release a title moves to Not found.</summary>
+    public int NotFoundAfterDays { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the requester is notified.</summary>
     public bool NotifyRequester { get; set; }
 
@@ -74,6 +77,7 @@ public sealed class SettingsDto
             QbittorrentUsername = c.QbittorrentUsername,
             GracePeriodSeconds = c.GracePeriodSeconds,
             ReadyRetentionHours = c.ReadyRetentionHours,
+            NotFoundAfterDays = c.NotFoundAfterDays,
             NotifyRequester = c.NotifyRequester,
             NotifyAdmins = c.NotifyAdmins,
             WebhookIncludeRequesterName = c.WebhookIncludeRequesterName,
@@ -122,6 +126,9 @@ public sealed class SettingsUpdateDto
     /// <summary>Gets or sets the Ready retention in hours.</summary>
     public int? ReadyRetentionHours { get; set; }
 
+    /// <summary>Gets or sets after how many days without a release a title moves to Not found.</summary>
+    public int? NotFoundAfterDays { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the requester is notified.</summary>
     public bool? NotifyRequester { get; set; }
 
@@ -158,6 +165,7 @@ public sealed class SettingsUpdateDto
             QbittorrentUsername = (QbittorrentUsername ?? current.QbittorrentUsername).Trim(),
             GracePeriodSeconds = GracePeriodSeconds ?? current.GracePeriodSeconds,
             ReadyRetentionHours = ReadyRetentionHours ?? current.ReadyRetentionHours,
+            NotFoundAfterDays = NotFoundAfterDays ?? current.NotFoundAfterDays,
             NotifyRequester = NotifyRequester ?? current.NotifyRequester,
             NotifyAdmins = NotifyAdmins ?? current.NotifyAdmins,
             WebhookIncludeRequesterName = WebhookIncludeRequesterName ?? current.WebhookIncludeRequesterName,
@@ -169,6 +177,11 @@ public sealed class SettingsUpdateDto
         if (updated.GracePeriodSeconds is < 0 or > 3600)
         {
             errors.Add("Grace period must be between 0 and 3600 seconds.");
+        }
+
+        if (updated.NotFoundAfterDays is < 1 or > 365)
+        {
+            errors.Add("Not found after must be between 1 and 365 days.");
         }
 
         if (updated.ReadyRetentionHours is < 1 or > 720)

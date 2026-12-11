@@ -46,6 +46,10 @@
                     <input is="emby-input" type="number" min="1" max="720" name="ReadyRetentionHours" label="Keep finished items on the Ready tab (hours)" />
                 </div>
                 <div class="inputContainer">
+                    <input is="emby-input" type="number" min="1" max="365" name="NotFoundAfterDays" label="Move to Not found after (days without a release)" />
+                    <div class="fieldDescription">A released title Radarr/Sonarr have searched for this long without finding a release moves from Requested to the Not found tab.</div>
+                </div>
+                <div class="inputContainer">
                     <input is="emby-input" type="text" name="PlaceholderRoot" label="Placeholder folder (absolute path on the Jellyfin server)" />
                     <div class="fieldDescription">A folder only this plugin writes to, never inside a Radarr/Sonarr root folder.</div>
                 </div>
@@ -258,7 +262,7 @@
 
             function fillGeneral() {
                 var form = q('.jdp-general');
-                ['GracePeriodSeconds', 'ReadyRetentionHours', 'PlaceholderRoot'].forEach(function (n) {
+                ['GracePeriodSeconds', 'ReadyRetentionHours', 'NotFoundAfterDays', 'PlaceholderRoot'].forEach(function (n) {
                     form.querySelector('[name="' + n + '"]').value = settings[n];
                 });
                 ['NotifyRequester', 'NotifyAdmins'].forEach(function (n) {
@@ -566,6 +570,7 @@
                 var body = {
                     GracePeriodSeconds: parseInt(form.querySelector('[name="GracePeriodSeconds"]').value, 10),
                     ReadyRetentionHours: parseInt(form.querySelector('[name="ReadyRetentionHours"]').value, 10),
+                    NotFoundAfterDays: parseInt(form.querySelector('[name="NotFoundAfterDays"]').value, 10),
                     PlaceholderRoot: form.querySelector('[name="PlaceholderRoot"]').value,
                     NotifyRequester: form.querySelector('[name="NotifyRequester"]').checked,
                     NotifyAdmins: form.querySelector('[name="NotifyAdmins"]').checked

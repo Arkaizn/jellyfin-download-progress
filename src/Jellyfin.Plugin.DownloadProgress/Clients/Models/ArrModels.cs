@@ -129,6 +129,12 @@ public sealed class RadarrMovie
     /// <summary>Gets or sets the title.</summary>
     public string Title { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets the URL slug of its page in the app.</summary>
+    public string? TitleSlug { get; set; }
+
+    /// <summary>Gets or sets when it was added to the app (searching starts then).</summary>
+    public DateTimeOffset? Added { get; set; }
+
     /// <summary>Gets or sets the year.</summary>
     public int Year { get; set; }
 
@@ -174,6 +180,12 @@ public sealed class SonarrSeries
 
     /// <summary>Gets or sets the title.</summary>
     public string Title { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the URL slug of its page in the app.</summary>
+    public string? TitleSlug { get; set; }
+
+    /// <summary>Gets or sets when it was added to the app (searching starts then).</summary>
+    public DateTimeOffset? Added { get; set; }
 
     /// <summary>Gets or sets the year.</summary>
     public int Year { get; set; }

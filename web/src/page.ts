@@ -8,6 +8,7 @@ import type { Card, ItemsResponse } from './types';
 const TABS = [
   { id: 'Active', label: 'Active' },
   { id: 'Requested', label: 'Requested' },
+  { id: 'NotFound', label: 'Not found' },
   { id: 'Waiting', label: 'Waiting' },
   { id: 'Ready', label: 'Ready' },
 ] as const;
@@ -76,7 +77,7 @@ function cardSig(c: Card, view: View): string {
 function patchCard(el: HTMLElement, c: Card): void {
   setBar(el.querySelector('.jdp-card-body > .jdp-bar'), c.Step === 'Ready' ? 1 : c.Progress);
   const note = el.querySelector('.jdp-card-note');
-  const text = c.Tab === 'Waiting' ? null : f.timeNote(c);
+  const text = c.Tab === 'Waiting' || c.Tab === 'NotFound' ? null : f.timeNote(c);
   if (note && text) note.textContent = text;
   const size = el.querySelector('.jdp-size');
   const sizeText = f.sizeLine(c);
@@ -182,7 +183,7 @@ const BULK = '__bulk';
 /** Bulk counts as the server will pick them (all users' cards, not only the shown scope). */
 export function bulkCounts(items: Card[], tab: TabId): { search: number; approve: number } {
   return {
-    search: tab === 'Requested' || tab === 'Waiting' ? items.filter(c => c.Tab === tab && ['Searching', 'WaitingForRelease'].includes(c.Step) && !f.notSearched(c)).length : 0,
+    search: tab === 'Requested' || tab === 'Waiting' || tab === 'NotFound' ? items.filter(c => c.Tab === tab && ['Searching', 'WaitingForRelease'].includes(c.Step) && !f.notSearched(c)).length : 0,
     approve: tab === 'Requested' ? items.filter(c => c.Step === 'PendingApproval').length : 0,
   };
 }
@@ -220,6 +221,7 @@ function emptyText(tab: TabId, mine: Scope | null): string {
   switch (tab) {
     case 'Active': return mine === 'mine' ? 'None of your requests is downloading right now.' : mine === 'all' ? 'Nothing is downloading right now.' : 'Nothing else is downloading right now.';
     case 'Requested': return `${who}: nothing waiting for approval or a release search.`;
+    case 'NotFound': return 'No title has gone without a release for long.';
     case 'Waiting': return 'Nothing is waiting for its release.';
     default: return 'Nothing finished in the last day.';
   }
@@ -236,7 +238,7 @@ function card(c: Card, isAdmin: boolean, view: View, redraw: () => void): HTMLEl
   const problem = f.attentionLabel(c.Attention);
   const li = h('li', { class: `jdp-card jdp-tone-${t}`, attrs: { 'data-key': c.Key, 'data-sig': cardSig(c, view) } });
 
-  const note = c.Tab === 'Waiting' ? (c.OnHold ? 'on hold, not searching' : f.date(c.ExpectedRelease) ? `expected ${f.date(c.ExpectedRelease)}` : f.date(c.RetryAt) ? `next try ${f.date(c.RetryAt)}` : null)
+  const note = c.Tab === 'NotFound' ? f.searchingFor(c.SearchingSince) : c.Tab === 'Waiting' ? (c.OnHold ? 'on hold, not searching' : f.date(c.ExpectedRelease) ? `expected ${f.date(c.ExpectedRelease)}` : f.date(c.RetryAt) ? `next try ${f.date(c.RetryAt)}` : null)
     : f.timeNote(c);
   const head = h('div', { class: 'jdp-card-head' },
     h('h2', { class: 'jdp-card-title', text: f.title(c) }),
@@ -348,6 +350,19 @@ export function actionsFor(c: Card): Act[] {
   }
   const out: Act[] = [];
   if (f.notSearched(c)) return out; // the fix is in Radarr/Sonarr or Seerr: a search here would find nothing
+  if (c.Tab === 'NotFound') {
+    // Searched for a long time without a release: try once more, wait months, or give up on it.
+    out.push({ action: 'SearchAgain', label: 'Search again', ask: `Search for ${name} again?` });
+    for (const [days, label] of [[90, '3 months'], [180, '6 months'], [365, '1 year']] as const) {
+      out.push({ action: 'MarkWaiting', days, label: `Keep waiting ${label}`, ask: `Keep waiting for ${name}? It moves to Waiting and is searched again in ${label}. If a release turns up earlier, it comes back by itself.` });
+    }
+    const arr = c.Kind === 'movie' ? 'Radarr' : 'Sonarr';
+    const what = c.Kind === 'movie' ? 'the film' : `season ${c.Season}`;
+    out.push(c.ArrOnly
+      ? { action: 'RemoveRequest', label: 'Stop searching', danger: true, ask: `Stop searching for ${name}? ${arr} stops monitoring ${what}. No files are deleted.` }
+      : { action: 'RemoveRequest', label: 'Remove request', danger: true, ask: `Remove the request for ${name}? Its Seerr request is deleted and ${arr} stops monitoring ${what}, so nothing searches for it any more. No files are deleted.` });
+    return out;
+  }
   const hasDownload = (c.Downloads?.length ?? 0) > 0 || (c.Tab === 'Active' && c.Step !== 'WaitingForJellyfin');
   if (hasDownload && c.Step !== 'Ready') {
     if (c.Step === 'Paused') out.push({ action: 'Resume', label: 'Resume', ask: `Resume the download of ${name}?` });

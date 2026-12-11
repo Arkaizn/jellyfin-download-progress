@@ -3,7 +3,8 @@
 A Jellyfin server plugin that shows where every requested film or show stands, inside Jellyfin. It follows each
 request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the import, up to "ready to watch".
 
-- A **Downloads** page in the sidebar with the tabs *On its way*, *Needs attention*, *Waiting* and *Ready*.
+- A **Downloads** page in the sidebar with the tabs *Active*, *Requested*, *Not found*, *Waiting* and *Ready*.
+  *Not found* collects released titles that were searched for 30 days (adjustable) without a release.
   Users see their own requests there; admins see everyone's, with an All / Mine / Others switch.
 - A **placeholder** in the right library as soon as a released title is approved. It has the cover and a
   progress bar on the poster, and when played it shows a short "not ready yet" clip. The real file replaces it
@@ -12,7 +13,9 @@ request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the impor
   (other users see no names).
 - **"Ready to watch"** alerts as an in-app message, a web push and an optional Discord or other webhook.
 - **Admin actions** on the page: approve or decline, blocklist and search again, search again, pause or resume,
-  remove, "search again in" 20 days, 1 month or 3 months, or "put on hold". A "…" next to the tabs searches again
+  remove, "search again in" 20 days, 1 month or 3 months, or "put on hold". On *Not found*: keep waiting 3 months,
+  6 months or 1 year, or remove the request (Radarr/Sonarr stop monitoring it, the Seerr request is deleted, no
+  files are deleted). A "…" next to the tabs searches again
   for, or approves, everything on the tab at once.
 
 API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).
@@ -74,7 +77,8 @@ Open *Dashboard › Plugins › Download Progress*.
 2. **General.** Set the **placeholder folder**: an absolute path on the Jellyfin server that only this plugin
    writes to, at least two levels deep and never inside a media folder (for example `/data/placeholders`).
    Here you also set the grace period for downloads started directly in Radarr/Sonarr (default 30 s), how
-   long finished items stay on the Ready tab (default 24 h), and who gets the "ready to watch" alert.
+   long finished items stay on the Ready tab (default 24 h), after how many days of searching a released title
+   moves to *Not found* (default 30), and who gets the "ready to watch" alert.
 3. **Libraries.** Add one mapping per Radarr/Sonarr root folder: the Jellyfin library it belongs to and the
    same folder as Jellyfin sees it. The page reads the root folders and quality profiles from Radarr and
    Sonarr. A quality profile is only needed when one root folder feeds two libraries, for example anime.

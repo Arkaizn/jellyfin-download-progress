@@ -95,6 +95,9 @@ public sealed class CardDto
     /// <summary>Gets or sets the expected release.</summary>
     public DateTimeOffset? ExpectedRelease { get; set; }
 
+    /// <summary>Gets or sets since when Radarr/Sonarr have searched without finding a release.</summary>
+    public DateTimeOffset? SearchingSince { get; set; }
+
     /// <summary>Gets or sets the retry date.</summary>
     public DateTimeOffset? RetryAt { get; set; }
 

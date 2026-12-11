@@ -74,8 +74,9 @@ themes. It is built to be extended to other download clients later.
   their own active requests).
 - Status tabs, as in the mockup plus the maintainer's addition: **Active** (grabbed up to importing,
   including "needs attention") · **Requested** (pending approval, or approved and searching; shown in
-  two groups, "Needs approval" first, then "Searching") · **Waiting** (not released yet, a retry date, or
-  on hold) · **Ready**. For admins, the All / Mine / Others switch applies to every tab.
+  two groups, "Needs approval" first, then "Searching") · **Not found** (released and searched for a
+  long time without a release, see below) · **Waiting** (not released yet, a retry date, or on hold) ·
+  **Ready**. For admins, the All / Mine / Others switch applies to every tab.
 - Season cards and their episode lists show when unaired episodes air ("airs 18 Dec", "next episode
   18 Dec"), or that no air date is announced.
 - **"Released"** means Radarr considers the film available (its minimum-availability rule),
@@ -96,8 +97,8 @@ themes. It is built to be extended to other download clients later.
   requested, waiting, downloading or further along.
 - **Ready:** finished items stay on the Ready tab for **24 hours**, with a Play button that
   opens the real Jellyfin item.
-- **Failures and stuck items** (download failed, import needs attention, no release found,
-  client unreachable): the card stays and shows **"Needs attention"** with a plain-language
+- **Failures and stuck items** (download failed, import needs attention, client unreachable): the
+  card stays and shows **"Needs attention"** with a plain-language
   reason, for everyone. Admins are alerted (see Notifications) and see the action buttons.
 - **Admin actions on a card** (as the target app supports them):
   - Blocklist this release and search for another one (Radarr/Sonarr).
@@ -114,6 +115,21 @@ themes. It is built to be extended to other download clients later.
     "Approve all" for pending requests. The server picks the cards; no other action runs in bulk.
   - Approve or decline a pending Seerr request.
   - Every action asks for confirmation and shows the result (done or failed, with reason).
+- **Not found tab** (added 2026-12-11): an approved, released title that Radarr/Sonarr monitors
+  and searches for, with no download, moves here once it has been searched for **30 days**
+  (a setting, 1–365). The time counts from the later of the day Radarr/Sonarr added the title
+  and the day it came out (film: digital or physical release, else in cinemas; season: the
+  first aired episode without a file); without an added date, from when the plugin first saw
+  it searching. Before that it stays on Requested under "Searching", without "Needs attention"
+  and without an alert. A Not found card has no placeholder, no poster bar, is not on the home
+  row and sends no push alert; it shows "searching for N days". Admin actions:
+  - **Search again**, and "Search again for all" in the tab's "…" menu.
+  - **Keep waiting** 3 months, 6 months or 1 year: the card moves to Waiting with that retry date.
+  - **Remove request** (with confirmation): Radarr stops monitoring the film, or Sonarr the
+    season (the rest of the series stays as it is), and the Seerr request is deleted. **No
+    files are deleted**, and the title can be requested again. A Seerr request that also covers
+    other seasons that are not finished is kept; only the season is unmonitored, and the result
+    says so. A card without a Seerr request offers **Stop searching** (unmonitor only).
 - **Waiting for release tab:** approved titles that are **not released yet**, plus titles
   marked "waiting for release" by an admin. These show the expected release date (when known)
   or the next retry date.
@@ -443,7 +459,7 @@ Each has a fallback, so v1 does not block on it. All must be checked early in pl
 
 **Downloads page**
 - [ ] A signed-in non-admin user sees "Downloads" in the sidebar, with Active, Requested,
-      Waiting for release and Ready tabs, listing only their own requests. An admin sees the
+      Not found, Waiting for release and Ready tabs, listing only their own requests. An admin sees the
       same tabs with an All / Mine / Others switch, starting on All with own requests first.
 - [ ] Every user sees every title on the poster bars and the home row. A non-admin sees no
       requester names there; the admin's Others view shows them. The server response for the
@@ -454,6 +470,10 @@ Each has a fallback, so v1 does not block on it. All must be checked early in pl
 - [ ] A failed download shows "Needs attention" with a reason for all users and action
       buttons for admins only. Calling an admin action endpoint as a non-admin is rejected by
       the server.
+- [ ] An approved, released film that Radarr has searched for 30 days without a release is on
+      Not found (not on Active, no alert, no placeholder). "Keep waiting 6 months" moves it to
+      Waiting with that retry date. "Remove request" leaves the film unmonitored in Radarr with
+      its files, deletes the Seerr request, removes the card, and the film can be requested again.
 - [ ] "Blocklist and search again" on a Radarr download removes the release, blocklists it
       in Radarr, and a new search starts. The result is shown on the card.
 - [ ] "Mark as waiting for release, retry in 20 days" moves the card to Waiting for release,

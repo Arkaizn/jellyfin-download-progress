@@ -245,6 +245,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
         var options = new ReconcileOptions
         {
             ReadyRetention = TimeSpan.FromHours(Math.Max(1, cfg.ReadyRetentionHours)),
+            NotFoundAfter = TimeSpan.FromDays(Math.Clamp(cfg.NotFoundAfterDays, 1, 365)),
             UnpackEstimate = _unpack is null ? null : _unpack.Remaining,
             RecentlyRemoved = _recentlyRemoved,
         };

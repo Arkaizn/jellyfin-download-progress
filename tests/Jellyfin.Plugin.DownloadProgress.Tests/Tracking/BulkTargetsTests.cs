@@ -12,7 +12,7 @@ public class BulkTargetsTests
         new() { Key = "tv:3:s1", Step = Step.Searching, ArrId = 3, SeasonNumber = 1 },
         new() { Key = "tv:4:s2", Step = Step.WaitingForRelease, ArrId = 4, SeasonNumber = 2 },
         new() { Key = "movie:5", IsMovie = true, Step = Step.Downloading, ArrId = 5 },
-        new() { Key = "movie:6", IsMovie = true, Step = Step.Searching, ArrId = 6, Attention = AttentionReason.NoReleaseFound }, // on Active
+        new() { Key = "movie:6", IsMovie = true, Step = Step.Searching, ArrId = 6, Attention = AttentionReason.NoReleaseFound }, // on Not found
         new() { Key = "movie:7", IsMovie = true, Step = Step.PendingApproval, SeerrRequestIds = [70] },
         new() { Key = "movie:8", IsMovie = true, Step = Step.PendingApproval },
     ];
@@ -22,6 +22,10 @@ public class BulkTargetsTests
     [Fact]
     public void Search_again_takes_the_searching_titles_of_the_requested_tab_that_radarr_or_sonarr_has()
         => Assert.Equal(["movie:1", "tv:3:s1"], Keys(AdminAction.SearchAgain, Tab.Requested));
+
+    [Fact]
+    public void Search_again_on_the_not_found_tab_takes_the_not_found_titles()
+        => Assert.Equal(["movie:6"], Keys(AdminAction.SearchAgain, Tab.NotFound));
 
     [Fact]
     public void Search_again_on_the_waiting_tab_takes_the_waiting_titles()

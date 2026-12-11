@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Jellyfin.Plugin.DownloadProgress.Clients;
 using Jellyfin.Plugin.DownloadProgress.Clients.Models;
 using Microsoft.Extensions.Logging;
@@ -31,6 +32,9 @@ public enum AdminAction
 
     /// <summary>Move to "waiting for release" and search again after N days.</summary>
     MarkWaiting,
+
+    /// <summary>A title on the Not found tab: turn monitoring off in Radarr/Sonarr and delete its Seerr request (never files).</summary>
+    RemoveRequest,
 }
 
 /// <summary>Result shown on the card.</summary>
@@ -42,7 +46,7 @@ public sealed record ActionResult(bool Ok, string Message);
 public sealed class AdminActions
 {
     /// <summary>Allowed "waiting for release" retry delays in days; 0 puts the title on hold (no automatic search).</summary>
-    public static readonly IReadOnlySet<int> WaitingDays = new HashSet<int> { 0, 20, 30, 60, 90 };
+    public static readonly IReadOnlySet<int> WaitingDays = new HashSet<int> { 0, 20, 30, 60, 90, 180, 365 };
 
     /// <summary>The "waiting until" of a title on hold: a date that never comes due.</summary>
     public static readonly DateTimeOffset OnHoldUntil = new(9999, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -103,6 +107,7 @@ public sealed class AdminActions
                 AdminAction.Pause => await PauseAsync(item, pause: true, cancellationToken).ConfigureAwait(false),
                 AdminAction.Resume => await PauseAsync(item, pause: false, cancellationToken).ConfigureAwait(false),
                 AdminAction.MarkWaiting => MarkWaiting(item, days),
+                AdminAction.RemoveRequest => await RemoveRequestAsync(item, cancellationToken).ConfigureAwait(false),
                 _ => new ActionResult(false, "Unknown action."),
             };
             _tracking.RequestFullRead(followUps: true);
@@ -128,7 +133,7 @@ public sealed class AdminActions
         ArgumentNullException.ThrowIfNull(items);
         return action switch
         {
-            AdminAction.SearchAgain when tab is Tab.Requested or Tab.Waiting =>
+            AdminAction.SearchAgain when tab is Tab.Requested or Tab.Waiting or Tab.NotFound =>
                 items.Where(i => i.Tab == tab && i.Step is Step.Searching or Step.WaitingForRelease && i.ArrId is not null && !i.NotSearched).ToList(),
             AdminAction.Approve when tab == Tab.Requested =>
                 items.Where(i => i.Step == Step.PendingApproval && i.SeerrRequestIds.Count > 0).ToList(),
@@ -304,7 +309,7 @@ public sealed class AdminActions
     {
         if (days is not int d || !WaitingDays.Contains(d))
         {
-            return new ActionResult(false, "Choose 20 days, 1, 2 or 3 months, or on hold.");
+            return new ActionResult(false, "Choose 20 days, 1, 2, 3 or 6 months, 1 year, or on hold.");
         }
 
         if (item.Downloads.Count > 0)
@@ -317,6 +322,75 @@ public sealed class AdminActions
         return _tracking.UpdateMemory(item.Key, m => m.WaitingUntil = until)
             ? new ActionResult(true, text)
             : new ActionResult(false, "This card no longer exists.");
+    }
+
+    /// <summary>
+    /// Ends the search for a title on the Not found tab. The reversible part comes first: monitoring off in
+    /// Radarr/Sonarr (files are never touched). Only then are its Seerr requests deleted, except a request that
+    /// also covers other seasons still under way (Seerr cannot delete part of a request).
+    /// </summary>
+    private async Task<ActionResult> RemoveRequestAsync(TrackedItem item, CancellationToken ct)
+    {
+        if (item.Tab != Tab.NotFound)
+        {
+            return new ActionResult(false, "Only titles on the Not found tab can be removed here.");
+        }
+
+        if (item.ArrId is not int arrId)
+        {
+            return new ActionResult(false, "Radarr/Sonarr does not have this title.");
+        }
+
+        if (item.IsMovie)
+        {
+            await Send(ServiceKind.Radarr, HttpMethod.Put, "/api/v3/movie/editor", null, new { movieIds = new[] { arrId }, monitored = false }, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            await UnmonitorSeasonAsync(arrId, item.SeasonNumber ?? 0, ct).ConfigureAwait(false);
+        }
+
+        var others = _tracking.Current.Items.Where(i => i.Key != item.Key && i.Tab != Tab.Ready).ToList();
+        int deleted = 0, kept = 0;
+        foreach (var id in item.SeerrRequestIds)
+        {
+            if (others.Any(o => o.SeerrRequestIds.Contains(id)))
+            {
+                kept++;
+                continue;
+            }
+
+            await Send(ServiceKind.Seerr, HttpMethod.Delete, $"/api/v1/request/{id.ToString(CultureInfo.InvariantCulture)}", null, null, ct).ConfigureAwait(false);
+            deleted++;
+        }
+
+        var arr = item.IsMovie ? "Radarr" : "Sonarr";
+        var what = item.IsMovie ? "no longer monitored" : string.Create(CultureInfo.InvariantCulture, $"season {item.SeasonNumber} no longer monitored");
+        var text = string.Create(CultureInfo.InvariantCulture, $"{arr}: {what}; files kept.");
+        if (deleted > 0)
+        {
+            text += " Seerr request deleted.";
+        }
+
+        if (kept > 0)
+        {
+            text += " The Seerr request stays: it also covers other seasons.";
+        }
+
+        return new ActionResult(true, text);
+    }
+
+    // Sonarr has no call for one season: the series goes back whole, as Sonarr sent it, with only that season's flag changed.
+    private async Task UnmonitorSeasonAsync(int seriesId, int seasonNumber, CancellationToken ct)
+    {
+        var path = $"/api/v3/series/{seriesId.ToString(CultureInfo.InvariantCulture)}";
+        using var doc = await _http.GetJsonAsync(ServiceKind.Sonarr, path, null, ct).ConfigureAwait(false);
+        var series = JsonNode.Parse(doc.RootElement.GetRawText())?.AsObject()
+            ?? throw new ServiceException(ServiceKind.Sonarr, "empty answer", 200);
+        var season = (series["seasons"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(x => x["seasonNumber"]?.GetValue<int>() == seasonNumber)
+            ?? throw new ServiceException(ServiceKind.Sonarr, "season not found", 404);
+        season["monitored"] = false;
+        await Send(ServiceKind.Sonarr, HttpMethod.Put, path, null, series, ct).ConfigureAwait(false);
     }
 
     private async Task Send(ServiceKind service, HttpMethod method, string path, IEnumerable<KeyValuePair<string, string>>? query, object? body, CancellationToken ct)

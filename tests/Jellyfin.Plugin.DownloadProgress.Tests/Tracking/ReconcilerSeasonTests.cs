@@ -93,6 +93,36 @@ public class ReconcilerSeasonTests
     }
 
     [Fact]
+    public void Season_not_found_clock_uses_sonarr_added_date_and_first_aired_missing_episode()
+    {
+        // added 50 days ago, aired years ago: not found
+        var s = Snap(T0, Episodes(3));
+        s.Series[SeriesId].Added = T0.AddDays(-50);
+        var item = One(s);
+        Assert.Equal(Tab.NotFound, item.Tab);
+        Assert.Equal(AttentionReason.NoReleaseFound, item.Attention);
+        Assert.Equal(T0.AddDays(-50), item.SearchingSince);
+
+        // the missing episodes aired only 5 days ago: a normal search since then
+        _memory.Clear();
+        s = Snap(T0, Episodes(3, aired: n => T0.AddDays(-6 + n)));
+        s.Series[SeriesId].Added = T0.AddDays(-50);
+        item = One(s);
+        Assert.Equal(Tab.Requested, item.Tab);
+        Assert.Equal(T0.AddDays(-5), item.SearchingSince);
+    }
+
+    [Fact]
+    public void Season_with_request_removed_and_monitoring_off_goes_even_with_some_files()
+    {
+        var eps = Episodes(4, hasFile: n => n == 1);
+        One(Snap(T0, eps, inJellyfin: [1]));
+        var s = Snap(T0.AddHours(1), eps, requests: [], inJellyfin: [1]);
+        s.Series[SeriesId].Seasons = [new SonarrSeason { SeasonNumber = 1, Monitored = false }];
+        Assert.Empty(Reconciler.Build(s, _memory, new ReconcileOptions()).Items);
+    }
+
+    [Fact]
     public void Mixed_season_lists_every_requested_episode_and_is_active()
     {
         var eps = Episodes(6, hasFile: n => n <= 3);

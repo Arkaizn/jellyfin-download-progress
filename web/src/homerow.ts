@@ -54,7 +54,8 @@ function draw(): void {
   const host = homeSections();
   const s = store.current();
   let row = document.querySelector<HTMLElement>(`.${ROW}`);
-  if (!host || !s || s.Items.length === 0) {
+  const shown = s?.Items.filter(c => c.Tab !== 'NotFound') ?? []; // given up on for now: not "on its way"
+  if (!host || !s || shown.length === 0) {
     row?.remove();
     return;
   }
@@ -67,7 +68,7 @@ function draw(): void {
     else host.prepend(row);
   }
 
-  const cards = order(s.Items);
+  const cards = order(shown);
   // Rebuild only when the set of cards or a step changes; progress just moves the bars,
   // so the row keeps its scroll position and focus.
   const sig = JSON.stringify([s.IsAdmin, cards.map(c => [c.Key, c.Step, c.Attention ?? '', c.Tab, c.ItemId ?? '', c.PosterUrl ?? '', c.BarItemIds?.[0] ?? ''])]);

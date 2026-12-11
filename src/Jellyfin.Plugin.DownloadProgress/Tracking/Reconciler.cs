@@ -9,8 +9,11 @@ public sealed class ReconcileOptions
     /// <summary>Gets or sets how long Ready cards stay.</summary>
     public TimeSpan ReadyRetention { get; set; } = TimeSpan.FromHours(24);
 
-    /// <summary>Gets or sets after how long without a download a released, approved title needs attention.</summary>
+    /// <summary>Gets or sets how long a failed download keeps its "download failed" note on a card that searches again.</summary>
     public TimeSpan NoReleaseAfter { get; set; } = TimeSpan.FromHours(24);
+
+    /// <summary>Gets or sets after how long searching without a release a released title moves to the Not found tab.</summary>
+    public TimeSpan NotFoundAfter { get; set; } = TimeSpan.FromDays(30);
 
     /// <summary>Gets or sets how long after the import Jellyfin may take before admins are told.</summary>
     public TimeSpan JellyfinTimeout { get; set; } = TimeSpan.FromMinutes(10);
@@ -265,7 +268,7 @@ public static class Reconciler
         }
         else
         {
-            Searching(item, mem, o, s.Now);
+            Searching(item, mem, o, s.Now, movie?.Added is null ? null : Later(movie.Added, ReleasedAt(movie, s.Now)));
             if (movie is null)
             {
                 NotSearched(item, s, mem, o, ServiceNames.Radarr, AttentionReason.NotInArr, "Radarr does not have this film, so nothing searches for it. It was probably removed there: send the request again from Seerr or add the film in Radarr.");
@@ -308,6 +311,12 @@ public static class Reconciler
         if (d.FromMemoryOnly && mem?.ReadyAt is null && !episodes.Any(e => e.HasFile))
         {
             return null;
+        }
+
+        if (d.FromMemoryOnly && d.Records.Count == 0 && mem?.ReadyAt is null && series is not null
+            && (!series.Monitored || series.Seasons.Any(x => x.SeasonNumber == seasonNo && !x.Monitored)))
+        {
+            return null; // no request any more and nothing searches for it (for example after "Remove request")
         }
 
         var item = NewItem(d, s, mem, ItemKeys.Series(tvdb));
@@ -413,7 +422,8 @@ public static class Reconciler
             item.Step = pending ? Step.PendingApproval : Step.Searching;
             if (!pending)
             {
-                Searching(item, mem, o, s.Now);
+                var firstAired = states.Where(x => x.Step == Step.Searching).Min(x => x.AirDate);
+                Searching(item, mem, o, s.Now, series.Added is null ? null : Later(series.Added, firstAired));
                 var season = series.Seasons.FirstOrDefault(x => x.SeasonNumber == seasonNo);
                 if (!series.Monitored || season is { Monitored: false })
                 {
@@ -526,19 +536,36 @@ public static class Reconciler
         }
     }
 
-    private static void Searching(TrackedItem item, ItemMemory? mem, ReconcileOptions o, DateTimeOffset now)
+    /// <summary>
+    /// A released title Radarr/Sonarr search for. Searching started when the app added it or when it came out,
+    /// whichever is later (without the app's "added" date: when the plugin first saw it searching); after <see cref="ReconcileOptions.NotFoundAfter"/>
+    /// the card moves to the Not found tab.
+    /// </summary>
+    private static void Searching(TrackedItem item, ItemMemory? mem, ReconcileOptions o, DateTimeOffset now, DateTimeOffset? arrSince)
     {
         item.Step = Step.Searching;
+        item.SearchingSince = arrSince is { } a && a <= now
+            ? a
+            : mem is not null && mem.StepTimes.TryGetValue(Step.Searching, out var own) ? own : now;
         if (mem?.FailedAt is not null)
         {
             item.Attention = AttentionReason.DownloadFailed;
             item.AttentionDetail = mem.FailureDetail;
         }
-        else if (mem is not null && mem.StepTimes.TryGetValue(Step.Searching, out var since) && now - since > o.NoReleaseAfter)
+        else if (item.SearchingSince is { } since && now - since >= o.NotFoundAfter)
         {
             item.Attention = AttentionReason.NoReleaseFound;
         }
     }
+
+    /// <summary>When a film came out as Radarr knows it: its first digital or physical release, else the cinema date.</summary>
+    private static DateTimeOffset? ReleasedAt(RadarrMovie movie, DateTimeOffset now)
+    {
+        var home = new[] { movie.DigitalRelease, movie.PhysicalRelease }.Where(x => x <= now).Min();
+        return home ?? (movie.InCinemas <= now ? movie.InCinemas : null);
+    }
+
+    private static DateTimeOffset? Later(DateTimeOffset? a, DateTimeOffset? b) => a is null ? b : b is null ? a : a > b ? a : b;
 
     /// <summary>Marks a card Radarr/Sonarr will not search for, once that app was read and the title had time to arrive there.</summary>
     private static void NotSearched(TrackedItem item, ServiceSnapshot s, ItemMemory? mem, ReconcileOptions o, string arr, AttentionReason reason, string detail)

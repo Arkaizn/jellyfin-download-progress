@@ -110,7 +110,7 @@ public static class AlertPlanner
             return; // same trouble, or it flapped back within the cooldown
         }
 
-        if (item.NotSearched)
+        if (item.NotSearched || item.Tab == Tab.NotFound)
         {
             mem.AttentionAlerted = item.Attention; // a lasting setup state shown on the page, not news worth a push
             return;

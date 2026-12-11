@@ -85,4 +85,7 @@ public enum Tab
 
     /// <summary>Finished in the last retention window.</summary>
     Ready,
+
+    /// <summary>Released and searched for a long time without a release.</summary>
+    NotFound,
 }
