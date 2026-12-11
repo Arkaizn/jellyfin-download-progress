@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.3.0.0",
+        "changelog": "New settings page with a section navigation and an overview. \"On its way\" row ordered by state (ready first, waiting for release last by date), with Jellyfin's arrow buttons and a setting to hide states. Imported titles Jellyfin did not pick up get their folder scanned, with the state on the card and a Scan now button. \"Remove all requests\" for \"Not searching\" titles, and an optional Seerr clean-up when a title is deleted in Radarr/Sonarr. No cards for seasons Sonarr does not have. A download client counts as not reachable only after 3 failed reads.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Arkaizn/jellyfin-download-progress/releases/download/v0.3.0.0/download-progress_0.3.0.0.zip",
+        "checksum": "53fec265a2752b35491ec45101e711b1",
+        "timestamp": "2026-12-11T18:22:16Z"
+      },
+      {
         "version": "0.2.1.0",
         "changelog": "\"Not searching\" cards (not in Radarr/Sonarr, or not monitored there): a Remove request button that deletes only the Seerr request, and an Open in Jellyfin link when the title is already there. The \"On its way\" home row leaves them out unless the new setting shows them.",
         "targetAbi": "12.4.0.0",
