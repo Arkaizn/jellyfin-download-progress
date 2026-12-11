@@ -14,9 +14,10 @@ export function env() {
 }
 
 /** Signs in; `skinCss` lists stylesheets linked into every page load, the way KefinTweaks applies a skin. */
-export async function login(user, pass, skinCss = [], { width = 1400, height = 900 } = {}) {
+export async function login(user, pass, skinCss = [], { width = 1400, height = 900, har = null } = {}) {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width, height } });
+  const context = await browser.newContext({ viewport: { width, height }, ...(har ? { recordHar: { path: har, content: 'embed' } } : {}) });
+  const page = await context.newPage();
   if (skinCss.length) {
     await page.addInitScript(urls => {
       const add = () => urls.forEach(u => {
@@ -38,5 +39,5 @@ export async function login(user, pass, skinCss = [], { width = 1400, height = 9
   await page.waitForURL(/#\/home/, { timeout: 30000 });
   await page.waitForSelector('.homePage:not(.hide) .section, .homePage:not(.hide) .verticalSection', { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(2500);
-  return { browser, page };
+  return { browser, page, context };
 }
