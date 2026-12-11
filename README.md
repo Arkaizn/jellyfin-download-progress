@@ -9,8 +9,8 @@ request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the impor
 - A **placeholder** in the right library as soon as a released title is approved. It has the cover and a
   progress bar on the poster, and when played it shows a short "not ready yet" clip. The real file replaces it
   without a full library scan.
-- An **"On its way"** row on the home screen and progress bars on posters, for every user and every title
-  (other users see no names).
+- An **"On its way"** row on the home screen and progress bars on posters, for every user and every title in
+  the libraries their account can open (other users see no names; titles of other libraries are left out).
 - **"Ready to watch"** alerts as an in-app message, a web push and an optional Discord or other webhook.
 - **Admin actions** on the page: approve or decline, blocklist and search again, search again, pause or resume,
   remove, "search again in" 20 days, 1 month or 3 months, or "put on hold". On *Not found*: keep waiting 3 months,

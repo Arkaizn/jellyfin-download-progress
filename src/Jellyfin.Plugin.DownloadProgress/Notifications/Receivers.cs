@@ -35,4 +35,17 @@ public static class Receivers
 
         return to;
     }
+
+    /// <summary>Drops normal users who may not see the title (library access); admins always stay.</summary>
+    /// <param name="users">Receivers.</param>
+    /// <param name="admins">Admin ids.</param>
+    /// <param name="canSee">Whether a user may see the title.</param>
+    /// <returns>The receivers allowed to hear about it.</returns>
+    public static IReadOnlySet<Guid> OnlyVisible(IReadOnlySet<Guid> users, IEnumerable<Guid> admins, Func<Guid, bool> canSee)
+    {
+        ArgumentNullException.ThrowIfNull(users);
+        ArgumentNullException.ThrowIfNull(canSee);
+        var admin = admins.ToHashSet();
+        return users.Where(u => admin.Contains(u) || canSee(u)).ToHashSet();
+    }
 }

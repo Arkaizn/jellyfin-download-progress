@@ -16,11 +16,13 @@ public static class Projection
     /// <param name="userId">Caller.</param>
     /// <param name="isAdmin">Whether the caller is an admin.</param>
     /// <param name="links">Radarr/Sonarr addresses for admins' links.</param>
+    /// <param name="canSee">For a normal user: whether a title is in a library they can open. Admins see all.</param>
     /// <returns>The response.</returns>
-    public static DownloadsResponse For(TrackingState state, Guid userId, bool isAdmin, ArrLinks? links = null)
+    public static DownloadsResponse For(TrackingState state, Guid userId, bool isAdmin, ArrLinks? links = null, Func<TrackedItem, bool>? canSee = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         var cards = state.Items
+            .Where(i => isAdmin || canSee is null || canSee(i))
             .Select(i => Card(i, userId, isAdmin, links))
             .OrderByDescending(c => c.Mine)
             .ToList();

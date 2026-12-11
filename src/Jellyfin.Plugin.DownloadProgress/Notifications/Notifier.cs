@@ -17,6 +17,7 @@ public sealed class Notifier : IHostedService, IDisposable
     private readonly IUserDirectory _users;
     private readonly IConfigProvider _config;
     private readonly ILogger<Notifier> _logger;
+    private readonly ILibraryAccess? _access;
     private readonly Channel<Alert> _queue = Channel.CreateBounded<Alert>(new BoundedChannelOptions(200) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
     private CancellationTokenSource? _stop;
     private Task? _loop;
@@ -27,8 +28,10 @@ public sealed class Notifier : IHostedService, IDisposable
     /// <param name="users">User directory.</param>
     /// <param name="config">Settings.</param>
     /// <param name="logger">Logger.</param>
-    public Notifier(TrackingService tracking, IEnumerable<IAlertChannel> channels, IUserDirectory users, IConfigProvider config, ILogger<Notifier> logger)
+    /// <param name="access">Library access: a normal user is not told about titles outside their libraries.</param>
+    public Notifier(TrackingService tracking, IEnumerable<IAlertChannel> channels, IUserDirectory users, IConfigProvider config, ILogger<Notifier> logger, ILibraryAccess? access = null)
     {
+        _access = access;
         _tracking = tracking;
         _channels = channels;
         _users = users;
@@ -68,7 +71,15 @@ public sealed class Notifier : IHostedService, IDisposable
     public async Task DeliverAsync(Alert alert, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(alert);
-        var users = Receivers.For(alert, _config.Current, _users.Admins());
+        var admins = _users.Admins();
+        var users = Receivers.For(alert, _config.Current, admins);
+        if (_access is not null)
+        {
+            var item = _tracking.Current.Items.FirstOrDefault(i => i.Key == alert.Key)
+                ?? new TrackedItem { Key = alert.Key, IsMovie = alert.SeasonNumber is null, SeasonNumber = alert.SeasonNumber, JellyfinItemId = alert.JellyfinItemId };
+            users = Receivers.OnlyVisible(users, admins, u => _access.CanSee(u, item));
+        }
+
         _logger.LogInformation("Alert {Kind} for {Key} to {Count} user(s)", alert.Kind, alert.Key, users.Count);
         foreach (var channel in _channels)
         {

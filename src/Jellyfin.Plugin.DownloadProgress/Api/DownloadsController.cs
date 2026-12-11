@@ -19,6 +19,7 @@ public class DownloadsController : ControllerBase
     private readonly TrackingService _tracking;
     private readonly ViewerRegistry _viewers;
     private readonly IConfigProvider _config;
+    private readonly ILibraryAccess _access;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DownloadsController"/> class.
@@ -26,8 +27,10 @@ public class DownloadsController : ControllerBase
     /// <param name="tracking">Tracking.</param>
     /// <param name="viewers">Viewers.</param>
     /// <param name="config">Configuration, for the admins' Radarr/Sonarr links.</param>
-    public DownloadsController(TrackingService tracking, ViewerRegistry viewers, IConfigProvider config)
+    /// <param name="access">Library access of normal users.</param>
+    public DownloadsController(TrackingService tracking, ViewerRegistry viewers, IConfigProvider config, ILibraryAccess access)
     {
+        _access = access;
         _tracking = tracking;
         _viewers = viewers;
         _config = config;
@@ -49,7 +52,8 @@ public class DownloadsController : ControllerBase
 
         var state = _tracking.Current;
         var links = admin ? ArrLinks.From(_config.Current) : null;
-        var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{(admin ? "a" + (uint)links!.GetHashCode() : "u")}\"");
+        var (access, signature) = admin ? (UserAccess.Nothing, string.Empty) : _access.For(user);
+        var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{(admin ? "a" + (uint)links!.GetHashCode() : "u" + signature)}\"");
         Response.Headers.CacheControl = "private, no-cache";
         Response.Headers.ETag = etag;
         if (Request.Headers.IfNoneMatch.Contains(etag))
@@ -57,7 +61,8 @@ public class DownloadsController : ControllerBase
             return StatusCode(StatusCodes.Status304NotModified);
         }
 
-        return Projection.For(state, user, admin, links);
+        var config = _config.Current;
+        return Projection.For(state, user, admin, links, admin ? null : i => Visibility.CanSee(i, access, config));
     }
 
     /// <summary>
@@ -70,6 +75,13 @@ public class DownloadsController : ControllerBase
     {
         var (user, admin) = Caller();
         var items = _tracking.Current.Items.Where(i => i.Tab == Tab.Active).ToList();
+        if (!admin)
+        {
+            var access = _access.For(user).Access;
+            var config = _config.Current;
+            items = items.Where(i => Visibility.CanSee(i, access, config)).ToList();
+        }
+
         var mine = items.Count(i => i.Requesters.Any(r => r.JellyfinUserId == user));
         return new { Active = admin ? items.Count : mine, Mine = mine, _tracking.Current.Version };
     }

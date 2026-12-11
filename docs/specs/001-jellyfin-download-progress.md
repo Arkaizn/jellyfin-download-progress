@@ -50,15 +50,24 @@ themes. It is built to be extended to other download clients later.
 
 ### Who sees what
 
-- **Every signed-in Jellyfin user** sees download progress for every title on the **cards**: the
-  progress bars on posters and the "On its way" home row. For normal users these show **no
-  requester names**.
+- **Every signed-in Jellyfin user** sees download progress on the poster bars and the "On its
+  way" home row for every title **in the libraries their account can open**. For normal users
+  these show **no requester names**.
+- **Library access** *(added by the maintainer on 2026-12-11)*: a normal user sees only titles of
+  libraries their Jellyfin account has access to, everywhere: home row, poster bars, the
+  Downloads page and its count, and alerts. The server leaves the other titles out of its
+  responses entirely; it does not only hide them in the page. Titles Jellyfin already has (the
+  real item, a placeholder, or the copy an upgrade replaces) follow Jellyfin's own access check;
+  titles not in Jellyfin yet follow the library the library mapping sends them to. A title with
+  no mapped library is shown only to users with access to all libraries. This also applies to a
+  user's own requests. Admins see everything.
 - The **Downloads page** is per user: a normal user sees only **their own requests** there.
   Admins see everything, with three views: **"All"** (the default, their own requests first),
   **"Mine"** (their own requests) and **"Others"** (everyone else's requests, and all downloads
   without a Seerr request), with requester names. *(Changed by the maintainer on 2026-12-11:
   earlier, every user had the Mine / Others views; "All" was added the same day.)*
-- Alerts go only to the requester and admins (see Notifications).
+- Alerts go only to the requester and admins (see Notifications), and to a requester only for
+  titles in libraries they can open.
 - "Own" is decided by the requesting user in Seerr, matched to the Jellyfin user. Requests
   can come from any Seerr frontend (Jellyfin Enhanced's Seerr integration, Moonfin, the Seerr
   web UI and so on); the source app does not matter.
@@ -534,9 +543,12 @@ Each has a fallback, so v1 does not block on it. All must be checked early in pl
 - [ ] A signed-in non-admin user sees "Downloads" in the sidebar, with Active, Requested,
       Not found, Waiting for release and Ready tabs, listing only their own requests. An admin sees the
       same tabs with an All / Mine / Others switch, starting on All with own requests first.
-- [ ] Every user sees every title on the poster bars and the home row. A non-admin sees no
-      requester names there; the admin's Others view shows them. The server response for the
-      non-admin contains no requester names, release names or file paths.
+- [ ] Every user sees every title of the libraries they can open on the poster bars and the home
+      row. A non-admin sees no requester names there; the admin's Others view shows them. The
+      server response for the non-admin contains no requester names, release names or file paths.
+- [ ] A user without access to one library gets no title of that library from the server: not
+      on the home row, the poster bars, the Downloads page or its count, and no alert for it.
+      Admins still see every title.
 - [ ] A season card shows "N of M episodes done" and at most two states, the majority state
       first. No "missing" state appears anywhere.
 - [ ] A finished item is on Ready with a working Play button, and gone after 24 hours.
