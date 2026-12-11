@@ -1,6 +1,6 @@
 name: "Download Progress"
 guid: "dc5f335b-3705-44fb-af5a-0537c88d8b7e"
-version: "0.2.0.0"
+version: "0.2.1.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Follow every request and download inside Jellyfin"
@@ -14,7 +14,6 @@ owner: "jellyfin-download-progress"
 artifacts:
   - "Jellyfin.Plugin.DownloadProgress.dll"
 changelog: >
-  Not found tab for released titles searched for 30 days without a release (keep waiting 3, 6 or 12 months,
-  or remove the request without deleting files). Open in Radarr/Sonarr from cards and from Jellyfin's item menu,
-  with optional link addresses. Normal users only see titles of libraries they can open. Settings in one click
-  from the dashboard menu and the Downloads page.
+  "Not searching" cards (not in Radarr/Sonarr, or not monitored there): a Remove request button that deletes only
+  the Seerr request, and an Open in Jellyfin link when the title is already there. The "On its way" home row leaves
+  them out unless the new setting shows them.

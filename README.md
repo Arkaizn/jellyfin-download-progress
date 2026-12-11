@@ -24,7 +24,7 @@ request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the impor
 
 API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).
 
-> **Status:** development version 0.1, tested on Jellyfin 12.4 with the Docker test stack in `test/stack`.
+> **Status:** version 0.2, tested on Jellyfin 12.4 with the Docker test stack in `test/stack`.
 
 ## Quick start
 
