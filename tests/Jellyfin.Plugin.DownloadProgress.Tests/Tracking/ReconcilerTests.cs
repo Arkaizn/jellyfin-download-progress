@@ -266,11 +266,70 @@ public class ReconcilerTests
         var s = Snap(T0, null, Movie(hasFile: true));
         Assert.Empty(Run(s).Items); // without the history: old content
 
-        s.RecentGrabs = new HashSet<string> { Key };
+        s.RecentGrabs = new Dictionary<string, DateTimeOffset> { [Key] = T0 };
         var item = One(s);
         Assert.True(item.ArrOnly);
         Assert.True(item.Step >= Step.WaitingForJellyfin);
         Assert.False(item.AlreadyInLibrary);
+    }
+
+    [Fact]
+    public void A_failure_removed_before_any_read_still_needs_attention_once()
+    {
+        // The NZB failed within seconds; Radarr dropped it from its queue and SABnzbd before a read saw it.
+        var req = Request(1, SeerrRequestStatus.Approved);
+        var s = Snap(T0, [req], Movie());
+        s.RecentGrabs = new Dictionary<string, DateTimeOffset> { [Key] = T0 };
+        s.RecentFailures = new Dictionary<string, string> { [Key] = "SAB1" };
+        var item = One(s);
+        Assert.Equal(Step.Searching, item.Step);
+        Assert.Equal(AttentionReason.DownloadFailed, item.Attention);
+
+        // The next download starts: the failure is over, and the same history entry does not bring it back.
+        Assert.Equal(AttentionReason.None, One(Snap(T0.AddMinutes(1), [req], Movie(), [Record("SAB2")], [Job("SAB2", ClientPhase.Downloading)])).Attention);
+        s = Snap(T0.AddMinutes(2), [req], Movie());
+        s.RecentFailures = new Dictionary<string, string> { [Key] = "SAB1" };
+        Assert.Equal(AttentionReason.None, One(s).Attention);
+    }
+
+    [Fact]
+    public void A_fast_download_keeps_its_card_between_the_queue_and_the_import()
+    {
+        var grabbed = new Dictionary<string, DateTimeOffset> { [Key] = T0 };
+        var s = Snap(T0, null, Movie(), [Record("QB1")], [Job("QB1", ClientPhase.Completed, 1)]);
+        s.RecentGrabs = grabbed;
+        Assert.Single(Run(s).Items);
+
+        s = Snap(T0.AddSeconds(3), null, Movie()); // left the queue, not imported yet
+        s.RecentGrabs = grabbed;
+        Assert.Single(Run(s).Items);
+
+        s = Snap(T0.AddSeconds(6), null, Movie(hasFile: true), inJellyfin: true);
+        s.RecentGrabs = grabbed;
+        Assert.Equal(Step.Ready, One(s).Step);
+    }
+
+    [Fact]
+    public void A_deleted_request_does_not_come_back_from_the_history()
+    {
+        var req = Request(1, SeerrRequestStatus.Approved);
+        var s = Snap(T0, [req], Movie());
+        s.RecentFailures = new Dictionary<string, string> { [Key] = "SAB1" };
+        Assert.Equal(AttentionReason.DownloadFailed, One(s).Attention);
+
+        // The admin deletes the request and the film; Radarr still lists the film for one more read, and its
+        // history keeps the grab and the failure for a few minutes.
+        Assert.Empty(Run(Snap(T0.AddSeconds(10))).Items);
+        s = Snap(T0.AddSeconds(20), null, Movie());
+        s.RecentGrabs = new Dictionary<string, DateTimeOffset> { [Key] = T0 };
+        s.RecentFailures = new Dictionary<string, string> { [Key] = "SAB1" };
+        Assert.Empty(Run(s).Items);
+        Assert.False(_memory.ContainsKey(Key));
+
+        // Added again and grabbed after the removal: that is a new download to follow.
+        s = Snap(T0.AddMinutes(1), null, Movie(hasFile: true));
+        s.RecentGrabs = new Dictionary<string, DateTimeOffset> { [Key] = T0.AddSeconds(50) };
+        Assert.Single(Run(s).Items);
     }
 
     [Fact]

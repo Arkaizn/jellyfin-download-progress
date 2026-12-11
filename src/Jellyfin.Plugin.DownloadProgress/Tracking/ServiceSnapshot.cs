@@ -32,7 +32,11 @@ public sealed class ServiceSnapshot
     /// Gets or sets the item keys Radarr/Sonarr grabbed recently (their history). A grab that finished before any
     /// read saw it in the queue is still a download to follow, not old content.
     /// </summary>
-    public IReadOnlySet<string> RecentGrabs { get; set; } = new HashSet<string>();
+    public IReadOnlyDictionary<string, DateTimeOffset> RecentGrabs { get; set; } = new Dictionary<string, DateTimeOffset>();
+
+    /// <summary>Gets the items whose latest download failed since the last read (key → download id), also when
+    /// Radarr/Sonarr removed the download before any read saw it fail.</summary>
+    public IReadOnlyDictionary<string, string> RecentFailures { get; set; } = new Dictionary<string, string>();
 
     /// <summary>Gets or sets the download client jobs by upper-case download id.</summary>
     public IReadOnlyDictionary<string, ClientDownload> Jobs { get; set; } = new Dictionary<string, ClientDownload>();

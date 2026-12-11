@@ -23,6 +23,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
 
     private readonly SnapshotGatherer _gatherer;
     private readonly UnpackEstimator? _unpack;
+    private readonly Dictionary<string, DateTimeOffset> _recentlyRemoved = new(StringComparer.Ordinal);
     private readonly TrackingStore _store;
     private readonly ViewerRegistry _viewers;
     private readonly IConfigProvider _config;
@@ -230,12 +231,19 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
         {
             ReadyRetention = TimeSpan.FromHours(Math.Max(1, cfg.ReadyRetentionHours)),
             UnpackEstimate = _unpack is null ? null : _unpack.Remaining,
+            RecentlyRemoved = _recentlyRemoved,
         };
         ReconcileResult result;
         lock (_lock)
         {
             result = Reconciler.Build(snapshot, _memory, options);
+            result = result with { Alerts = Notifications.AlertPlanner.Plan(result.Items, _memory, snapshot.Now) };
             _store.Save(_memory);
+        }
+
+        foreach (var gone in result.Removed)
+        {
+            _logger.LogInformation("Stopped following {Key}", gone.Key);
         }
 
         var signature = Signature(result.Items, snapshot.Unavailable);

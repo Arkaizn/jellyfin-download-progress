@@ -101,6 +101,32 @@ public class AdminSettingsController : ControllerBase
         return new { Ok = true, Path = path };
     }
 
+    /// <summary>
+    /// Sends a sample "ready" alert to the calling admin's open sessions and to the configured webhooks, so the
+    /// admin can check Discord and the in-app message. The sample carries no real request or requester.
+    /// </summary>
+    /// <param name="channels">Alert channels.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Done.</returns>
+    [HttpPost("Notifications/Test")]
+    public async Task<ActionResult<object>> TestAlert([FromServices] IEnumerable<Notifications.IAlertChannel> channels, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var me))
+        {
+            return Forbid();
+        }
+
+        var sample = new Notifications.Alert(
+            Notifications.AlertKind.Ready, "test", "Download Progress test", null, null, null, null,
+            [new Tracking.Requester(me, "test")], Tracking.AttentionReason.None, []);
+        foreach (var channel in channels)
+        {
+            await channel.SendAsync(sample, new HashSet<Guid> { me }, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new { Ok = true };
+    }
+
     private BadRequestObjectResult Error(string message) => BadRequest(new { errors = new List<string> { message } });
 
     /// <summary>Gets how many requests the plugin sent to each service since it started.</summary>

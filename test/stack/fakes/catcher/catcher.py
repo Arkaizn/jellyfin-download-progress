@@ -1,6 +1,7 @@
 """Tiny HTTP request catcher: appends every request as one JSON line to the given file.
 
-GET /_requests returns all recorded requests; DELETE /_requests clears them.
+GET /_requests returns all recorded requests; DELETE /_requests clears them. Also on HTTPS :8443 when
+test/stack/tls.sh made a certificate.
 """
 import json
 import sys
@@ -50,4 +51,19 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def serve_tls():
+    """HTTPS on 8443 with the test CA's certificate (test/stack/tls.sh), for the plugin's HTTPS-only webhooks."""
+    import os
+    import ssl
+    import threading
+    if not os.path.exists("/tls/cert.pem"):
+        return
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain("/tls/cert.pem", "/tls/key.pem")
+    httpd = ThreadingHTTPServer(("0.0.0.0", 8443), Handler)
+    httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+
+serve_tls()
 ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()

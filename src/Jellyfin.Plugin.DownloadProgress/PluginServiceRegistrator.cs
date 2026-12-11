@@ -46,6 +46,15 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
             .RemoveAllLoggers();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Tracking.TrackingService>());
+        serviceCollection
+            .AddHttpClient(Notifications.WebhookChannel.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers(); // a webhook URL is a secret (Discord's token is in it): no request logging
+        serviceCollection.AddSingleton<Notifications.IUserDirectory, Notifications.UserDirectory>();
+        serviceCollection.AddSingleton<Notifications.IAlertChannel, Notifications.SessionChannel>();
+        serviceCollection.AddSingleton<Notifications.IAlertChannel, Notifications.WebhookChannel>();
+        serviceCollection.AddSingleton<Notifications.Notifier>();
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<Notifications.Notifier>());
         serviceCollection.AddSingleton<Webhooks.IWebhookSink>(sp => sp.GetRequiredService<Tracking.TrackingService>());
     }
 }

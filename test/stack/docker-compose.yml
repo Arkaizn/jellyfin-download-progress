@@ -14,7 +14,9 @@ services:
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
       JELLYFIN_PublishedServerUrl: "http://localhost:18096"
+      SSL_CERT_DIR: "/etc/ssl/certs:/jdp-ca" # also trust the test CA (test/stack/tls.sh) for the catcher's HTTPS
     volumes:
+      - ./data/tls/ca:/jdp-ca:ro
       - ./data/jellyfin/config:/config
       - ./data/jellyfin/cache:/cache
       - ./data/media:/data
@@ -61,6 +63,7 @@ services:
     volumes:
       - ./fakes/catcher:/app:ro
       - ./data/catcher:/log
+      - ./data/tls/catcher:/tls:ro
     ports:
       - "18099:8000"
     restart: unless-stopped

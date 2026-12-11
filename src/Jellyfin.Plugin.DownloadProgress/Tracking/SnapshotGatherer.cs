@@ -31,8 +31,10 @@ public sealed class SnapshotGatherer
     private Dictionary<int, IReadOnlyList<SonarrEpisode>> _episodes = [];
     private List<ArrQueueRecord> _radarrQueue = [];
     private List<ArrQueueRecord> _sonarrQueue = [];
-    private HashSet<string> _radarrGrabs = [];
-    private HashSet<string> _sonarrGrabs = [];
+    private Dictionary<string, DateTimeOffset> _radarrGrabs = new(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, string> _radarrFailures = new Dictionary<string, string>();
+    private IReadOnlyDictionary<string, string> _sonarrFailures = new Dictionary<string, string>();
+    private Dictionary<string, DateTimeOffset> _sonarrGrabs = new(StringComparer.Ordinal);
     private DateTimeOffset? _radarrHistoryFrom;
     private DateTimeOffset? _sonarrHistoryFrom;
     private Dictionary<string, ClientDownload> _sabJobs = new(StringComparer.Ordinal);
@@ -109,6 +111,27 @@ public sealed class SnapshotGatherer
         return Compose();
     }
 
+    // Grabs, and the items whose latest event is a failed download (a later grab or import means it moved on).
+    private static (Dictionary<string, DateTimeOffset> Grabs, Dictionary<string, string> Failures) Events(IEnumerable<ArrHistoryRecord> history, Func<ArrHistoryRecord, string> key)
+    {
+        var grabs = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        var last = new Dictionary<string, ArrHistoryRecord>(StringComparer.Ordinal);
+        foreach (var h in history.Where(h => h.EventType is "grabbed" or "downloadFailed" or "downloadFolderImported").OrderBy(h => h.Date))
+        {
+            var k = key(h);
+            if (h.EventType == "grabbed")
+            {
+                grabs[k] = h.Date; // in date order: the latest grab wins
+            }
+
+            last[k] = h;
+        }
+
+        var failures = last.Where(x => x.Value.EventType == "downloadFailed" && !string.IsNullOrEmpty(x.Value.DownloadId))
+            .ToDictionary(x => x.Key, x => x.Value.DownloadId!.ToUpperInvariant(), StringComparer.Ordinal);
+        return (grabs, failures);
+    }
+
     // From the previous read with some overlap; at start, the last hour (a grab while Jellyfin restarted).
     private DateTimeOffset HistoryFrom(DateTimeOffset? last)
         => (last ?? _time.GetUtcNow() - TimeSpan.FromHours(1)) - TimeSpan.FromMinutes(2);
@@ -132,7 +155,8 @@ public sealed class SnapshotGatherer
                 Episodes = _episodes,
                 RadarrQueue = _radarrQueue,
                 SonarrQueue = _sonarrQueue,
-                RecentGrabs = _radarrGrabs.Concat(_sonarrGrabs).ToHashSet(StringComparer.Ordinal),
+                RecentGrabs = _radarrGrabs.Concat(_sonarrGrabs).ToDictionary(StringComparer.Ordinal),
+                RecentFailures = _radarrFailures.Concat(_sonarrFailures).ToDictionary(StringComparer.Ordinal),
                 Jobs = jobs,
                 InJellyfin = _inJellyfin,
                 Titles = new Dictionary<string, TitleInfo>(_titles, StringComparer.Ordinal),
@@ -196,13 +220,11 @@ public sealed class SnapshotGatherer
             var from = HistoryFrom(_radarrHistoryFrom);
             var readAt = _time.GetUtcNow();
             var history = await _api.GetAsync<List<ArrHistoryRecord>>(ServiceKind.Radarr, "/api/v3/history/since", Q(
-                ("date", from.UtcDateTime.ToString("o", CultureInfo.InvariantCulture)), ("eventType", "1"), ("includeMovie", "true")), ct).ConfigureAwait(false);
-            var grabs = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var h in history.Where(h => h.EventType == "grabbed" && h.Movie is not null))
+                ("date", from.UtcDateTime.ToString("o", CultureInfo.InvariantCulture)), ("includeMovie", "true")), ct).ConfigureAwait(false);
+            var (grabs, failures) = Events(history.Where(h => h.Movie is not null), h => ItemKeys.Movie(h.Movie!.TmdbId));
+            foreach (var h in history.Where(h => h.Movie is not null && h.EventType is "grabbed" or "downloadFailed"))
             {
-                // the embedded movie is partial (no file state): fetch it in full like any followed title
-                grabs.Add(ItemKeys.Movie(h.Movie!.TmdbId));
-                wanted.Add(h.Movie.TmdbId);
+                wanted.Add(h.Movie!.TmdbId); // the embedded movie is partial (no file state): fetch it in full like any followed title
             }
 
             foreach (var tmdb in wanted.Where(t => movies.Values.All(m => m.TmdbId != t)))
@@ -220,6 +242,7 @@ public sealed class SnapshotGatherer
                 _radarrQueue = queue.Records;
                 _movies = movies;
                 _radarrGrabs = grabs;
+                _radarrFailures = failures;
                 _radarrHistoryFrom = readAt;
             }
         }).ConfigureAwait(false);
@@ -248,13 +271,13 @@ public sealed class SnapshotGatherer
             var from = HistoryFrom(_sonarrHistoryFrom);
             var readAt = _time.GetUtcNow();
             var history = await _api.GetAsync<List<ArrHistoryRecord>>(ServiceKind.Sonarr, "/api/v3/history/since", Q(
-                ("date", from.UtcDateTime.ToString("o", CultureInfo.InvariantCulture)), ("eventType", "1"),
+                ("date", from.UtcDateTime.ToString("o", CultureInfo.InvariantCulture)),
                 ("includeSeries", "true"), ("includeEpisode", "true")), ct).ConfigureAwait(false);
-            var grabs = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var h in history.Where(h => h.EventType == "grabbed" && h.Series is not null && h.Episode is not null))
+            var withShow = history.Where(h => h.Series is not null && h.Episode is not null).ToList();
+            var (grabs, failures) = Events(withShow, h => ItemKeys.Season(h.Series!.TvdbId, h.Episode!.SeasonNumber));
+            foreach (var h in withShow.Where(h => h.EventType is "grabbed" or "downloadFailed"))
             {
-                grabs.Add(ItemKeys.Season(h.Series!.TvdbId, h.Episode!.SeasonNumber));
-                wanted.Add(h.Series.TvdbId);
+                wanted.Add(h.Series!.TvdbId);
             }
 
             foreach (var tvdb in wanted.Where(t => series.Values.All(s => s.TvdbId != t)))
@@ -280,6 +303,7 @@ public sealed class SnapshotGatherer
                 _series = series;
                 _episodes = episodes;
                 _sonarrGrabs = grabs;
+                _sonarrFailures = failures;
                 _sonarrHistoryFrom = readAt;
             }
         }).ConfigureAwait(false);

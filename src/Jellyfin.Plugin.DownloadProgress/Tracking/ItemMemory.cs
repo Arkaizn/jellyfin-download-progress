@@ -61,4 +61,16 @@ public sealed class ItemMemory
 
     /// <summary>Gets or sets whether the admin "needs attention" alert went out for the current problem.</summary>
     public AttentionReason AttentionAlerted { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether alerts are tracked for this item (false: memory from before alerts, baselined once).</summary>
+    public bool AlertsInitialized { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether admins were told about the pending request.</summary>
+    public bool PendingAlerted { get; set; }
+
+    /// <summary>Gets or sets since when the card is free of trouble (the same trouble alerts again only after a while).</summary>
+    public DateTimeOffset? AttentionClearSince { get; set; }
+
+    /// <summary>Gets or sets the failed downloads already taken from the arr history (each counts once).</summary>
+    public HashSet<string> FailuresSeen { get; set; } = [];
 }

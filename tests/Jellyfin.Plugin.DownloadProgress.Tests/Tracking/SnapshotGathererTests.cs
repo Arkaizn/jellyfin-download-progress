@@ -109,7 +109,7 @@ public class SnapshotGathererTests
         api.Responses["Radarr /api/v3/history/since"] = "radarr-history-grabbed.json";
         api.Responses["Radarr /api/v3/movie"] = "api-radarr-movies.json";
         var snap = await Gatherer(api).FullAsync([], CancellationToken.None);
-        Assert.Contains("movie:9761", snap.RecentGrabs);
+        Assert.Contains("movie:9761", snap.RecentGrabs.Keys);
         Assert.Contains("Radarr /api/v3/movie", api.Calls); // the grabbed film is read in full, with its file state
     }
 }

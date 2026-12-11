@@ -15,6 +15,10 @@ public sealed class ReconcileOptions
     /// <summary>Gets or sets how long after the import Jellyfin may take before admins are told.</summary>
     public TimeSpan JellyfinTimeout { get; set; } = TimeSpan.FromMinutes(10);
 
+    /// <summary>Gets or sets items removed lately (key → when), kept by the caller between reconciles: the arr
+    /// history still lists their grabs for a while and must not bring them back.</summary>
+    public IDictionary<string, DateTimeOffset> RecentlyRemoved { get; set; } = new Dictionary<string, DateTimeOffset>();
+
     /// <summary>Gets or sets the unpack estimate: size and time spent so far → time left, or null without history.</summary>
     public Func<long, TimeSpan, TimeSpan?>? UnpackEstimate { get; set; }
 }
@@ -22,7 +26,11 @@ public sealed class ReconcileOptions
 /// <summary>Result of one reconcile.</summary>
 /// <param name="Items">Cards to show.</param>
 /// <param name="Removed">Memories of items that are gone (declined, deleted, retention over): their placeholders go.</param>
-public sealed record ReconcileResult(IReadOnlyList<TrackedItem> Items, IReadOnlyList<ItemMemory> Removed);
+public sealed record ReconcileResult(IReadOnlyList<TrackedItem> Items, IReadOnlyList<ItemMemory> Removed)
+{
+    /// <summary>Gets the alerts this reconcile causes (planned once, flags saved with the memory).</summary>
+    public IReadOnlyList<Notifications.Alert> Alerts { get; init; } = [];
+}
 
 /// <summary>
 /// Builds the cards from one <see cref="ServiceSnapshot"/> and the plugin's memory. Pure: no I/O, the clock
@@ -31,6 +39,8 @@ public sealed record ReconcileResult(IReadOnlyList<TrackedItem> Items, IReadOnly
 /// </summary>
 public static class Reconciler
 {
+    private static readonly TimeSpan RemovedGrace = TimeSpan.FromMinutes(10);
+
     /// <summary>Runs one reconcile.</summary>
     /// <param name="s">Snapshot.</param>
     /// <param name="memory">Memory by key, updated in place.</param>
@@ -90,7 +100,12 @@ public static class Reconciler
             }
         }
 
-        foreach (var key in s.RecentGrabs)
+        foreach (var gone in options.RecentlyRemoved.Where(x => s.Now - x.Value > RemovedGrace).Select(x => x.Key).ToList())
+        {
+            options.RecentlyRemoved.Remove(gone);
+        }
+
+        foreach (var (key, grabbedAt) in s.RecentGrabs)
         {
             if (drafts.TryGetValue(key, out var grabbed))
             {
@@ -98,7 +113,9 @@ public static class Reconciler
                 continue;
             }
 
-            if (memory.ContainsKey(key))
+            // A followed item keeps its card through the gap between leaving the queue and the import (a fast
+            // download is in neither for a moment). A removed one comes back only for a grab after its removal.
+            if (!memory.ContainsKey(key) && options.RecentlyRemoved.TryGetValue(key, out var removedAt) && grabbedAt <= removedAt)
             {
                 continue;
             }
@@ -135,6 +152,7 @@ public static class Reconciler
                 {
                     memory.Remove(d.Key);
                     removed.Add(mem);
+                    options.RecentlyRemoved[d.Key] = s.Now;
                 }
 
                 continue;
@@ -148,9 +166,16 @@ public static class Reconciler
                     continue;
                 }
 
-                mem = new ItemMemory { Key = d.Key, FirstSeen = s.Now, AlreadyInLibrary = item.AlreadyInLibrary };
+                mem = new ItemMemory { Key = d.Key, FirstSeen = s.Now, AlreadyInLibrary = item.AlreadyInLibrary, AlertsInitialized = true };
                 memory[d.Key] = mem;
                 item = d.IsMovie ? BuildMovie(d, s, mem, options)! : BuildSeason(d, s, mem, options)!;
+            }
+
+            if (d.Records.Count == 0 && s.RecentFailures.TryGetValue(d.Key, out var failedId) && mem.FailuresSeen.Add(failedId))
+            {
+                // failed and already removed by Radarr/Sonarr before a read saw it: the history says so
+                mem.FailedAt ??= s.Now;
+                item = (d.IsMovie ? BuildMovie(d, s, mem, options) : BuildSeason(d, s, mem, options)) ?? item;
             }
 
             Remember(item, d, mem, s.Now);
@@ -642,11 +667,6 @@ public static class Reconciler
         foreach (var e in item.Episodes)
         {
             mem.Episodes.Add(e.EpisodeNumber);
-        }
-
-        if (item.Attention == AttentionReason.None)
-        {
-            mem.AttentionAlerted = AttentionReason.None;
         }
 
         item.FirstSeen = mem.FirstSeen;

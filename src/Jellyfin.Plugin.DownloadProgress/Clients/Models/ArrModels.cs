@@ -97,6 +97,9 @@ public sealed class ArrHistoryRecord
     /// <summary>Gets or sets when it happened.</summary>
     public DateTimeOffset Date { get; set; }
 
+    /// <summary>Gets or sets the download client's id for the release (nzo_id or hash).</summary>
+    public string? DownloadId { get; set; }
+
     /// <summary>Gets or sets the movie (includeMovie).</summary>
     public RadarrMovie? Movie { get; set; }
 
