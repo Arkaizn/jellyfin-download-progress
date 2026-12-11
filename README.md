@@ -18,7 +18,23 @@ request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the impor
 API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).
 
 > **Status:** development version 0.1, tested on Jellyfin 12.4 with the Docker test stack in `test/stack`.
-> There is no plugin repository or release yet.
+
+## Quick start
+
+You need Jellyfin **12.4**, plus Seerr, Radarr and/or Sonarr, and SABnzbd and/or qBittorrent.
+
+1. In Jellyfin open *Dashboard › Plugins › Repositories* (*Catalog › ⚙* on some versions) and add two repositories:
+   - `https://raw.githubusercontent.com/Arkaizn/jellyfin-download-progress/main/manifest.json`
+   - `https://www.iamparadox.dev/jellyfin/plugins/manifest.json` (File Transformation and Plugin Pages)
+2. In *Catalog* install **Download Progress**, **File Transformation** and **Plugin Pages**.
+3. Restart Jellyfin.
+4. Open *Dashboard › Plugins › Download Progress*. For Seerr, Radarr, Sonarr, SABnzbd and qBittorrent, enter
+   the URL as the Jellyfin server reaches it and the API key (user name and password for qBittorrent). Then
+   press *Save* and *Test connection*. Set the placeholder folder, and add the library mappings.
+5. Copy the webhook URLs and the secret from that page. Paste them into Seerr (*Settings › Notifications ›
+   Webhook*), Radarr and Sonarr (*Settings › Connect › Webhook*).
+
+[Set up](#set-up) explains each step in detail.
 
 ## Requirements
 
@@ -31,7 +47,9 @@ API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).
   Radarr/Sonarr queue, refreshed about once a minute.
 - Optional: Jellyfin on **HTTPS** and outbound internet for web push.
 
-## Install
+## Install by hand
+
+The [quick start](#quick-start) installs from the plugin catalog. To build and install by hand instead:
 
 1. Build the plugin. Docker is the only thing needed on the build machine:
 
@@ -125,6 +143,10 @@ If the plugin is already gone, delete the placeholder folder and remove its path
 - `test/stack` is a throwaway Docker stack with Jellyfin 12.4, Seerr, Radarr, Sonarr, SABnzbd, qBittorrent, a fake
   indexer, a fake Usenet server and free generated test films. `test/stack/up.sh` starts it;
   `scripts/deploy-test.sh` installs the plugin there.
+- **Release:** raise `<Version>` in `Directory.Build.props` and `version` and `changelog` in `build.yaml`, then
+  run `scripts/build.sh package`. It writes `dist/download-progress_<version>.zip` and adds the version, with
+  the zip's MD5 checksum, to `manifest.json`. Upload exactly that zip to a GitHub release tagged `v<version>`,
+  then commit and push `manifest.json`.
 - `test/e2e/*.py` are end-to-end checks against that stack; browser checks run headless through
   `scripts/browser.sh`. `test/e2e/latency.py` measures the latency documented in [docs/latency.md](docs/latency.md),
   and `test/e2e/har_scan.py` searches a recorded session and the logs for every secret.
