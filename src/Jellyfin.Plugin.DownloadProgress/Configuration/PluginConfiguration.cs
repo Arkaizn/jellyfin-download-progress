@@ -42,6 +42,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether outbound webhook messages carry the requester's name.</summary>
     public bool WebhookIncludeRequesterName { get; set; } = true;
 
+    /// <summary>Gets or sets the contact push services see in web push tokens (mailto: or https:), or empty.</summary>
+    public string PushContact { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the host an admin confirmed for the generic outbound webhook.</summary>
     public string GenericWebhookConfirmedHost { get; set; } = string.Empty;
 

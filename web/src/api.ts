@@ -64,3 +64,16 @@ export async function action(key: string, act: string, days?: number): Promise<A
 export function itemImage(id: string, height = 300): string {
   return url(`Items/${id}/Images/Primary`, { fillHeight: String(height), quality: '90' });
 }
+
+/** Posts JSON to a plugin endpoint as the signed-in user. */
+export async function postJson<T>(path: string, body: unknown): Promise<{ ok: boolean; status: number; data: T | null }> {
+  const res = await fetch(url(path), { method: 'POST', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+  const data = res.headers.get('Content-Type')?.includes('json') ? ((await res.json()) as T) : null;
+  return { ok: res.ok, status: res.status, data };
+}
+
+export async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(url(path), { headers: headers(), cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}

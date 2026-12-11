@@ -91,3 +91,10 @@
 .jdp-nav-bar .jdp-count { margin-left: .4em; }
 .jdp-poster-bare { padding-top: .35em; background: none; }
 .MuiDrawer-root .jdp-nav .jdp-count { margin-left: .6em; }
+
+/* Alerts on this device */
+.jdp-push { display: flex; flex-wrap: wrap; align-items: center; gap: .4em .9em; margin: -.4em 0 1em; }
+.jdp-push-toggle { display: inline-flex; align-items: center; gap: .3em; margin: 0; }
+.jdp-push-toggle .material-icons { font-size: 1.2em; }
+.jdp-push-note:empty { display: none; }
+.jdp-push-toggle[hidden] { display: none; }

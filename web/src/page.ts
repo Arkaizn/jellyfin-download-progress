@@ -1,6 +1,7 @@
 import * as api from './api';
 import { clear, h, icon } from './dom';
 import * as f from './format';
+import * as push from './push';
 import * as store from './store';
 import type { Card, ItemsResponse } from './types';
 
@@ -13,7 +14,7 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]['id'];
 
-interface View { tab: TabId; mine: boolean | null; open: Set<string>; busy: Set<string>; notes: Map<string, { ok: boolean; text: string }>; focusKey: string | null }
+interface View { alerts?: HTMLElement; tab: TabId; mine: boolean | null; open: Set<string>; busy: Set<string>; notes: Map<string, { ok: boolean; text: string }>; focusKey: string | null }
 
 export const PAGE_URL = '/DownloadProgress/Web/Page';
 
@@ -26,6 +27,7 @@ export function mount(root: HTMLElement): () => void {
   const view: View = { tab: 'Active', mine: null, open: new Set(), busy: new Set(), notes: new Map(), focusKey: null };
   const params = new URLSearchParams(location.hash.split('?')[1] ?? '');
   view.focusKey = params.get('card');
+  view.alerts = push.control();
   root.classList.add('jdp-page');
   let last: ItemsResponse | null = null;
 
@@ -109,6 +111,7 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
 
   clear(root);
   root.append(h('h1', { class: 'jdp-heading', text: 'Downloads' }));
+  if (view.alerts) root.append(view.alerts);
   if (!s) {
     root.append(h('p', { class: 'fieldDescription', text: 'Loading…' }));
     return;

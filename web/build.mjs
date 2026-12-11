@@ -14,4 +14,5 @@ await build({
   outfile: `${out}/client.js`,
 });
 copyFileSync('src/client.css', `${out}/client.css`);
+copyFileSync('src/sw.js', `${out}/sw.js`);
 console.log('built', out);

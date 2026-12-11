@@ -84,6 +84,13 @@
                     (or the webhook's) servers together with what they requested, and everyone in the channel can read it.
                     Turn it off to send titles and states only.
                 </p>
+                <div class="jdp-row">
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" name="PushContact" autocomplete="off" label="Contact for browser push services (mailto: or https:)" />
+                        <div class="fieldDescription">Google, Mozilla and Apple see this with every browser alert and may use it if something goes wrong. Leave empty for a neutral placeholder.</div>
+                    </div>
+                    <button is="emby-button" type="button" class="raised button-submit jdp-save-contact"><span>Save</span></button>
+                </div>
                 <button is="emby-button" type="button" class="raised jdp-test-alert"><span>Send a test alert</span></button>
                 <div class="fieldDescription">Goes to your own open Jellyfin sessions and to the webhooks above.</div>
                 <div class="jdp-status jdp-alerts-status" role="status"></div>
@@ -251,6 +258,7 @@
                     if (lbl) { lbl.textContent = x[1] + (isSet ? ' (set)' : ' (not set)'); }
                 });
                 q('[name="WebhookIncludeRequesterName"]').checked = settings.WebhookIncludeRequesterName === true;
+                q('[name="PushContact"]').value = settings.PushContact || '';
             }
 
             function alertStatus(ok, text) { setStatus(q('.jdp-alerts-status'), ok, text); }
@@ -290,6 +298,15 @@
                 request('POST', 'Settings', { WebhookIncludeRequesterName: e.target.checked }).then(function (s) {
                     settings = s;
                     alertStatus(true, e.target.checked ? 'Names are included.' : 'Names are left out.');
+                });
+            });
+
+            q('.jdp-save-contact').addEventListener('click', function () {
+                request('POST', 'Settings', { PushContact: q('[name="PushContact"]').value.trim() }).then(function (s) {
+                    settings = s;
+                    alertStatus(true, 'Saved.');
+                }, function (err) {
+                    errorText(err).then(function (t) { alertStatus(false, t); });
                 });
             });
 

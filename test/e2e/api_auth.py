@@ -33,6 +33,12 @@ def main() -> int:
 
     check(status(anon, "GET", "/DownloadProgress/Items") == 401, "anonymous Items -> 401")
     check(status(anon, "GET", "/DownloadProgress/Count") == 401, "anonymous Count -> 401")
+    for path in ("/DownloadProgress/Push/Key",):
+        check(status(anon, "GET", path) == 401, f"anonymous {path} -> 401")
+    for path in ("/DownloadProgress/Push/Subscribe", "/DownloadProgress/Push/Unsubscribe", "/DownloadProgress/Push/Status"):
+        check(status(anon, "POST", path, {"Endpoint": "https://fcm.googleapis.com/fcm/send/x"}) == 401, f"anonymous {path} -> 401")
+    check(status(bob, "POST", "/DownloadProgress/Admin/Notifications/Test") == 403, "user test alert -> 403")
+    check(status(anon, "POST", "/DownloadProgress/Admin/Notifications/Test") == 401, "anonymous test alert -> 401")
     action = {"Key": "movie:1", "Action": "Remove"}
     check(status(bob, "POST", "/DownloadProgress/Admin/Items/Action", action) == 403, "user action -> 403")
     check(status(anon, "POST", "/DownloadProgress/Admin/Items/Action", action) == 401, "anonymous action -> 401")

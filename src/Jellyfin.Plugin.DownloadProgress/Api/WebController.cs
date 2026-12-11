@@ -22,6 +22,12 @@ public class WebController : ControllerBase
     [AllowAnonymous]
     public ActionResult Style() => Asset("client.css", "text/css; charset=utf-8");
 
+    /// <summary>The service worker for web push. Public (browsers fetch it without Jellyfin's sign-in) and holds no data.</summary>
+    /// <returns>JavaScript.</returns>
+    [HttpGet("sw.js")]
+    [AllowAnonymous]
+    public ActionResult ServiceWorker() => Asset("sw.js", "text/javascript; charset=utf-8");
+
     /// <summary>The Downloads page, as hosted by Plugin Pages: a mount point the script fills.</summary>
     /// <returns>HTML fragment.</returns>
     [HttpGet("Page")]

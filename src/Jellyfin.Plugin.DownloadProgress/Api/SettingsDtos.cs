@@ -44,6 +44,9 @@ public sealed class SettingsDto
     /// <summary>Gets or sets the confirmed generic webhook host.</summary>
     public string GenericWebhookConfirmedHost { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets the web push contact.</summary>
+    public string PushContact { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the placeholder root folder.</summary>
     public string PlaceholderRoot { get; set; } = string.Empty;
 
@@ -78,6 +81,7 @@ public sealed class SettingsDto
             NotifyAdmins = c.NotifyAdmins,
             WebhookIncludeRequesterName = c.WebhookIncludeRequesterName,
             GenericWebhookConfirmedHost = c.GenericWebhookConfirmedHost,
+            PushContact = c.PushContact,
             PlaceholderRoot = c.PlaceholderRoot,
             LibraryMappings = c.LibraryMappings.Select(m => new LibraryMapping
             {
@@ -134,6 +138,9 @@ public sealed class SettingsUpdateDto
     /// <summary>Gets or sets the confirmed generic webhook host.</summary>
     public string? GenericWebhookConfirmedHost { get; set; }
 
+    /// <summary>Gets or sets the web push contact (mailto: or https:).</summary>
+    public string? PushContact { get; set; }
+
     /// <summary>Gets or sets the placeholder root folder.</summary>
     public string? PlaceholderRoot { get; set; }
 
@@ -162,6 +169,7 @@ public sealed class SettingsUpdateDto
             NotifyAdmins = NotifyAdmins ?? current.NotifyAdmins,
             WebhookIncludeRequesterName = WebhookIncludeRequesterName ?? current.WebhookIncludeRequesterName,
             GenericWebhookConfirmedHost = (GenericWebhookConfirmedHost ?? current.GenericWebhookConfirmedHost).Trim().ToLowerInvariant(),
+            PushContact = (PushContact ?? current.PushContact).Trim(),
             PlaceholderRoot = (PlaceholderRoot ?? current.PlaceholderRoot).Trim(),
             LibraryMappings = LibraryMappings ?? current.LibraryMappings,
         };
@@ -169,6 +177,12 @@ public sealed class SettingsUpdateDto
         if (updated.GracePeriodSeconds is < 0 or > 3600)
         {
             errors.Add("Grace period must be between 0 and 3600 seconds.");
+        }
+
+        if (updated.PushContact.Length > 0 && (updated.PushContact.Length > 200 || updated.PushContact.Any(char.IsControl)
+            || !(updated.PushContact.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) || updated.PushContact.StartsWith("https://", StringComparison.OrdinalIgnoreCase))))
+        {
+            errors.Add("The push contact must start with mailto: or https://.");
         }
 
         if (updated.ReadyRetentionHours is < 1 or > 720)

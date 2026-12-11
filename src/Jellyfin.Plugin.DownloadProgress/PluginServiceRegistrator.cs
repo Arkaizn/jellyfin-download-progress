@@ -53,6 +53,13 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Notifications.IUserDirectory, Notifications.UserDirectory>();
         serviceCollection.AddSingleton<Notifications.IAlertChannel, Notifications.SessionChannel>();
         serviceCollection.AddSingleton<Notifications.IAlertChannel, Notifications.WebhookChannel>();
+        serviceCollection
+            .AddHttpClient(Notifications.WebPushChannel.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers(); // push endpoints are capabilities: no request logging
+        serviceCollection.AddSingleton<Notifications.PushSubscriptions>();
+        serviceCollection.AddSingleton<Notifications.VapidKeys>();
+        serviceCollection.AddSingleton<Notifications.IAlertChannel, Notifications.WebPushChannel>();
         serviceCollection.AddSingleton<Notifications.Notifier>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Notifications.Notifier>());
         serviceCollection.AddSingleton<Webhooks.IWebhookSink>(sp => sp.GetRequiredService<Tracking.TrackingService>());
