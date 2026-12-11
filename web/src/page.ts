@@ -8,7 +8,7 @@ import type { Card, ItemsResponse } from './types';
 const TABS = [
   { id: 'Active', label: 'Active' },
   { id: 'Requested', label: 'Requested' },
-  { id: 'Waiting', label: 'Waiting for release' },
+  { id: 'Waiting', label: 'Waiting' },
   { id: 'Ready', label: 'Ready' },
 ] as const;
 
@@ -83,7 +83,7 @@ function patchCard(el: HTMLElement, c: Card): void {
   for (const ep of Array.from(el.querySelectorAll<HTMLElement>('.jdp-episode-list li[data-ep]'))) {
     const e = c.Episodes?.find(x => String(x.Number) === ep.dataset.ep);
     const st = ep.querySelector('.jdp-ep-state');
-    if (e && st) st.textContent = e.State === 'downloading' ? `downloading ${Math.floor(e.Progress * 100)} %` : e.State;
+    if (e && st) st.textContent = f.episodeState(e);
   }
 }
 
@@ -94,7 +94,7 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
     else if (view.mine === null) view.mine = mineCount > 0;
     const scoped = s.Items.filter(c => c.Mine === view.mine);
     const list = scoped.filter(c => c.Tab === view.tab);
-    const frame = JSON.stringify([s.IsAdmin, s.Unavailable, view.tab, view.mine, mineCount, s.Items.length,
+    const frame = JSON.stringify([s.IsAdmin, s.Unavailable, view.tab, view.mine, mineCount, s.Items.length, view.notes.get(BULK)?.text ?? '', bulkCounts(s.Items, view.tab),
       TABS.map(t => scoped.filter(c => c.Tab === t.id).length), list.map(c => c.Key)]);
     if (root.dataset.frame === frame) {
       const ul = root.querySelector<HTMLElement>('.jdp-cards');
@@ -152,7 +152,10 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
     }));
   }
 
-  root.append(s.IsAdmin ? h('div', { class: 'jdp-toolbar' }, tabs, scope) : h('div', { class: 'jdp-toolbar' }, tabs));
+  const bulk = s.IsAdmin ? bulkMenu(s, view, redraw) : null;
+  root.append(s.IsAdmin ? h('div', { class: 'jdp-toolbar' }, tabs, h('div', { class: 'jdp-toolbar-end' }, scope, bulk)) : h('div', { class: 'jdp-toolbar' }, tabs));
+  const bulkNote = view.notes.get(BULK);
+  if (bulkNote) root.append(h('p', { class: `jdp-result ${bulkNote.ok ? 'jdp-ok' : 'jdp-fail'}`, text: bulkNote.text, attrs: { role: 'status' } }));
 
   const list = scoped.filter(c => c.Tab === view.tab);
   if (list.length === 0) {
@@ -161,8 +164,49 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
   }
 
   const ul = h('ul', { class: 'jdp-cards' });
-  for (const c of list) ul.append(card(c, s.IsAdmin, view, redraw));
+  if (view.tab === 'Requested') {
+    // Requests to approve first, then the ones Radarr/Sonarr is searching for, each under its own heading.
+    const pending = list.filter(c => c.Step === 'PendingApproval');
+    const searching = list.filter(c => c.Step !== 'PendingApproval');
+    for (const [label, group] of [['Needs approval', pending], ['Searching', searching]] as const) {
+      if (group.length === 0) continue;
+      ul.append(h('li', { class: 'jdp-group', attrs: { role: 'presentation' } }, h('h3', { class: 'jdp-group-title', text: `${label} (${group.length})` })));
+      for (const c of group) ul.append(card(c, s.IsAdmin, view, redraw));
+    }
+  } else {
+    for (const c of list) ul.append(card(c, s.IsAdmin, view, redraw));
+  }
   root.append(ul);
+}
+
+const BULK = '__bulk';
+
+/** Bulk counts as the server will pick them (all users' cards, not only the shown scope). */
+export function bulkCounts(items: Card[], tab: TabId): { search: number; approve: number } {
+  return {
+    search: tab === 'Requested' || tab === 'Waiting' ? items.filter(c => c.Tab === tab && ['Searching', 'WaitingForRelease'].includes(c.Step)).length : 0,
+    approve: tab === 'Requested' ? items.filter(c => c.Step === 'PendingApproval').length : 0,
+  };
+}
+
+function bulkMenu(s: ItemsResponse, view: View, redraw: () => void): HTMLElement | null {
+  const n = bulkCounts(s.Items, view.tab);
+  const go = (act: 'SearchAgain' | 'Approve', ask: string): void => {
+    void confirmDialog(ask).then(async yes => {
+      if (!yes) return;
+      view.notes.set(BULK, { ok: true, text: 'Working…' });
+      redraw();
+      const r = await api.bulk(act, view.tab).catch(() => ({ Ok: false, Message: 'The server did not answer.' }));
+      view.notes.set(BULK, { ok: r.Ok, text: r.Ok ? `Done: ${r.Message}` : `Failed: ${r.Message}` });
+      window.setTimeout(() => { view.notes.delete(BULK); redraw(); }, 10000);
+      redraw();
+      store.kick();
+    });
+  };
+  const items: { text: string; run: () => void }[] = [];
+  if (n.search > 0) items.push({ text: `Search again for all (${n.search})`, run: () => go('SearchAgain', `Ask Radarr/Sonarr to search again for all ${n.search} titles on this tab (everyone's)?`) });
+  if (n.approve > 0) items.push({ text: `Approve all (${n.approve})`, run: () => go('Approve', `Approve all ${n.approve} pending requests (everyone's)?`) });
+  return items.length ? moreMenu('Actions for this tab', items) : null;
 }
 
 function emptyText(tab: TabId, mine: boolean | null): string {
@@ -186,7 +230,7 @@ function card(c: Card, isAdmin: boolean, view: View, redraw: () => void): HTMLEl
   const problem = f.attentionLabel(c.Attention);
   const li = h('li', { class: `jdp-card jdp-tone-${t}`, attrs: { 'data-key': c.Key, 'data-sig': cardSig(c, view) } });
 
-  const note = c.Tab === 'Waiting' ? (f.date(c.ExpectedRelease) ? `expected ${f.date(c.ExpectedRelease)}` : f.date(c.RetryAt) ? `next try ${f.date(c.RetryAt)}` : null)
+  const note = c.Tab === 'Waiting' ? (c.OnHold ? 'on hold, not searching' : f.date(c.ExpectedRelease) ? `expected ${f.date(c.ExpectedRelease)}` : f.date(c.RetryAt) ? `next try ${f.date(c.RetryAt)}` : null)
     : f.timeNote(c);
   const head = h('div', { class: 'jdp-card-head' },
     h('h2', { class: 'jdp-card-title', text: f.title(c) }),
@@ -206,6 +250,10 @@ function card(c: Card, isAdmin: boolean, view: View, redraw: () => void): HTMLEl
   const size = c.Tab === 'Active' ? f.sizeLine(c) : null;
   if (size) bits.push(size);
   if (c.SlowUpdates && c.Tab === 'Active') bits.push('updates about every minute');
+  if (c.Kind === 'season' && c.Tab !== 'Waiting') {
+    const next = f.nextEpisode(c.Episodes);
+    if (next) bits.push(next);
+  }
   if (c.Step === 'Unpacking' && c.EtaSeconds == null) bits.push('no estimate yet');
   for (const b of bits.filter(Boolean)) line.append(h('span', { class: b === size ? 'jdp-bit jdp-size' : 'jdp-bit', text: b }));
   body.append(line);
@@ -272,7 +320,7 @@ function episodes(c: Card, view: View, redraw: () => void): HTMLElement {
   if (open) {
     const ul = h('ul', { class: 'jdp-episode-list' });
     for (const e of c.Episodes!) {
-      const label = e.State === 'downloading' ? `downloading ${Math.floor(e.Progress * 100)} %` : e.State;
+      const label = f.episodeState(e);
       ul.append(h('li', { attrs: { 'data-ep': String(e.Number) } }, h('span', { class: 'jdp-ep-no', text: `E${String(e.Number).padStart(2, '0')}` }),
         h('span', { class: 'jdp-ep-title', text: e.Title ?? '' }), h('span', { class: 'jdp-ep-state', text: label })));
     }
@@ -283,6 +331,7 @@ function episodes(c: Card, view: View, redraw: () => void): HTMLElement {
 
 interface Act { action: string; label: string; ask: string; days?: number; danger?: boolean }
 
+/** Admin actions for a card; the first is the main button, the rest go under "…" (except approve/decline). */
 export function actionsFor(c: Card): Act[] {
   const name = f.title(c);
   if (c.Step === 'PendingApproval') {
@@ -300,38 +349,79 @@ export function actionsFor(c: Card): Act[] {
     out.push({ action: 'Remove', label: 'Remove download', ask: `Remove the download of ${name}? Radarr/Sonarr will not search again by itself.`, danger: true });
   }
   if (['Searching', 'WaitingForRelease'].includes(c.Step) || c.Attention === 'NoReleaseFound') {
-    out.push({ action: 'SearchAgain', label: 'Search again', ask: `Search for ${name} again?` });
+    out.push({ action: 'SearchAgain', label: c.Tab === 'Waiting' ? 'Search now' : 'Search again', ask: `Search for ${name} again?` });
   }
-  if (!hasDownload && c.Step !== 'Ready' && c.Tab !== 'Waiting') {
-    for (const [days, label] of [[20, '20 days'], [30, '1 month'], [60, '2 months']] as const) {
-      out.push({ action: 'MarkWaiting', days, label: `Waiting, retry in ${label}`, ask: `Move ${name} to Waiting for release and search again in ${label}?` });
+  if (!hasDownload && c.Step !== 'Ready' && !c.OnHold) {
+    if (c.Tab !== 'Waiting') {
+      for (const [days, label] of [[20, '20 days'], [30, '1 month'], [90, '3 months']] as const) {
+        out.push({ action: 'MarkWaiting', days, label: `Search again in ${label}`, ask: `Move ${name} to Waiting and search again in ${label}?` });
+      }
     }
+    out.push({ action: 'MarkWaiting', days: 0, label: 'Put on hold', ask: `Put ${name} on hold? It moves to Waiting and is not searched again until you choose "Search now". If a release turns up anyway, it comes back by itself.` });
   }
   return out;
 }
 
+async function run(key: string, a: Act, view: View, redraw: () => void): Promise<void> {
+  if (!(await confirmDialog(a.ask))) return;
+  view.busy.add(key);
+  view.notes.set(key, { ok: true, text: 'Working…' });
+  redraw();
+  const r = await api.action(key, a.action, a.days).catch(() => ({ Ok: false, Message: 'The server did not answer.' }));
+  view.busy.delete(key);
+  view.notes.set(key, { ok: r.Ok, text: r.Ok ? `Done: ${r.Message}` : `Failed: ${r.Message}` });
+  window.setTimeout(() => { view.notes.delete(key); redraw(); }, 8000);
+  redraw();
+  store.kick();
+}
+
+/** A "…" button with a small menu of text buttons. */
+export function moreMenu(label: string, items: { text: string; danger?: boolean; disabled?: boolean; run: () => void }[]): HTMLElement {
+  const wrap = h('div', { class: 'jdp-more' });
+  // 'dialog' borrows the theme's surface colour for the popup
+  const menu = h('div', { class: 'jdp-more-menu dialog', attrs: { role: 'menu', hidden: '' } });
+  const toggle = h('button', { class: 'emby-button button-flat jdp-more-toggle', attrs: { type: 'button', 'aria-label': label, 'aria-haspopup': 'menu', 'aria-expanded': 'false' } }, icon('more_horiz'));
+  const close = (): void => {
+    menu.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('click', outside, true);
+  };
+  const outside = (e: Event): void => { if (!wrap.contains(e.target as Node)) close(); };
+  for (const it of items) {
+    menu.append(h('button', {
+      class: `emby-button button-flat jdp-more-item${it.danger ? ' jdp-danger' : ''}`,
+      text: it.text,
+      attrs: { type: 'button', role: 'menuitem', ...(it.disabled ? { disabled: 'disabled' } : {}) },
+      on: { click: () => { close(); it.run(); } },
+    }));
+  }
+  toggle.addEventListener('click', () => {
+    if (!menu.hidden) { close(); return; }
+    menu.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    document.addEventListener('click', outside, true);
+  });
+  menu.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); toggle.focus(); } });
+  wrap.append(toggle, menu);
+  return wrap;
+}
+
 function adminButtons(c: Card, view: View, redraw: () => void): HTMLElement[] {
-  return actionsFor(c).map(a => h('button', {
+  const acts = actionsFor(c);
+  const busy = view.busy.has(c.Key);
+  const button = (a: Act): HTMLElement => h('button', {
     class: `emby-button ${a.danger ? 'button-flat jdp-danger' : 'raised'} jdp-action`,
     text: a.label,
-    attrs: { type: 'button', ...(view.busy.has(c.Key) ? { disabled: 'disabled' } : {}) },
-    on: {
-      click: () => {
-        void confirmDialog(a.ask).then(async yes => {
-          if (!yes) return;
-          view.busy.add(c.Key);
-          view.notes.set(c.Key, { ok: true, text: 'Working…' });
-          redraw();
-          const r = await api.action(c.Key, a.action, a.days).catch(() => ({ Ok: false, Message: 'The server did not answer.' }));
-          view.busy.delete(c.Key);
-          view.notes.set(c.Key, { ok: r.Ok, text: r.Ok ? `Done: ${r.Message}` : `Failed: ${r.Message}` });
-          window.setTimeout(() => { view.notes.delete(c.Key); redraw(); }, 8000);
-          redraw();
-          store.kick();
-        });
-      },
-    },
-  }));
+    attrs: { type: 'button', ...(busy ? { disabled: 'disabled' } : {}) },
+    on: { click: () => { void run(c.Key, a, view, redraw); } },
+  });
+  const direct = c.Step === 'PendingApproval' ? acts : acts.slice(0, 1);
+  const rest = acts.slice(direct.length);
+  const out = direct.map(button);
+  if (rest.length) {
+    out.push(moreMenu(`More actions for ${f.title(c)}`, rest.map(a => ({ text: a.label, danger: a.danger, disabled: busy, run: () => { void run(c.Key, a, view, redraw); } }))));
+  }
+  return out;
 }
 
 /** A small themed confirm dialog (native <dialog>, text only). */

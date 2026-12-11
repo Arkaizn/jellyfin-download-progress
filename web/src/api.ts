@@ -50,6 +50,18 @@ export async function count(): Promise<CountResponse> {
   return (await res.json()) as CountResponse;
 }
 
+/** Runs "SearchAgain" or "Approve" on every card of a tab it applies to (the server picks the cards). */
+export async function bulk(act: 'SearchAgain' | 'Approve', tab: string): Promise<ActionResult> {
+  const res = await fetch(url('DownloadProgress/Admin/Items/Bulk'), {
+    method: 'POST',
+    headers: headers({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ Action: act, Tab: tab }),
+  });
+  if (res.status === 403) return { Ok: false, Message: 'Only admins can do this.' };
+  if (!res.ok) return { Ok: false, Message: `Failed (HTTP ${res.status}).` };
+  return (await res.json()) as ActionResult;
+}
+
 export async function action(key: string, act: string, days?: number): Promise<ActionResult> {
   const res = await fetch(url('DownloadProgress/Admin/Items/Action'), {
     method: 'POST',

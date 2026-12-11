@@ -1,5 +1,5 @@
 export interface Summary { Done: number; Total: number; States: { State: string; Count: number }[] }
-export interface Episode { Number: number; Title?: string; State: string; Progress: number }
+export interface Episode { Number: number; Title?: string; State: string; Progress: number; AirDate?: string | null }
 export interface Download { Release?: string; Indexer?: string; Client?: string; Protocol?: string }
 export interface Card {
   Key: string;
@@ -26,6 +26,7 @@ export interface Card {
   Summary?: Summary;
   Episodes?: Episode[];
   ExpectedRelease?: string;
+  OnHold?: boolean;
   RetryAt?: string;
   ReadyAt?: string;
   Downloads?: Download[];

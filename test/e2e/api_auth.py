@@ -47,6 +47,10 @@ def main() -> int:
     check(status(bob, "POST", "/DownloadProgress/Admin/Items/Action", action) == 403, "user action -> 403")
     check(status(anon, "POST", "/DownloadProgress/Admin/Items/Action", action) == 401, "anonymous action -> 401")
     check(status(admin, "POST", "/DownloadProgress/Admin/Items/Action", {"Key": "movie:1", "Action": "Nope"}) == 400, "unknown action -> 400")
+    bulk = {"Action": "SearchAgain", "Tab": "Requested"}
+    check(status(bob, "POST", "/DownloadProgress/Admin/Items/Bulk", bulk) == 403, "user bulk -> 403")
+    check(status(anon, "POST", "/DownloadProgress/Admin/Items/Bulk", bulk) == 401, "anonymous bulk -> 401")
+    check(status(admin, "POST", "/DownloadProgress/Admin/Items/Bulk", {"Action": "Remove", "Tab": "Active"}) == 400, "bulk remove -> 400")
     r = admin.post("/DownloadProgress/Admin/Items/Action", {"Key": "movie:999999", "Action": "Remove"})
     check(r["Ok"] is False, f"unknown card -> not ok ({r['Message']})")
 

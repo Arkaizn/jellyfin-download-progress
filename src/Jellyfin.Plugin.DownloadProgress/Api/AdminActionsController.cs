@@ -40,6 +40,35 @@ public class AdminActionsController : ControllerBase
 
         return await _actions.RunAsync(body.Key, action, body.Days, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Runs "search again" or "approve" on every card of a tab it applies to (chosen on the server).</summary>
+    /// <param name="body">Action and tab.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>A summary.</returns>
+    [HttpPost("Bulk")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<Tracking.ActionResult>> Bulk([FromBody] BulkRequest body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (!Enum.TryParse<AdminAction>(body.Action, ignoreCase: false, out var action) || action is not (AdminAction.SearchAgain or AdminAction.Approve)
+            || !Enum.TryParse<Tab>(body.Tab, ignoreCase: false, out var tab) || !Enum.IsDefined(tab))
+        {
+            return BadRequest(new { errors = new List<string> { "Unknown action or tab." } });
+        }
+
+        return await _actions.RunBulkAsync(action, tab, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>A bulk action request.</summary>
+public sealed class BulkRequest
+{
+    /// <summary>Gets or sets the action name (SearchAgain or Approve).</summary>
+    public string Action { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the tab name.</summary>
+    public string Tab { get; set; } = string.Empty;
 }
 
 /// <summary>An action request.</summary>

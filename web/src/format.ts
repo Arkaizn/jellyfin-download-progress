@@ -1,4 +1,4 @@
-import type { Card, Summary } from './types';
+import type { Card, Episode, Summary } from './types';
 
 const STEP: Record<string, string> = {
   PendingApproval: 'Waiting for approval',
@@ -117,4 +117,21 @@ export function posterLabel(c: Card): string {
 /** Jellyfin ids come with or without dashes; cards in the DOM carry them without. */
 export function normId(id: string): string {
   return id.replace(/-/g, '').toLowerCase();
+}
+
+/** What an episode row says: progress while downloading, the air date (or that there is none) while unaired. */
+export function episodeState(e: Episode, now = Date.now()): string {
+  if (e.State === 'downloading') return `downloading ${Math.floor(e.Progress * 100)} %`;
+  if (e.State !== 'waiting') return e.State;
+  const air = e.AirDate ? new Date(e.AirDate) : null;
+  if (!air || Number.isNaN(air.getTime())) return 'air date not announced';
+  return air.getTime() > now ? `airs ${date(e.AirDate ?? undefined)}` : 'waiting';
+}
+
+/** "next episode 18 Dec 2026" when a season still has unaired episodes with a date, else null. */
+export function nextEpisode(eps: Episode[] | undefined, now = Date.now()): string | null {
+  const next = (eps ?? []).filter(e => e.State === 'waiting' && e.AirDate && new Date(e.AirDate).getTime() > now)
+    .map(e => e.AirDate as string).sort()[0];
+  if (next) return `next episode ${date(next)}`;
+  return (eps ?? []).some(e => e.State === 'waiting' && !e.AirDate) ? 'next air date not announced' : null;
 }

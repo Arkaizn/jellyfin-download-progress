@@ -41,8 +41,16 @@ public sealed record ActionResult(bool Ok, string Message);
 /// <summary>Runs admin actions against the services. Callers must have checked that the user is an admin.</summary>
 public sealed class AdminActions
 {
-    /// <summary>Allowed "waiting for release" retry delays in days.</summary>
-    public static readonly IReadOnlySet<int> WaitingDays = new HashSet<int> { 20, 30, 60 };
+    /// <summary>Allowed "waiting for release" retry delays in days; 0 puts the title on hold (no automatic search).</summary>
+    public static readonly IReadOnlySet<int> WaitingDays = new HashSet<int> { 0, 20, 30, 60, 90 };
+
+    /// <summary>The "waiting until" of a title on hold: a date that never comes due.</summary>
+    public static readonly DateTimeOffset OnHoldUntil = new(9999, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>Whether a retry date means "on hold".</summary>
+    /// <param name="until">Retry date.</param>
+    /// <returns>True when on hold.</returns>
+    public static bool IsOnHold(DateTimeOffset? until) => until >= OnHoldUntil;
 
     private readonly ServiceHttp _http;
     private readonly TrackingService _tracking;
@@ -86,7 +94,7 @@ public sealed class AdminActions
                 AdminAction.Decline => await SeerrAsync(item, "decline", cancellationToken).ConfigureAwait(false),
                 AdminAction.BlocklistAndSearch => await RemoveAsync(item, blocklist: true, search: true, cancellationToken).ConfigureAwait(false),
                 AdminAction.Remove => await RemoveAsync(item, blocklist: false, search: false, cancellationToken).ConfigureAwait(false),
-                AdminAction.SearchAgain => await SearchAsync(item, cancellationToken).ConfigureAwait(false),
+                AdminAction.SearchAgain => await SearchAndResumeAsync(item, cancellationToken).ConfigureAwait(false),
                 AdminAction.Pause => await PauseAsync(item, pause: true, cancellationToken).ConfigureAwait(false),
                 AdminAction.Resume => await PauseAsync(item, pause: false, cancellationToken).ConfigureAwait(false),
                 AdminAction.MarkWaiting => MarkWaiting(item, days),
@@ -100,6 +108,108 @@ public sealed class AdminActions
             _logger.LogWarning("{Action} on a card failed: {Service} {Reason}", action, ex.Service, ex.Reason);
             return new ActionResult(false, string.Create(CultureInfo.InvariantCulture, $"{ex.Service} did not accept it ({ex.Reason})."));
         }
+    }
+
+    /// <summary>
+    /// The cards a bulk action applies to, chosen on the server from the current state: "search again" for the titles
+    /// on the Requested or Waiting tab that Radarr/Sonarr has but no download for, "approve" for pending requests.
+    /// </summary>
+    /// <param name="items">Current cards.</param>
+    /// <param name="action">Action (only <see cref="AdminAction.SearchAgain"/> and <see cref="AdminAction.Approve"/>).</param>
+    /// <param name="tab">The tab the admin is on.</param>
+    /// <returns>The cards; empty for any other action.</returns>
+    public static IReadOnlyList<TrackedItem> BulkTargets(IEnumerable<TrackedItem> items, AdminAction action, Tab tab)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return action switch
+        {
+            AdminAction.SearchAgain when tab is Tab.Requested or Tab.Waiting =>
+                items.Where(i => i.Tab == tab && i.Step is Step.Searching or Step.WaitingForRelease && i.ArrId is not null).ToList(),
+            AdminAction.Approve when tab == Tab.Requested =>
+                items.Where(i => i.Step == Step.PendingApproval && i.SeerrRequestIds.Count > 0).ToList(),
+            _ => [],
+        };
+    }
+
+    /// <summary>Runs "search again" or "approve" on every card of a tab it applies to.</summary>
+    /// <param name="action">Action.</param>
+    /// <param name="tab">Tab.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>A summary.</returns>
+    public async Task<ActionResult> RunBulkAsync(AdminAction action, Tab tab, CancellationToken cancellationToken)
+    {
+        var targets = BulkTargets(_tracking.Current.Items, action, tab);
+        if (targets.Count == 0)
+        {
+            return new ActionResult(false, "Nothing on this tab to do that for.");
+        }
+
+        int done = 0, failed = 0;
+        if (action == AdminAction.SearchAgain)
+        {
+            // Radarr takes all films in one command; Sonarr searches season by season.
+            var movieIds = targets.Where(i => i.IsMovie).Select(i => i.ArrId!.Value).Distinct().ToArray();
+            if (movieIds.Length > 0)
+            {
+                try
+                {
+                    await Send(ServiceKind.Radarr, HttpMethod.Post, "/api/v3/command", null, new { name = "MoviesSearch", movieIds }, cancellationToken).ConfigureAwait(false);
+                    done += targets.Count(i => i.IsMovie);
+                    foreach (var movie in targets.Where(i => i.IsMovie))
+                    {
+                        _tracking.UpdateMemory(movie.Key, m => m.WaitingUntil = null);
+                    }
+                }
+                catch (ServiceException)
+                {
+                    failed += targets.Count(i => i.IsMovie);
+                }
+            }
+
+            targets = targets.Where(i => !i.IsMovie).ToList();
+        }
+
+        foreach (var item in targets)
+        {
+            try
+            {
+                var r = action == AdminAction.Approve ? await SeerrAsync(item, "approve", cancellationToken).ConfigureAwait(false) : await SearchAndResumeAsync(item, cancellationToken).ConfigureAwait(false);
+                if (r.Ok)
+                {
+                    done++;
+                }
+                else
+                {
+                    failed++;
+                }
+            }
+            catch (ServiceException)
+            {
+                failed++;
+            }
+        }
+
+        if (failed > 0)
+        {
+            _logger.LogWarning("Bulk {Action}: {Failed} of {Total} failed", action, failed, done + failed);
+        }
+
+        _tracking.RequestFullRead(followUps: true);
+        var verb = action == AdminAction.Approve ? "Approved" : "Search started for";
+        var text = string.Create(CultureInfo.InvariantCulture, $"{verb} {done} title{(done == 1 ? string.Empty : "s")}");
+        return new ActionResult(done > 0, failed > 0 ? string.Create(CultureInfo.InvariantCulture, $"{text}; {failed} failed.") : text + ".");
+    }
+
+    // "Search again" also ends a manual wait or hold, so the card returns to the Requested tab.
+    private async Task<ActionResult> SearchAndResumeAsync(TrackedItem item, CancellationToken ct)
+    {
+        var result = await SearchAsync(item, ct).ConfigureAwait(false);
+        if (result.Ok)
+        {
+            _tracking.UpdateMemory(item.Key, m => m.WaitingUntil = null);
+        }
+
+        return result;
     }
 
     /// <summary>Asks Radarr/Sonarr to search for a title (also used by the waiting-for-release retry task).</summary>
@@ -189,7 +299,7 @@ public sealed class AdminActions
     {
         if (days is not int d || !WaitingDays.Contains(d))
         {
-            return new ActionResult(false, "Choose 20 days, 1 month or 2 months.");
+            return new ActionResult(false, "Choose 20 days, 1, 2 or 3 months, or on hold.");
         }
 
         if (item.Downloads.Count > 0)
@@ -197,9 +307,10 @@ public sealed class AdminActions
             return new ActionResult(false, "Remove the download first; a running download would bring the card straight back.");
         }
 
-        var until = _time.GetUtcNow().AddDays(d);
+        var until = d == 0 ? OnHoldUntil : _time.GetUtcNow().AddDays(d);
+        var text = d == 0 ? "On hold: no automatic search until you search again." : string.Create(CultureInfo.InvariantCulture, $"Waiting; searching again on {until:yyyy-MM-dd}.");
         return _tracking.UpdateMemory(item.Key, m => m.WaitingUntil = until)
-            ? new ActionResult(true, string.Create(CultureInfo.InvariantCulture, $"Waiting for release; searching again on {until:yyyy-MM-dd}."))
+            ? new ActionResult(true, text)
             : new ActionResult(false, "This card no longer exists.");
     }
 

@@ -98,6 +98,9 @@ public sealed class CardDto
     /// <summary>Gets or sets the retry date.</summary>
     public DateTimeOffset? RetryAt { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether an admin put the title on hold (no automatic search).</summary>
+    public bool OnHold { get; set; }
+
     /// <summary>Gets or sets when it became ready.</summary>
     public DateTimeOffset? ReadyAt { get; set; }
 
@@ -110,7 +113,7 @@ public sealed class CardDto
 /// <param name="Title">Title.</param>
 /// <param name="State">State name.</param>
 /// <param name="Progress">Progress.</param>
-public sealed record EpisodeDto(int Number, string? Title, string State, double Progress);
+public sealed record EpisodeDto(int Number, string? Title, string State, double Progress, DateTimeOffset? AirDate = null);
 
 /// <summary>Admin-only download details.</summary>
 /// <param name="Release">Release name.</param>

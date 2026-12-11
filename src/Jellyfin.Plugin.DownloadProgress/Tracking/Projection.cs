@@ -64,9 +64,10 @@ public static class Projection
             ArrOnly = i.ArrOnly,
             Requesters = isAdmin ? i.Requesters.Select(r => r.DisplayName ?? "?").ToList() : null,
             Summary = i.IsMovie ? null : SeasonSummary.From(i.Episodes),
-            Episodes = i.IsMovie ? null : i.Episodes.Select(e => new EpisodeDto(e.EpisodeNumber, e.Title, SeasonSummary.StateName(e.Step), Math.Round(e.Progress, 4))).ToList(),
+            Episodes = i.IsMovie ? null : i.Episodes.Select(e => new EpisodeDto(e.EpisodeNumber, e.Title, SeasonSummary.StateName(e.Step), Math.Round(e.Progress, 4), e.AirDate)).ToList(),
             ExpectedRelease = i.ExpectedRelease,
-            RetryAt = i.RetryAt,
+            RetryAt = AdminActions.IsOnHold(i.RetryAt) ? null : i.RetryAt,
+            OnHold = AdminActions.IsOnHold(i.RetryAt),
             ReadyAt = i.ReadyAt,
             Downloads = isAdmin ? i.Downloads.Select(d => new DownloadDto(d.ReleaseTitle, d.Indexer, d.ClientName, d.Protocol)).ToList() : null,
         };

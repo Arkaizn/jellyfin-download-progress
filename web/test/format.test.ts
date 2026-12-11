@@ -38,12 +38,39 @@ describe('format', () => {
     expect(actionsFor(card({ Step: 'Paused', Downloads: [{}] })).map(a => a.action)[0]).toBe('Resume');
     const searching = actionsFor(card({ Step: 'Searching', Tab: 'Requested', Downloads: [] })).map(a => a.action);
     expect(searching).toContain('SearchAgain');
-    expect(searching.filter(a => a === 'MarkWaiting')).toHaveLength(3);
+    expect(searching[0]).toBe('SearchAgain');
+    const waits = actionsFor(card({ Step: 'Searching', Tab: 'Requested', Downloads: [] })).filter(a => a.action === 'MarkWaiting').map(a => a.days);
+    expect(waits).toEqual([20, 30, 90, 0]);
+    const waiting = actionsFor(card({ Step: 'WaitingForRelease', Tab: 'Waiting', Downloads: [] }));
+    expect(waiting.map(a => a.label)).toEqual(['Search now', 'Put on hold']);
+    expect(actionsFor(card({ Step: 'WaitingForRelease', Tab: 'Waiting', OnHold: true, Downloads: [] })).map(a => a.label)).toEqual(['Search now']);
     expect(actionsFor(card({ Step: 'Ready', Tab: 'Ready' }))).toEqual([]);
   });
 
   it('home row puts own titles first and ready ones last', () => {
     const list = order([card({ Key: 'a', Mine: false }), card({ Key: 'b', Tab: 'Ready', Step: 'Ready' }), card({ Key: 'c' })]);
     expect(list.map(c => c.Key)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('episode air dates', () => {
+  const now = Date.parse('2026-12-11T12:00:00Z');
+  it('says when an unaired episode airs, or that no date is known', async () => {
+    const f = await import('../src/format');
+    expect(f.episodeState({ Number: 12, Title: 'TBA', State: 'waiting', Progress: 0, AirDate: '2026-12-18T15:00:00Z' }, now)).toMatch(/^airs .*18/);
+    expect(f.episodeState({ Number: 13, State: 'waiting', Progress: 0, AirDate: null }, now)).toBe('air date not announced');
+    expect(f.episodeState({ Number: 1, State: 'waiting', Progress: 0, AirDate: '2026-01-01T00:00:00Z' }, now)).toBe('waiting');
+    expect(f.episodeState({ Number: 2, State: 'downloading', Progress: 0.256 }, now)).toBe('downloading 25 %');
+  });
+  it('names the next air date of a season', async () => {
+    const f = await import('../src/format');
+    const eps = [
+      { Number: 11, State: 'done', Progress: 1 },
+      { Number: 13, State: 'waiting', Progress: 0, AirDate: '2026-12-25T15:00:00Z' },
+      { Number: 12, State: 'waiting', Progress: 0, AirDate: '2026-12-18T15:00:00Z' },
+    ];
+    expect(f.nextEpisode(eps, now)).toMatch(/^next episode .*18/);
+    expect(f.nextEpisode([{ Number: 1, State: 'waiting', Progress: 0 }], now)).toBe('next air date not announced');
+    expect(f.nextEpisode([{ Number: 1, State: 'done', Progress: 1 }], now)).toBeNull();
   });
 });

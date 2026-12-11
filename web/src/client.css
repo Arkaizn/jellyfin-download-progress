@@ -98,3 +98,16 @@
 .jdp-push-toggle .material-icons { font-size: 1.2em; }
 .jdp-push-note:empty { display: none; }
 .jdp-push-toggle[hidden] { display: none; }
+
+/* "…" menus: per card and per tab. The popup uses Jellyfin's .dialog surface. */
+.jdp-toolbar-end { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+.jdp-more { position: relative; display: inline-flex; }
+.jdp-more-toggle { margin: 0; min-height: 2.6em; min-width: 2.6em; padding: 0 .5em; border-radius: 1.3em; }
+.jdp-more-menu.dialog { position: absolute; top: calc(100% + .3em); right: 0; left: auto; bottom: auto; margin: 0; height: auto; width: max-content; max-width: min(22em, 80vw);
+  z-index: 1000; display: flex; flex-direction: column; padding: .35em; border-radius: .5em; box-shadow: 0 .4em 1.2em rgba(0, 0, 0, .35); }
+.jdp-more-menu[hidden] { display: none; }
+.jdp-card-actions .jdp-more-menu.dialog { right: auto; left: 0; }
+.jdp-more-item { margin: 0; justify-content: flex-start; text-align: left; min-height: 2.6em; padding: 0 1em; font-size: .9em; white-space: nowrap; }
+.jdp-group { list-style: none; margin: .6em 0 0; }
+.jdp-group:first-child { margin-top: 0; }
+.jdp-group-title { margin: 0; font-size: .95em; font-weight: 600; opacity: .8; }

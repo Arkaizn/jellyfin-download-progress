@@ -48,3 +48,17 @@ describe('who sees which card', () => {
     expect(count).toBe(2);
   });
 });
+
+describe('requested tab and bulk actions', () => {
+  it('groups requests needing approval before searching ones, and counts bulk targets across everyone', async () => {
+    const page = await import('../src/page');
+    const items = [
+      card({ Key: 'movie:10', Title: 'Searching one', Step: 'Searching', Tab: 'Requested', Mine: false }),
+      card({ Key: 'movie:11', Title: 'Pending one', Step: 'PendingApproval', Tab: 'Requested', Mine: true }),
+      card({ Key: 'movie:12', Title: 'Waiting one', Step: 'WaitingForRelease', Tab: 'Waiting' }),
+    ];
+    expect(page.bulkCounts(items, 'Requested')).toEqual({ search: 1, approve: 1 });
+    expect(page.bulkCounts(items, 'Waiting')).toEqual({ search: 1, approve: 0 });
+    expect(page.bulkCounts(items, 'Active')).toEqual({ search: 0, approve: 0 });
+  });
+});
