@@ -58,7 +58,7 @@ public class DownloadsController : ControllerBase
         var links = admin ? ArrLinks.From(_config.Current) : null;
         var (access, signature) = admin ? (UserAccess.Nothing, string.Empty) : _access.For(user);
         var config = _config.Current;
-        var row = config.ShowNotSearchedInHomeRow ? "s" : "h";
+        var row = (config.ShowNotSearchedInHomeRow ? "s" : "h") + string.Join(',', config.HiddenRowStates);
         var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{row}{(admin ? "a" + (uint)links!.GetHashCode() + "s" + _scans.Version : "u" + signature)}\"");
         Response.Headers.CacheControl = "private, no-cache";
         Response.Headers.ETag = etag;
@@ -69,6 +69,7 @@ public class DownloadsController : ControllerBase
 
         var response = Projection.For(state, user, admin, links, admin ? null : i => Visibility.CanSee(i, access, config));
         response.RowShowsNotSearched = config.ShowNotSearchedInHomeRow;
+        response.RowHidden = [.. config.HiddenRowStates];
         if (admin)
         {
             var scans = _scans.Current;

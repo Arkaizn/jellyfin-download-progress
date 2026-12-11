@@ -5,7 +5,7 @@ const e = env();
 const fails = [];
 const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) fails.push(what); };
 const PAGE = `${BASE}/web/#/userpluginsettings.html?pageUrl=/DownloadProgress/Web/Page`;
-const settingsShown = page => page.waitForSelector('[data-jdp-config] .jdp-services', { timeout: 20000 }).then(() => true, () => false);
+const settingsShown = page => page.waitForSelector('[data-jdp-config] .jdp-nav [data-nav="overview"]', { timeout: 20000 }).then(() => true, () => false);
 
 const admin = await login(e.JF_ADMIN_USER, e.JF_ADMIN_PASS);
 let page = admin.page;

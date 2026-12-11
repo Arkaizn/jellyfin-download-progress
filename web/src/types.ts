@@ -39,6 +39,6 @@ export interface Card {
   ReadyAt?: string;
   Downloads?: Download[];
 }
-export interface ItemsResponse { Version: number; IsAdmin: boolean; Unavailable: string[]; RowShowsNotSearched?: boolean; Items: Card[] }
+export interface ItemsResponse { Version: number; IsAdmin: boolean; Unavailable: string[]; RowShowsNotSearched?: boolean; RowHidden?: string[]; Items: Card[] }
 export interface CountResponse { Active: number; Mine: number; Version: number }
 export interface ActionResult { Ok: boolean; Message: string }

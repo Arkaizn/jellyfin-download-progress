@@ -42,3 +42,10 @@ export async function login(user, pass, skinCss = [], { width = 1400, height = 9
   await page.waitForTimeout(2500);
   return { browser, page, context };
 }
+
+// The settings page shows one section at a time: open one by its navigation entry (data-section id).
+export async function openSettingsSection(page, id) {
+  const nav = page.locator(`[data-jdp-config] [data-nav="${id}"]`).last();
+  await nav.waitFor({ timeout: 30000 });
+  await nav.click();
+}

@@ -53,6 +53,11 @@ public sealed class SettingsDto
     /// <summary>Gets or sets a value indicating whether a delete in Radarr/Sonarr also deletes the Seerr request.</summary>
     public bool DeleteSeerrRequestOnArrDelete { get; set; }
 
+    /// <summary>Gets or sets the states the home row leaves out.</summary>
+#pragma warning disable CA1002, CA2227
+    public List<string> HiddenRowStates { get; set; } = [];
+#pragma warning restore CA1002, CA2227
+
     /// <summary>Gets or sets a value indicating whether outbound webhooks carry the requester's name.</summary>
     public bool WebhookIncludeRequesterName { get; set; }
 
@@ -96,6 +101,7 @@ public sealed class SettingsDto
             NotifyAdmins = c.NotifyAdmins,
             ShowNotSearchedInHomeRow = c.ShowNotSearchedInHomeRow,
             DeleteSeerrRequestOnArrDelete = c.DeleteSeerrRequestOnArrDelete,
+            HiddenRowStates = [.. c.HiddenRowStates],
             WebhookIncludeRequesterName = c.WebhookIncludeRequesterName,
             GenericWebhookConfirmedHost = c.GenericWebhookConfirmedHost,
             PlaceholderRoot = c.PlaceholderRoot,
@@ -163,6 +169,11 @@ public sealed class SettingsUpdateDto
     /// <summary>Gets or sets a value indicating whether a delete in Radarr/Sonarr also deletes the Seerr request.</summary>
     public bool? DeleteSeerrRequestOnArrDelete { get; set; }
 
+    /// <summary>Gets or sets the states the home row leaves out (null: unchanged).</summary>
+#pragma warning disable CA1002, CA2227
+    public List<string>? HiddenRowStates { get; set; }
+#pragma warning restore CA1002, CA2227
+
     /// <summary>Gets or sets a value indicating whether outbound webhooks carry the requester's name.</summary>
     public bool? WebhookIncludeRequesterName { get; set; }
 
@@ -200,6 +211,7 @@ public sealed class SettingsUpdateDto
             NotifyAdmins = NotifyAdmins ?? current.NotifyAdmins,
             ShowNotSearchedInHomeRow = ShowNotSearchedInHomeRow ?? current.ShowNotSearchedInHomeRow,
             DeleteSeerrRequestOnArrDelete = DeleteSeerrRequestOnArrDelete ?? current.DeleteSeerrRequestOnArrDelete,
+            HiddenRowStates = HiddenRowStates is null ? [.. current.HiddenRowStates] : [.. RowStates.All.Where(HiddenRowStates.Contains)],
             WebhookIncludeRequesterName = WebhookIncludeRequesterName ?? current.WebhookIncludeRequesterName,
             GenericWebhookConfirmedHost = (GenericWebhookConfirmedHost ?? current.GenericWebhookConfirmedHost).Trim().ToLowerInvariant(),
             PlaceholderRoot = (PlaceholderRoot ?? current.PlaceholderRoot).Trim(),

@@ -10,31 +10,46 @@ import type { Card } from './types';
 const ROW = 'jdp-home-row';
 
 /** The cards the row shows: not those given up on (Not found), and "Not searching" ones only when the setting asks. */
-export function rowCards(s: { Items: Card[]; RowShowsNotSearched?: boolean }): Card[] {
-  return s.Items.filter(c => c.Tab !== 'NotFound' && (s.RowShowsNotSearched === true || !f.notSearched(c)));
+export function rowCards(s: { Items: Card[]; RowShowsNotSearched?: boolean; RowHidden?: string[] }): Card[] {
+  const hidden = new Set(s.RowHidden ?? []);
+  return s.Items.filter(c => c.Tab !== 'NotFound' && (s.RowShowsNotSearched === true || !f.notSearched(c)) && !hidden.has(rowState(c)));
 }
+
+/** The row's states, left to right (the settings page lists the same names to hide). */
+export const ROW_STATES = ['Ready', 'Importing', 'Unpacking', 'Downloading', 'Grabbed', 'Approved', 'Requested', 'Waiting'] as const;
+export type RowState = typeof ROW_STATES[number];
 
 /**
- * Left to right: ready; being added to Jellyfin or needing attention; downloading or being processed; requested or
- * searching; waiting for release, soonest release first and those without a date last. Own titles first in a group.
+ * The row state of a card. "Importing" also holds "Adding to Jellyfin", "Imported, not in Jellyfin yet" and every
+ * card with an error; "Not searching" cards stay with their step (Approved), as they are no download error.
  */
-export function group(c: Card): number {
-  if (c.Tab === 'Ready' || c.Step === 'Ready') return 0;
-  if (c.Step === 'WaitingForJellyfin' || f.tone(c) === 'problem') return 1;
-  if (c.Tab === 'Active') return 2;
-  if (c.Tab === 'Waiting' || c.Step === 'WaitingForRelease') return 4;
-  return 3;
+export function rowState(c: Card): RowState {
+  if (c.Tab === 'Ready' || c.Step === 'Ready') return 'Ready';
+  if (c.Tab === 'Waiting' || c.Step === 'WaitingForRelease') return 'Waiting';
+  if (c.Step === 'PendingApproval') return 'Requested';
+  if (f.notSearched(c)) return 'Approved';
+  if (c.Step === 'Importing' || c.Step === 'WaitingForJellyfin' || f.tone(c) === 'problem') return 'Importing';
+  if (['Verifying', 'Repairing', 'Unpacking'].includes(c.Step)) return 'Unpacking';
+  if (['Downloading', 'Paused'].includes(c.Step)) return 'Downloading';
+  if (c.Step === 'Grabbed') return 'Grabbed';
+  return 'Approved';
 }
 
+export function group(c: Card): number {
+  return ROW_STATES.indexOf(rowState(c));
+}
+
+/** Left to right by row state; waiting titles by release date, soonest first, undated last; own titles first. */
 export function order(cards: Card[]): Card[] {
   const release = (c: Card): number => {
     const t = c.ExpectedRelease ? Date.parse(c.ExpectedRelease) : NaN;
     return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
   };
+  const waiting = ROW_STATES.indexOf('Waiting');
   return cards
-    .map((c, i) => ({ c, i }))
-    .sort((a, b) => group(a.c) - group(b.c)
-      || (group(a.c) === 4 ? release(a.c) - release(b.c) : 0)
+    .map((c, i) => ({ c, i, g: group(c) }))
+    .sort((a, b) => a.g - b.g
+      || (a.g === waiting ? release(a.c) - release(b.c) : 0)
       || Number(b.c.Mine) - Number(a.c.Mine)
       || a.i - b.i)
     .map(x => x.c);

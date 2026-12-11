@@ -1,8 +1,9 @@
 // Admin settings: screenshots the alerts section and presses "Send a test alert"; prints the status text.
-import { login, env, BASE } from './lib.mjs';
+import { login, env, BASE, openSettingsSection } from './lib.mjs';
 const e = env();
 const { browser, page } = await login(e.JF_ADMIN_USER, e.JF_ADMIN_PASS);
 await page.goto(`${BASE}/web/#/configurationpage?name=${encodeURIComponent(process.argv[2] || 'Download Progress')}`);
+await openSettingsSection(page, 'alerts');
 const section = page.locator('[data-jdp-config] .jdp-alerts').last();
 await section.waitFor({ timeout: 30000 });
 await page.waitForTimeout(1500);

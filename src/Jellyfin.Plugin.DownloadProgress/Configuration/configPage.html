@@ -4,158 +4,313 @@
     <title>Download Progress</title>
 </head>
 <body>
+<!--
+    Settings page. Layout: a navigation on the left built from the sections below, one section shown at a time.
+    To add a section: add <section class="jdp-panel" data-section="id" data-label="Name" data-icon="material icon"
+    data-group="Group name">. Its <h3 data-sub="Name"> headings become its sub-entries in the navigation.
+    To add a setting: add the property to PluginConfiguration and the settings DTOs, then put an input with
+    data-setting="PropertyName" in a <form class="jdp-form"> of a section: the form's Save button saves exactly its
+    data-setting fields (number inputs as numbers, checkboxes as true/false), and loading fills them in. Checkboxes with
+    data-setting-list="PropertyName" value="X" save a list setting holding the checked values.
+-->
 <div class="page type-interior pluginConfigurationPage" data-role="page" id="DownloadProgressConfigPage" data-jdp-config
      data-require="emby-input,emby-button,emby-checkbox,emby-select">
     <style>
+        [data-jdp-config] { --jdp-accent: #00a4dc; --jdp-line: rgba(128,128,128,.22); --jdp-soft: rgba(128,128,128,.08); }
+        [data-jdp-config] .jdp-head { display: flex; align-items: center; gap: .8em; flex-wrap: wrap; margin: .2em 0 .4em; }
+        [data-jdp-config] .jdp-head h2 { margin: 0; }
+        [data-jdp-config] .jdp-version { font-size: .8em; font-weight: 600; padding: .15em .6em; border-radius: 1em; background: rgba(0,164,220,.18); color: var(--jdp-accent); }
+        [data-jdp-config] .jdp-intro { margin: 0 0 1.2em; opacity: .75; }
+        [data-jdp-config] .jdp-layout { display: grid; grid-template-columns: 15em minmax(0, 1fr); gap: 2em; align-items: start; }
+        [data-jdp-config] .jdp-nav { position: sticky; top: 4.5em; display: flex; flex-direction: column; gap: .1em; }
+        [data-jdp-config] .jdp-nav-group { font-size: .72em; letter-spacing: .08em; text-transform: uppercase; opacity: .55; margin: 1.1em 0 .35em .9em; }
+        [data-jdp-config] .jdp-nav-item { display: flex; align-items: center; gap: .7em; width: 100%; padding: .55em .8em; border: 0; border-radius: .6em; background: none; color: inherit; font: inherit; font-size: .95em; text-align: left; cursor: pointer; opacity: .8; }
+        [data-jdp-config] .jdp-nav-item:hover { background: var(--jdp-soft); opacity: 1; }
+        [data-jdp-config] .jdp-nav-item.jdp-on { background: rgba(0,164,220,.2); opacity: 1; font-weight: 600; }
+        [data-jdp-config] .jdp-nav-item .material-icons { font-size: 1.25em; }
+        [data-jdp-config] .jdp-nav-tree { display: flex; flex-direction: column; margin: .15em 0 .4em 1.55em; padding-left: .8em; border-left: 1px solid var(--jdp-line); }
+        [data-jdp-config] .jdp-nav-tree[hidden] { display: none; }
+        [data-jdp-config] .jdp-nav-leaf { padding: .3em .6em; border: 0; border-radius: .4em; background: none; color: inherit; font: inherit; font-size: .85em; text-align: left; cursor: pointer; opacity: .65; }
+        [data-jdp-config] .jdp-nav-leaf:hover { opacity: 1; background: var(--jdp-soft); }
+        [data-jdp-config] .jdp-panel[hidden] { display: none; }
+        [data-jdp-config] .jdp-panel > h2 { display: flex; align-items: center; gap: .5em; margin-top: 0; }
+        [data-jdp-config] .jdp-panel > .fieldDescription:first-of-type { margin-bottom: 1.4em; }
+        [data-jdp-config] .jdp-block { border: 1px solid var(--jdp-line); border-radius: .8em; padding: .3em 1.2em 1.1em; margin-bottom: 1.4em; background: var(--jdp-soft); }
+        [data-jdp-config] .jdp-block > h3 { margin: .8em 0 .6em; font-size: 1.1em; }
+        [data-jdp-config] .jdp-flash { outline: 2px solid var(--jdp-accent); outline-offset: 2px; transition: outline-color 1.5s; }
         [data-jdp-config] .jdp-row { display: flex; gap: .75em; align-items: flex-end; flex-wrap: wrap; }
-        [data-jdp-config] .jdp-row > .inputContainer { flex: 1 1 18em; margin-bottom: 0; }
+        [data-jdp-config] .jdp-row > .inputContainer { flex: 1 1 16em; margin-bottom: 0; }
         [data-jdp-config] .jdp-row > button { margin: 0 0 .2em 0; }
         [data-jdp-config] .jdp-row > .jdp-select { flex: 1 1 10em; margin-bottom: 0; }
-        [data-jdp-config] .jdp-mapping { padding: .5em 0; border-bottom: 1px solid rgba(128,128,128,.25); }
-        [data-jdp-config] .jdp-status { opacity: .75; font-size: .9em; margin: .3em 0 1.2em; min-height: 1.2em; }
+        [data-jdp-config] .jdp-mapping { padding: .5em 0; border-bottom: 1px solid var(--jdp-line); }
+        [data-jdp-config] .jdp-status { opacity: .75; font-size: .9em; margin: .4em 0 0; min-height: 1.2em; }
         [data-jdp-config] .jdp-status.jdp-ok::before { content: "\2713  "; }
         [data-jdp-config] .jdp-status.jdp-bad::before { content: "\26A0  "; }
-        [data-jdp-config] .jdp-service { margin-bottom: 1.5em; }
+        [data-jdp-config] .jdp-service + .jdp-service { margin-top: 1em; }
         [data-jdp-config] code.jdp-copy { user-select: all; word-break: break-all; }
         [data-jdp-config] .jdp-copy-button { margin: 0 0 0 .5em; padding: .2em .8em; font-size: .85em; }
         [data-jdp-config] .jdp-overlap[hidden], [data-jdp-config] .jdp-leftovers[hidden] { display: none; }
         [data-jdp-config] .jdp-risk { border-left: 3px solid currentColor; padding-left: .8em; opacity: .85; }
+        [data-jdp-config] .jdp-states { display: grid; grid-template-columns: repeat(auto-fill, minmax(17em, 1fr)); column-gap: 1em; }
+        [data-jdp-config] .jdp-states .checkboxContainer { margin-bottom: .5em; }
+        [data-jdp-config] .jdp-form-actions { display: flex; align-items: center; gap: 1em; margin-top: 1em; }
+        [data-jdp-config] .jdp-form-actions .jdp-status { margin: 0; }
+        [data-jdp-config] .jdp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17em, 1fr)); gap: 1em; }
+        [data-jdp-config] .jdp-card { border: 1px solid var(--jdp-line); border-radius: .8em; padding: .9em 1.1em; background: var(--jdp-soft); display: flex; flex-direction: column; gap: .5em; }
+        [data-jdp-config] .jdp-card h3 { display: flex; align-items: center; gap: .5em; margin: 0; font-size: 1.05em; }
+        [data-jdp-config] .jdp-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3em; }
+        [data-jdp-config] .jdp-card li { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: .8em; font-size: .92em; }
+        [data-jdp-config] .jdp-card li > :first-child { flex: 1 1 auto; }
+        [data-jdp-config] .jdp-card .jdp-open { align-self: flex-start; margin-top: auto; padding: 0; border: 0; background: none; color: var(--jdp-accent); font: inherit; font-size: .9em; cursor: pointer; }
+        [data-jdp-config] .jdp-chip { font-size: .8em; font-weight: 600; padding: .05em .6em; border-radius: 1em; white-space: nowrap; background: var(--jdp-line); }
+        [data-jdp-config] .jdp-chip-ok { background: rgba(46,160,67,.25); color: #5bd17a; }
+        [data-jdp-config] .jdp-chip-bad { background: rgba(179,38,30,.3); color: #ff8a80; }
+        [data-jdp-config] .jdp-chip-off { opacity: .7; }
+        @media (max-width: 900px) {
+            [data-jdp-config] .jdp-layout { grid-template-columns: minmax(0, 1fr); gap: 1em; }
+            [data-jdp-config] .jdp-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: .4em; }
+            [data-jdp-config] .jdp-nav-group, [data-jdp-config] .jdp-nav-tree { display: none; }
+            [data-jdp-config] .jdp-nav-item { width: auto; padding: .45em .8em; border: 1px solid var(--jdp-line); border-radius: 2em; font-size: .9em; }
+        }
     </style>
     <div data-role="content">
         <div class="content-primary">
-            <h2 class="sectionTitle">Download Progress</h2>
-            <p class="fieldDescription">
+            <div class="jdp-head">
+                <h2 class="sectionTitle">Download Progress</h2>
+                <span class="jdp-version" hidden></span>
+            </div>
+            <p class="jdp-intro fieldDescription">
                 Keys and passwords are write-only: once saved, this page only shows whether they are set.
                 They stay on the server and are never sent to a browser.
             </p>
-
             <div class="jdp-overlap jdp-risk" hidden></div>
 
-            <div class="verticalSection">
-                <h3 class="sectionTitle">Connections</h3>
-                <div class="jdp-services"></div>
-            </div>
+            <div class="jdp-layout">
+                <nav class="jdp-nav" aria-label="Settings sections"></nav>
+                <div class="jdp-panels">
 
-            <form class="jdp-general verticalSection">
-                <h3 class="sectionTitle">General</h3>
-                <div class="inputContainer">
-                    <input is="emby-input" type="number" min="0" max="3600" name="GracePeriodSeconds" label="Grace period for downloads without a request (seconds)" />
-                    <div class="fieldDescription">A download added directly in Radarr/Sonarr gets a placeholder only if it is still running after this time.</div>
-                </div>
-                <div class="inputContainer">
-                    <input is="emby-input" type="number" min="1" max="720" name="ReadyRetentionHours" label="Keep finished items on the Ready tab (hours)" />
-                </div>
-                <div class="inputContainer">
-                    <input is="emby-input" type="number" min="1" max="365" name="NotFoundAfterDays" label="Move to Not found after (days without a release)" />
-                    <div class="fieldDescription">A released title Radarr/Sonarr have searched for this long without finding a release moves from Requested to the Not found tab.</div>
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label><input is="emby-checkbox" type="checkbox" name="ShowNotSearchedInHomeRow" /><span>Show "Not searching" titles in the "On its way" home row</span></label>
-                    <div class="fieldDescription checkboxFieldDescription">Titles that are not in Radarr/Sonarr or not monitored there are not on their way, so the home row leaves them out. The Downloads page always lists them under Requested.</div>
-                </div>
-                <div class="inputContainer">
-                    <input is="emby-input" type="url" name="RadarrLinkUrl" label="Radarr address for links (optional)" />
-                    <div class="fieldDescription">Where admins' browsers reach Radarr, for "Open in Radarr" on the Downloads page, for example https://radarr.example.com. Empty: the Radarr URL above.</div>
-                </div>
-                <div class="inputContainer">
-                    <input is="emby-input" type="url" name="SonarrLinkUrl" label="Sonarr address for links (optional)" />
-                    <div class="fieldDescription">The same for Sonarr. Empty: the Sonarr URL above.</div>
-                </div>
-                <div class="inputContainer">
-                    <input is="emby-input" type="text" name="PlaceholderRoot" label="Placeholder folder (absolute path on the Jellyfin server)" />
-                    <div class="fieldDescription">A folder only this plugin writes to, never inside a Radarr/Sonarr root folder.</div>
-                </div>
-                <h4>Who gets the "ready to watch" alert</h4>
-                <div class="checkboxContainer">
-                    <label><input is="emby-checkbox" type="checkbox" name="NotifyRequester" /><span>The requester</span></label>
-                </div>
-                <div class="checkboxContainer">
-                    <label><input is="emby-checkbox" type="checkbox" name="NotifyAdmins" /><span>All admins</span></label>
-                </div>
-                <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
-                <div class="jdp-status jdp-general-status" role="status"></div>
-            </form>
+                    <section class="jdp-panel jdp-overview" data-section="overview" data-label="Overview" data-icon="dashboard">
+                        <h2>Overview</h2>
+                        <p class="fieldDescription">Where everything stands. Open a section for its settings.</p>
+                        <div class="jdp-cards"></div>
+                    </section>
 
-            <div class="verticalSection jdp-libraries">
-                <h3 class="sectionTitle">Libraries</h3>
-                <p class="fieldDescription">
-                    Tell the plugin which Jellyfin library each Radarr/Sonarr root folder belongs to, and where Jellyfin sees
-                    that folder. A quality profile is optional: use it when one root folder feeds two libraries
-                    (for example anime). Placeholders appear only in libraries that have their placeholder folder;
-                    nothing in Jellyfin's library setup changes until you press "Add placeholder folder".
-                </p>
-                <div class="jdp-mappings"></div>
-                <div class="jdp-row">
-                    <button is="emby-button" type="button" class="raised jdp-add-mapping"><span>Add mapping</span></button>
-                    <button is="emby-button" type="button" class="raised button-submit jdp-save-mappings"><span>Save mappings</span></button>
-                </div>
-                <div class="jdp-status jdp-mappings-status" role="status"></div>
-                <div class="jdp-leftovers jdp-risk" hidden></div>
-                <h4>Placeholder folders</h4>
-                <div class="jdp-placeholder-libs"></div>
-                <div class="jdp-status jdp-placeholder-status" role="status"></div>
-            </div>
+                    <section class="jdp-panel" data-section="connections" data-label="Connections" data-icon="hub" data-group="Services">
+                        <h2>Connections</h2>
+                        <p class="fieldDescription">How the Jellyfin server reaches Seerr, Radarr, Sonarr and the download clients. Enter the URL as the server reaches it (in Docker often the container name) and the key.</p>
+                        <div class="jdp-services"></div>
+                    </section>
 
-            <div class="verticalSection jdp-alerts">
-                <h3 class="sectionTitle">Alerts to a chat or phone</h3>
-                <p class="fieldDescription">
-                    Admin alerts (ready to watch, needs attention, waiting for approval) can also go to a Discord channel
-                    or another HTTPS webhook. The address is a secret: it is kept on the server and never shown again.
-                    Messages carry the title, year, state, the public poster from TMDB and, if switched on below, the
-                    requester's name. Never keys, server addresses, file paths or release names.
-                </p>
-                <div class="jdp-row">
-                    <div class="inputContainer">
-                        <input is="emby-input" type="password" name="DiscordWebhookUrl" autocomplete="off" label="Discord webhook URL" />
-                    </div>
-                    <button is="emby-button" type="button" class="raised button-submit jdp-save-discord"><span>Save</span></button>
-                    <button is="emby-button" type="button" class="raised jdp-clear-discord"><span>Remove</span></button>
-                </div>
-                <div class="jdp-row">
-                    <div class="inputContainer">
-                        <input is="emby-input" type="password" name="GenericWebhookUrl" autocomplete="off" label="Other webhook URL (ntfy or your own)" />
-                    </div>
-                    <button is="emby-button" type="button" class="raised button-submit jdp-save-generic"><span>Save</span></button>
-                    <button is="emby-button" type="button" class="raised jdp-clear-generic"><span>Remove</span></button>
-                </div>
-                <div class="checkboxContainer">
-                    <label><input is="emby-checkbox" type="checkbox" name="WebhookIncludeRequesterName" /><span>Include the requester's name</span></label>
-                </div>
-                <p class="fieldDescription jdp-risk">
-                    With this on, the name of the person who asked for a title leaves this server: it is stored on Discord's
-                    (or the webhook's) servers together with what they requested, and everyone in the channel can read it.
-                    Turn it off to send titles and states only.
-                </p>
-                <button is="emby-button" type="button" class="raised jdp-test-alert"><span>Send a test alert</span></button>
-                <div class="fieldDescription">Goes to your own open Jellyfin sessions and to the webhooks above.</div>
-                <div class="jdp-status jdp-alerts-status" role="status"></div>
-            </div>
+                    <section class="jdp-panel" data-section="webhooks" data-label="Incoming webhooks" data-icon="webhook" data-group="Services">
+                        <h2>Webhooks from Seerr, Radarr and Sonarr</h2>
+                        <p class="fieldDescription">
+                            Step changes reach the Downloads page within seconds when these apps call the plugin.
+                            A call never changes anything by itself: the plugin only re-checks the real state.
+                        </p>
+                        <div class="jdp-block">
+                            <h3 data-sub="Addresses">Addresses</h3>
+                            <p class="fieldDescription">
+                                How this browser reaches Jellyfin. If Seerr, Radarr or Sonarr reach it under another address
+                                (in Docker often <code>http://jellyfin:8096</code>), use that one with the same path.
+                            </p>
+                            <div class="jdp-webhook-urls"></div>
+                        </div>
+                        <div class="jdp-block">
+                            <h3 data-sub="Secret">Secret</h3>
+                            <p class="fieldDescription">
+                                Radarr/Sonarr: Settings › Connect › Webhook, any user name, the secret as password.
+                                Seerr: Settings › Notifications › Webhook, authorization header <code>Bearer &lt;secret&gt;</code>.
+                            </p>
+                            <p class="jdp-secret-line">Secret: <code class="jdp-copy jdp-inbound-secret"></code></p>
+                            <button is="emby-button" type="button" class="raised jdp-regenerate"><span>Generate a new secret</span></button>
+                            <div class="jdp-status jdp-inbound-status" role="status"></div>
+                        </div>
+                    </section>
 
-            <div class="verticalSection">
-                <h3 class="sectionTitle">Webhooks from Seerr, Radarr and Sonarr</h3>
-                <p class="fieldDescription">
-                    Step changes reach the Downloads page within seconds when these apps call the plugin.
-                    Use the secret below as the password (Radarr/Sonarr: Connect, Webhook, user name any,
-                    password = secret) or as the authorization header <code>Bearer &lt;secret&gt;</code> (Seerr: Notifications, Webhook).
-                    A call never changes anything by itself: the plugin only re-checks the real state.
-                    The addresses below are how this browser reaches Jellyfin. If Seerr, Radarr or Sonarr reach it under
-                    another address (in Docker often <code>http://jellyfin:8096</code>), use that one with the same path.
-                </p>
-                <div class="jdp-webhook-urls"></div>
-                <p class="jdp-secret-line">Secret: <code class="jdp-copy jdp-inbound-secret"></code></p>
-                <button is="emby-button" type="button" class="raised jdp-regenerate"><span>Generate a new secret</span></button>
-                <div class="jdp-status jdp-inbound-status" role="status"></div>
-            </div>
-            <div class="verticalSection">
-                <h3 class="sectionTitle">Before uninstalling</h3>
-                <p class="fieldDescription">
-                    Takes the placeholder folders out of your libraries and deletes every placeholder this plugin made.
-                    Your real films and shows are not touched, and a folder holding files this plugin did not write is left
-                    alone and listed. Uninstalling the plugin in Jellyfin does this by itself; press it before you
-                    disable the plugin. "Add placeholder folder" under Libraries turns placeholders on again.
-                </p>
-                <button is="emby-button" type="button" class="raised jdp-remove-all"><span>Remove all placeholders</span></button>
-                <div class="jdp-status jdp-remove-status" role="status"></div>
+                    <section class="jdp-panel" data-section="downloads" data-label="Downloads page" data-icon="download" data-group="Pages">
+                        <h2>Downloads page and home row</h2>
+                        <p class="fieldDescription">What the Downloads page, the "On its way" home row and the cards show.</p>
+                        <form class="jdp-form">
+                            <div class="jdp-block">
+                                <h3 data-sub="Tabs">Tabs</h3>
+                                <div class="inputContainer">
+                                    <input is="emby-input" type="number" min="1" max="720" data-setting="ReadyRetentionHours" name="ReadyRetentionHours" label="Keep finished items on the Ready tab (hours)" />
+                                </div>
+                                <div class="inputContainer">
+                                    <input is="emby-input" type="number" min="1" max="365" data-setting="NotFoundAfterDays" name="NotFoundAfterDays" label="Move to Not found after (days without a release)" />
+                                    <div class="fieldDescription">A released title Radarr/Sonarr have searched for this long without finding a release moves from Requested to the Not found tab.</div>
+                                </div>
+                            </div>
+                            <div class="jdp-block">
+                                <h3 data-sub="Home row">"On its way" home row</h3>
+                                <div class="checkboxContainer checkboxContainer-withDescription">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting="ShowNotSearchedInHomeRow" name="ShowNotSearchedInHomeRow" /><span>Show "Not searching" titles in the "On its way" home row</span></label>
+                                    <div class="fieldDescription checkboxFieldDescription">Titles that are not in Radarr/Sonarr or not monitored there are not on their way, so the home row leaves them out. The Downloads page always lists them under Requested.</div>
+                                </div>
+                                <p class="fieldDescription">Hide these states from the row (the Downloads page still shows them). The row shows them left to right in this order.</p>
+                                <div class="jdp-states">
+                                <div class="checkboxContainer">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Ready" /><span>Ready</span></label>
+                                </div>
+                                <div class="checkboxContainer">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Importing" /><span>Importing, adding to Jellyfin, and errors</span></label>
+                                </div>
+                                <div class="checkboxContainer">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Unpacking" /><span>Verifying, repairing, unpacking</span></label>
+                                </div>
+                                <div class="checkboxContainer">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Downloading" /><span>Downloading</span></label>
+                                </div>
+                                <div class="checkboxContainer">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Grabbed" /><span>Grabbed</span></label>
+                                </div>
+                                <div class="checkboxContainer">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Approved" /><span>Approved (searching)</span></label>
+                                </div>
+                                <div class="checkboxContainer">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Requested" /><span>Requested (waiting for approval)</span></label>
+                                </div>
+                                <div class="checkboxContainer">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Waiting" /><span>Waiting for release</span></label>
+                                </div>
+                                </div>
+                            </div>
+                            <div class="jdp-block">
+                                <h3 data-sub="Open in Radarr/Sonarr">Open in Radarr/Sonarr</h3>
+                                <div class="inputContainer">
+                                    <input is="emby-input" type="url" data-setting="RadarrLinkUrl" name="RadarrLinkUrl" label="Radarr address for links (optional)" />
+                                    <div class="fieldDescription">Where admins' browsers reach Radarr, for example https://radarr.example.com. Empty: the Radarr URL under Connections.</div>
+                                </div>
+                                <div class="inputContainer">
+                                    <input is="emby-input" type="url" data-setting="SonarrLinkUrl" name="SonarrLinkUrl" label="Sonarr address for links (optional)" />
+                                    <div class="fieldDescription">The same for Sonarr. Empty: the Sonarr URL under Connections.</div>
+                                </div>
+                            </div>
+                            <div class="jdp-block">
+                                <h3 data-sub="Seerr requests">Seerr requests</h3>
+                                <div class="checkboxContainer checkboxContainer-withDescription">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting="DeleteSeerrRequestOnArrDelete" name="DeleteSeerrRequestOnArrDelete" /><span>When a title is deleted in Radarr or Sonarr, delete its Seerr request too</span></label>
+                                    <div class="fieldDescription checkboxFieldDescription">Needs the Radarr/Sonarr webhooks (with "On Movie Delete" / "On Series Delete"). Only the Seerr request and Seerr's data for the title go; files, Radarr, Sonarr and Jellyfin are not touched.</div>
+                                </div>
+                            </div>
+                            <div class="jdp-form-actions">
+                                <button is="emby-button" type="submit" class="raised button-submit"><span>Save</span></button>
+                                <div class="jdp-status" role="status"></div>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="jdp-panel jdp-libraries" data-section="placeholders" data-label="Placeholders" data-icon="video_library" data-group="Library">
+                        <h2>Placeholders in the library</h2>
+                        <p class="fieldDescription">An approved, released title gets a placeholder with its cover in the right library until the real file replaces it.</p>
+                        <form class="jdp-form jdp-block">
+                            <h3 data-sub="Placeholder folder">Placeholder folder</h3>
+                            <div class="inputContainer">
+                                <input is="emby-input" type="text" data-setting="PlaceholderRoot" name="PlaceholderRoot" label="Placeholder folder (absolute path on the Jellyfin server)" />
+                                <div class="fieldDescription">A folder only this plugin writes to, never inside a Radarr/Sonarr root folder.</div>
+                            </div>
+                            <div class="inputContainer">
+                                <input is="emby-input" type="number" min="0" max="3600" data-setting="GracePeriodSeconds" name="GracePeriodSeconds" label="Grace period for downloads without a request (seconds)" />
+                                <div class="fieldDescription">A download added directly in Radarr/Sonarr gets a placeholder only if it is still running after this time.</div>
+                            </div>
+                            <div class="jdp-form-actions">
+                                <button is="emby-button" type="submit" class="raised button-submit"><span>Save</span></button>
+                                <div class="jdp-status" role="status"></div>
+                            </div>
+                        </form>
+                        <div class="jdp-block">
+                            <h3 data-sub="Library mappings">Library mappings</h3>
+                            <p class="fieldDescription">
+                                Which Jellyfin library each Radarr/Sonarr root folder belongs to, and where Jellyfin sees that folder.
+                                A quality profile is optional: use it when one root folder feeds two libraries (for example anime).
+                                Without a mapping, imported titles are still found by folder name, but no placeholders are made.
+                            </p>
+                            <div class="jdp-mappings"></div>
+                            <div class="jdp-row">
+                                <button is="emby-button" type="button" class="raised jdp-add-mapping"><span>Add mapping</span></button>
+                                <button is="emby-button" type="button" class="raised button-submit jdp-save-mappings"><span>Save mappings</span></button>
+                            </div>
+                            <div class="jdp-status jdp-mappings-status" role="status"></div>
+                            <div class="jdp-leftovers jdp-risk" hidden></div>
+                        </div>
+                        <div class="jdp-block">
+                            <h3 data-sub="Placeholder folders">Placeholder folders in libraries</h3>
+                            <p class="fieldDescription">Placeholders appear only in libraries that have their placeholder folder; nothing in Jellyfin's library setup changes until you press "Add placeholder folder".</p>
+                            <div class="jdp-placeholder-libs"></div>
+                            <div class="jdp-status jdp-placeholder-status" role="status"></div>
+                        </div>
+                    </section>
+
+                    <section class="jdp-panel jdp-alerts" data-section="alerts" data-label="Alerts" data-icon="notifications" data-group="Alerts">
+                        <h2>Alerts</h2>
+                        <p class="fieldDescription">Who hears when a title is ready to watch, and where admin alerts go.</p>
+                        <form class="jdp-form jdp-block">
+                            <h3 data-sub="Ready to watch">Who gets the "ready to watch" alert</h3>
+                            <div class="checkboxContainer">
+                                <label><input is="emby-checkbox" type="checkbox" data-setting="NotifyRequester" name="NotifyRequester" /><span>The requester</span></label>
+                            </div>
+                            <div class="checkboxContainer">
+                                <label><input is="emby-checkbox" type="checkbox" data-setting="NotifyAdmins" name="NotifyAdmins" /><span>All admins</span></label>
+                            </div>
+                            <div class="jdp-form-actions">
+                                <button is="emby-button" type="submit" class="raised button-submit"><span>Save</span></button>
+                                <div class="jdp-status" role="status"></div>
+                            </div>
+                        </form>
+                        <div class="jdp-block">
+                            <h3 data-sub="Discord and webhooks">Discord and other webhooks</h3>
+                            <p class="fieldDescription">
+                                Admin alerts (ready to watch, needs attention, waiting for approval) can also go to a Discord channel
+                                or another HTTPS webhook. The address is a secret: it is kept on the server and never shown again.
+                                Messages carry the title, year, state, the public poster from TMDB and, if switched on below, the
+                                requester's name. Never keys, server addresses, file paths or release names.
+                            </p>
+                            <div class="jdp-row">
+                                <div class="inputContainer">
+                                    <input is="emby-input" type="password" name="DiscordWebhookUrl" autocomplete="off" label="Discord webhook URL" />
+                                </div>
+                                <button is="emby-button" type="button" class="raised button-submit jdp-save-discord"><span>Save</span></button>
+                                <button is="emby-button" type="button" class="raised jdp-clear-discord"><span>Remove</span></button>
+                            </div>
+                            <div class="jdp-row">
+                                <div class="inputContainer">
+                                    <input is="emby-input" type="password" name="GenericWebhookUrl" autocomplete="off" label="Other webhook URL (ntfy or your own)" />
+                                </div>
+                                <button is="emby-button" type="button" class="raised button-submit jdp-save-generic"><span>Save</span></button>
+                                <button is="emby-button" type="button" class="raised jdp-clear-generic"><span>Remove</span></button>
+                            </div>
+                            <div class="checkboxContainer">
+                                <label><input is="emby-checkbox" type="checkbox" name="WebhookIncludeRequesterName" /><span>Include the requester's name</span></label>
+                            </div>
+                            <p class="fieldDescription jdp-risk">
+                                With this on, the name of the person who asked for a title leaves this server: it is stored on Discord's
+                                (or the webhook's) servers together with what they requested, and everyone in the channel can read it.
+                                Turn it off to send titles and states only.
+                            </p>
+                        </div>
+                        <div class="jdp-block">
+                            <h3 data-sub="Test">Test</h3>
+                            <button is="emby-button" type="button" class="raised jdp-test-alert"><span>Send a test alert</span></button>
+                            <div class="fieldDescription">Goes to your own open Jellyfin sessions and to the webhooks above.</div>
+                            <div class="jdp-status jdp-alerts-status" role="status"></div>
+                        </div>
+                    </section>
+
+                    <section class="jdp-panel" data-section="maintenance" data-label="Maintenance" data-icon="build" data-group="Maintenance">
+                        <h2>Maintenance</h2>
+                        <div class="jdp-block">
+                            <h3 data-sub="Before uninstalling">Before uninstalling</h3>
+                            <p class="fieldDescription">
+                                Takes the placeholder folders out of your libraries and deletes every placeholder this plugin made.
+                                Your real films and shows are not touched, and a folder holding files this plugin did not write is left
+                                alone and listed. Uninstalling the plugin in Jellyfin does this by itself; press it before you
+                                disable the plugin. "Add placeholder folder" under Placeholders turns placeholders on again.
+                            </p>
+                            <button is="emby-button" type="button" class="raised jdp-remove-all"><span>Remove all placeholders</span></button>
+                            <div class="jdp-status jdp-remove-status" role="status"></div>
+                        </div>
+                    </section>
+                </div>
             </div>
         </div>
     </div>
@@ -272,14 +427,162 @@
                 });
             }
 
+            // Every [data-setting] input shows the saved value of the setting it names.
             function fillGeneral() {
-                var form = q('.jdp-general');
-                ['GracePeriodSeconds', 'ReadyRetentionHours', 'NotFoundAfterDays', 'RadarrLinkUrl', 'SonarrLinkUrl', 'PlaceholderRoot'].forEach(function (n) {
-                    form.querySelector('[name="' + n + '"]').value = settings[n];
+                page.querySelectorAll('[data-setting]').forEach(function (i) {
+                    var v = settings[i.getAttribute('data-setting')];
+                    if (i.type === 'checkbox') { i.checked = v === true; } else { i.value = v === null || v === undefined ? '' : v; }
                 });
-                ['NotifyRequester', 'NotifyAdmins', 'ShowNotSearchedInHomeRow'].forEach(function (n) {
-                    form.querySelector('[name="' + n + '"]').checked = settings[n] === true;
+                // A checkbox with data-setting-list adds its value to that list setting when checked.
+                page.querySelectorAll('[data-setting-list]').forEach(function (i) {
+                    i.checked = (settings[i.getAttribute('data-setting-list')] || []).indexOf(i.value) >= 0;
                 });
+            }
+
+            // A form's Save sends exactly its own [data-setting] fields; everything else stays as saved.
+            function formValues(form) {
+                var body = {};
+                form.querySelectorAll('[data-setting]').forEach(function (i) {
+                    var n = i.getAttribute('data-setting');
+                    if (i.type === 'checkbox') { body[n] = i.checked; } else if (i.type === 'number') { body[n] = parseInt(i.value, 10); } else { body[n] = i.value; }
+                });
+                form.querySelectorAll('[data-setting-list]').forEach(function (i) {
+                    var n = i.getAttribute('data-setting-list');
+                    body[n] = body[n] || [];
+                    if (i.checked) { body[n].push(i.value); }
+                });
+                return body;
+            }
+
+            page.querySelectorAll('form.jdp-form').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    var status = form.querySelector('.jdp-form-actions .jdp-status');
+                    setStatus(status, null, 'Saving...');
+                    request('POST', 'Settings', formValues(form)).then(function (s) {
+                        settings = s;
+                        fillGeneral();
+                        renderOverview();
+                        setStatus(status, true, 'Saved.');
+                    }, function (err) {
+                        errorText(err).then(function (t) { setStatus(status, false, t); });
+                    });
+                    return false;
+                });
+            });
+
+            // Navigation: built from the sections; one section shown at a time, remembered for this tab.
+            var panels = Array.prototype.slice.call(page.querySelectorAll('.jdp-panel'));
+            var navItems = {};
+            function show(id, sub) {
+                if (!navItems[id]) { id = 'overview'; }
+                panels.forEach(function (p) { p.hidden = p.getAttribute('data-section') !== id; });
+                Object.keys(navItems).forEach(function (k) {
+                    navItems[k].button.classList.toggle('jdp-on', k === id);
+                    if (navItems[k].tree) { navItems[k].tree.hidden = k !== id; }
+                });
+                try { sessionStorage.setItem('jdp-settings-section', id); } catch (e) { /* private mode */ }
+                if (sub) {
+                    sub.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    var box = sub.closest('.jdp-block') || sub;
+                    box.classList.add('jdp-flash');
+                    setTimeout(function () { box.classList.remove('jdp-flash'); }, 1200);
+                } else if (page.getBoundingClientRect().top < 0) {
+                    page.scrollIntoView({ block: 'start' });
+                }
+            }
+            function buildNav() {
+                var nav = q('.jdp-nav');
+                nav.replaceChildren();
+                var group = null;
+                panels.forEach(function (p) {
+                    var id = p.getAttribute('data-section');
+                    var g = p.getAttribute('data-group');
+                    if (g && g !== group) { nav.appendChild(el('div', { 'class': 'jdp-nav-group' }, g)); }
+                    group = g;
+                    var b = el('button', { type: 'button', 'class': 'jdp-nav-item', 'data-nav': id });
+                    b.appendChild(el('span', { 'class': 'material-icons', 'aria-hidden': 'true' }, p.getAttribute('data-icon') || 'tune'));
+                    b.appendChild(el('span', {}, p.getAttribute('data-label')));
+                    b.addEventListener('click', function () { show(id); });
+                    nav.appendChild(b);
+                    var subs = p.querySelectorAll('[data-sub]');
+                    var tree = null;
+                    if (subs.length > 1) {
+                        tree = el('div', { 'class': 'jdp-nav-tree' });
+                        subs.forEach(function (h) {
+                            var leaf = el('button', { type: 'button', 'class': 'jdp-nav-leaf' }, h.getAttribute('data-sub'));
+                            leaf.addEventListener('click', function () { show(id, h); });
+                            tree.appendChild(leaf);
+                        });
+                        nav.appendChild(tree);
+                    }
+                    navItems[id] = { button: b, tree: tree };
+                });
+                var start = 'overview';
+                try { start = sessionStorage.getItem('jdp-settings-section') || 'overview'; } catch (e) { /* private mode */ }
+                show(start);
+            }
+
+            // Overview: one card per area, built from the saved settings only (no calls to the services).
+            function chip(text, tone) { return el('span', { 'class': 'jdp-chip' + (tone ? ' jdp-chip-' + tone : '') }, text); }
+            function renderOverview() {
+                if (!settings) { return; }
+                var host = q('.jdp-overview .jdp-cards');
+                host.replaceChildren();
+                function card(title, icon, target, rows) {
+                    var c = el('div', { 'class': 'jdp-card' });
+                    var h = el('h3', {});
+                    h.appendChild(el('span', { 'class': 'material-icons', 'aria-hidden': 'true' }, icon));
+                    h.appendChild(el('span', {}, title));
+                    c.appendChild(h);
+                    var ul = el('ul', {});
+                    rows.forEach(function (r) {
+                        var li = el('li', {});
+                        li.appendChild(el('span', {}, r[0]));
+                        li.appendChild(r[1]);
+                        ul.appendChild(li);
+                    });
+                    c.appendChild(ul);
+                    var open = el('button', { type: 'button', 'class': 'jdp-open' }, 'Open ' + page.querySelector('[data-section="' + target + '"]').getAttribute('data-label') + ' \u203A');
+                    open.addEventListener('click', function () { show(target); });
+                    c.appendChild(open);
+                    host.appendChild(c);
+                }
+                card('Connections', 'hub', 'connections', SERVICES.map(function (svc) {
+                    var hasUrl = !!settings[svc.url];
+                    var hasKey = settings.SecretsSet[svc.secret] === true;
+                    var optional = svc.id === 'Sabnzbd' || svc.id === 'QBittorrent';
+                    return [svc.label, hasUrl && hasKey ? chip('Set up', 'ok') : hasUrl || hasKey ? chip('Incomplete', 'bad') : chip(optional ? 'Not used' : 'Not set', optional ? 'off' : 'bad')];
+                }));
+                var maps = settings.LibraryMappings || [];
+                card('Library', 'video_library', 'placeholders', [
+                    ['Placeholder folder', settings.PlaceholderRoot ? chip('Set', 'ok') : chip('Not set', 'off')],
+                    ['Library mappings', chip(String(maps.length), maps.length ? 'ok' : 'off')]
+                ]);
+                card('Downloads page', 'download', 'downloads', [
+                    ['Ready tab keeps titles', chip(settings.ReadyRetentionHours + ' h')],
+                    ['Not found after', chip(settings.NotFoundAfterDays + ' days')],
+                    ['"Not searching" in home row', chip(settings.ShowNotSearchedInHomeRow ? 'Shown' : 'Hidden')],
+                    ['States hidden from home row', chip((settings.HiddenRowStates || []).length ? settings.HiddenRowStates.join(', ') : 'None')],
+                    ['Delete in Radarr/Sonarr removes request', chip(settings.DeleteSeerrRequestOnArrDelete ? 'On' : 'Off')]
+                ]);
+                card('Alerts', 'notifications', 'alerts', [
+                    ['Requester', chip(settings.NotifyRequester ? 'On' : 'Off', settings.NotifyRequester ? 'ok' : 'off')],
+                    ['Admins', chip(settings.NotifyAdmins ? 'On' : 'Off', settings.NotifyAdmins ? 'ok' : 'off')],
+                    ['Discord', chip(settings.SecretsSet.DiscordWebhookUrl ? 'Set' : 'Not set', settings.SecretsSet.DiscordWebhookUrl ? 'ok' : 'off')],
+                    ['Other webhook', chip(settings.SecretsSet.GenericWebhookUrl ? 'Set' : 'Not set', settings.SecretsSet.GenericWebhookUrl ? 'ok' : 'off')]
+                ]);
+                card('Incoming webhooks', 'webhook', 'webhooks', [
+                    ['Secret', chip(settings.InboundWebhookSecret ? 'Generated' : 'Missing', settings.InboundWebhookSecret ? 'ok' : 'bad')]
+                ]);
+            }
+
+            function showVersion() {
+                ApiClient.getJSON(ApiClient.getUrl('Plugins')).then(function (list) {
+                    var me = (list || []).filter(function (x) { return (x.Id || '').replace(/-/g, '') === 'dc5f335b370544fbaf5a0537c88d8b7e'; })[0];
+                    var badge = q('.jdp-version');
+                    if (me) { badge.textContent = 'Version ' + me.Version; badge.hidden = false; }
+                }, function () { /* the badge is optional */ });
             }
 
             // Copies the text of a code element; without the clipboard API (plain HTTP) it selects it for Ctrl+C.
@@ -569,35 +872,12 @@
                     settings = s;
                     buildServices();
                     fillGeneral();
+                    renderOverview();
                     fillAlerts();
                     fillWebhooks();
                     return fillLibraries();
                 });
             }
-
-            q('.jdp-general').addEventListener('submit', function (e) {
-                e.preventDefault();
-                var form = e.target;
-                var status = q('.jdp-general-status');
-                var body = {
-                    GracePeriodSeconds: parseInt(form.querySelector('[name="GracePeriodSeconds"]').value, 10),
-                    ReadyRetentionHours: parseInt(form.querySelector('[name="ReadyRetentionHours"]').value, 10),
-                    NotFoundAfterDays: parseInt(form.querySelector('[name="NotFoundAfterDays"]').value, 10),
-                    RadarrLinkUrl: form.querySelector('[name="RadarrLinkUrl"]').value,
-                    SonarrLinkUrl: form.querySelector('[name="SonarrLinkUrl"]').value,
-                    PlaceholderRoot: form.querySelector('[name="PlaceholderRoot"]').value,
-                    NotifyRequester: form.querySelector('[name="NotifyRequester"]').checked,
-                    NotifyAdmins: form.querySelector('[name="NotifyAdmins"]').checked,
-                    ShowNotSearchedInHomeRow: form.querySelector('[name="ShowNotSearchedInHomeRow"]').checked
-                };
-                request('POST', 'Settings', body).then(function (s) {
-                    settings = s;
-                    setStatus(status, true, 'Saved.');
-                }, function (err) {
-                    errorText(err).then(function (t) { setStatus(status, false, t); });
-                });
-                return false;
-            });
 
             q('.jdp-regenerate').addEventListener('click', function () {
                 if (!window.confirm('Generate a new secret? Seerr, Radarr and Sonarr must then be updated.')) { return; }
@@ -619,8 +899,9 @@
                 }, function () { setStatus(status, false, 'Removing failed.'); });
             });
 
-            page.addEventListener('pageshow', load);
-            if (window.ApiClient) { load(); }
+            buildNav();
+            page.addEventListener('pageshow', function () { load(); showVersion(); });
+            if (window.ApiClient) { load(); showVersion(); }
         })();
     </script>
 </div>

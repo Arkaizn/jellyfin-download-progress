@@ -19,6 +19,11 @@ public sealed class DownloadsResponse
     /// <summary>Gets or sets whether the "On its way" home row also shows titles nothing searches for.</summary>
     public bool RowShowsNotSearched { get; set; }
 
+    /// <summary>Gets or sets the states the home row leaves out.</summary>
+#pragma warning disable CA1002, CA2227
+    public List<string> RowHidden { get; set; } = [];
+#pragma warning restore CA1002, CA2227
+
     /// <summary>Gets or sets the cards, the caller's own first.</summary>
     public List<CardDto> Items { get; set; } = [];
 }

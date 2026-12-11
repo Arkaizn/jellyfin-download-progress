@@ -14,7 +14,7 @@ public class SettingsKeptTests
         RadarrLinkUrl = "https://radarr.example.org", SonarrLinkUrl = "https://sonarr.example.org",
         SabnzbdUrl = "http://sab.test:8080", QbittorrentUrl = "http://qb.test:8080", QbittorrentUsername = "someone",
         GracePeriodSeconds = 77, ReadyRetentionHours = 48, NotFoundAfterDays = 45, ShowNotSearchedInHomeRow = true,
-        DeleteSeerrRequestOnArrDelete = true, NotifyRequester = false, NotifyAdmins = false, WebhookIncludeRequesterName = false,
+        DeleteSeerrRequestOnArrDelete = true, HiddenRowStates = ["Ready", "Waiting"], NotifyRequester = false, NotifyAdmins = false, WebhookIncludeRequesterName = false,
         GenericWebhookConfirmedHost = "ntfy.example.org", PlaceholderRoot = "/srv/placeholders",
         LibraryMappings = [new LibraryMapping { Source = "radarr", RootFolder = "/movies", LibraryName = "Movies", JellyfinPath = "/data/movies" }],
     };
@@ -36,6 +36,13 @@ public class SettingsKeptTests
         var errors = new SettingsUpdateDto().ApplyTo(before, out var after);
         Assert.Empty(errors);
         Assert.Equal(JsonSerializer.Serialize(before), JsonSerializer.Serialize(after));
+    }
+
+    [Fact]
+    public void Hidden_row_states_keep_only_known_names_in_row_order()
+    {
+        new SettingsUpdateDto { HiddenRowStates = ["Waiting", "bogus", "Ready"] }.ApplyTo(NonDefault(), out var after);
+        Assert.Equal(["Ready", "Waiting"], after.HiddenRowStates);
     }
 
     [Fact]

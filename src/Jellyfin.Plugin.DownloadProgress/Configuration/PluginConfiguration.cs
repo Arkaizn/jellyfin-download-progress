@@ -54,6 +54,13 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool DeleteSeerrRequestOnArrDelete { get; set; }
 
+    /// <summary>
+    /// Gets or sets the states the "On its way" home row leaves out (see <see cref="RowStates"/>). Empty: all shown.
+    /// </summary>
+#pragma warning disable CA1002, CA2227 // XML-serialized configuration needs a settable List
+    public List<string> HiddenRowStates { get; set; } = [];
+#pragma warning restore CA1002, CA2227
+
     /// <summary>Gets or sets a value indicating whether the requester gets the ready alert.</summary>
     public bool NotifyRequester { get; set; } = true;
 
