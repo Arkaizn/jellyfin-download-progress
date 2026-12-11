@@ -57,6 +57,26 @@ public sealed class WebPushTests : IDisposable
         Assert.EndsWith("k=" + WebPushCrypto.B64(WebPushCrypto.PublicKey(key)), header, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Vapid_token_leaves_the_contact_out_when_none_is_given()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var header = WebPushCrypto.VapidAuthorization(key, "https://updates.push.services.mozilla.com", null, DateTimeOffset.UnixEpoch.AddHours(1));
+        var token = header["vapid t=".Length..header.IndexOf(',', StringComparison.Ordinal)];
+        using var claims = JsonDocument.Parse(B(token.Split('.')[1]));
+        Assert.False(claims.RootElement.TryGetProperty("sub", out _));
+    }
+
+    [Theory]
+    [InlineData("https://web.push.apple.com/abc", true)]
+    [InlineData("https://fcm.googleapis.com/fcm/send/abc", false)]
+    [InlineData("https://updates.push.services.mozilla.com/wpush/v2/abc", false)]
+    [InlineData("https://wns2-db5p.notify.windows.com/w/?token=abc", false)]
+    public void Only_apple_gets_a_contact(string endpoint, bool apple)
+    {
+        Assert.Equal(apple ? WebPushChannel.AppleContact : null, WebPushChannel.ContactFor(new Uri(endpoint)));
+    }
+
     [Theory]
     [InlineData(Fcm, true)]
     [InlineData("https://updates.push.services.mozilla.com/wpush/v2/gAAAAA", true)]
@@ -96,7 +116,7 @@ public sealed class WebPushTests : IDisposable
         subs.Add(new PushSubscription(user, Fcm, WebPushCrypto.B64(WebPushCrypto.PublicKey(browser)), WebPushCrypto.B64(RandomNumberGenerator.GetBytes(16)), DateTimeOffset.UnixEpoch));
         var handler = new FakeHandler(_ => new HttpResponseMessage(status));
         var vapid = new VapidKeys(new SecretStore(Path.Combine(_dir.Path, "secrets.json")));
-        var channel = new WebPushChannel(new FakeHttpClientFactory(handler), subs, vapid, new TestConfig(), TimeProvider.System, NullLogger<WebPushChannel>.Instance);
+        var channel = new WebPushChannel(new FakeHttpClientFactory(handler), subs, vapid, TimeProvider.System, NullLogger<WebPushChannel>.Instance);
         return (channel, handler, subs, user);
     }
 

@@ -17,13 +17,15 @@ public sealed class WebPushChannel : IAlertChannel
     /// <summary>Name of the HTTP client (no redirects, no request logging).</summary>
     public const string HttpClientName = "DownloadProgress.Push";
 
-    /// <summary>Used when the admin set no contact; push services want one in the VAPID token.</summary>
-    public const string DefaultContact = "mailto:webpush@example.com";
+    /// <summary>
+    /// Sent only to Apple, whose push service refuses tokens without a contact. It is a neutral placeholder, so no
+    /// personal address leaves the server. Google, Mozilla and Microsoft get no contact at all.
+    /// </summary>
+    public const string AppleContact = "mailto:webpush@example.com";
 
     private readonly IHttpClientFactory _http;
     private readonly PushSubscriptions _subscriptions;
     private readonly VapidKeys _vapid;
-    private readonly IConfigProvider _config;
     private readonly TimeProvider _time;
     private readonly ILogger<WebPushChannel> _logger;
 
@@ -31,21 +33,28 @@ public sealed class WebPushChannel : IAlertChannel
     /// <param name="http">HTTP client factory.</param>
     /// <param name="subscriptions">Subscriptions.</param>
     /// <param name="vapid">VAPID keys.</param>
-    /// <param name="config">Settings.</param>
     /// <param name="time">Clock.</param>
     /// <param name="logger">Logger.</param>
-    public WebPushChannel(IHttpClientFactory http, PushSubscriptions subscriptions, VapidKeys vapid, IConfigProvider config, TimeProvider time, ILogger<WebPushChannel> logger)
+    public WebPushChannel(IHttpClientFactory http, PushSubscriptions subscriptions, VapidKeys vapid, TimeProvider time, ILogger<WebPushChannel> logger)
     {
         _http = http;
         _subscriptions = subscriptions;
         _vapid = vapid;
-        _config = config;
         _time = time;
         _logger = logger;
     }
 
     /// <inheritdoc />
     public string Name => "web push";
+
+    /// <summary>The contact for a push service's VAPID token: only Apple gets one.</summary>
+    /// <param name="pushService">Endpoint of the subscription.</param>
+    /// <returns>The contact, or null.</returns>
+    public static string? ContactFor(Uri pushService)
+    {
+        ArgumentNullException.ThrowIfNull(pushService);
+        return pushService.Host.EndsWith(".push.apple.com", StringComparison.OrdinalIgnoreCase) ? AppleContact : null;
+    }
 
     /// <summary>The push payload: what the service worker shows.</summary>
     /// <param name="alert">Alert.</param>
@@ -74,7 +83,6 @@ public sealed class WebPushChannel : IAlertChannel
         }
 
         var payload = Payload(alert);
-        var contact = _config.Current.PushContact is { Length: > 0 } c ? c : DefaultContact;
         var client = _http.CreateClient(HttpClientName);
         foreach (var sub in subs)
         {
@@ -94,7 +102,7 @@ public sealed class WebPushChannel : IAlertChannel
                 request.Headers.TryAddWithoutValidation("TTL", "86400");
                 request.Headers.TryAddWithoutValidation("Urgency", alert.Kind is AlertKind.Ready or AlertKind.EpisodesReady ? "normal" : "high");
                 request.Headers.TryAddWithoutValidation("Authorization", WebPushCrypto.VapidAuthorization(
-                    _vapid.Key, uri!.GetLeftPart(UriPartial.Authority), contact, _time.GetUtcNow().AddHours(12)));
+                    _vapid.Key, uri!.GetLeftPart(UriPartial.Authority), ContactFor(uri), _time.GetUtcNow().AddHours(12)));
                 using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
                 if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
                 {

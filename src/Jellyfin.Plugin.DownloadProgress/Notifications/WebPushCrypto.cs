@@ -87,19 +87,24 @@ public static class WebPushCrypto
     /// <summary>A VAPID token for one push service.</summary>
     /// <param name="key">The server's signing key.</param>
     /// <param name="audience">Origin of the push service, for example https://fcm.googleapis.com.</param>
-    /// <param name="subject">Contact (mailto: or https:).</param>
+    /// <param name="subject">Contact (mailto: or https:), or null to leave the optional claim out.</param>
     /// <param name="expires">Expiry (at most 24 h ahead).</param>
     /// <returns>The Authorization header value.</returns>
-    public static string VapidAuthorization(ECDsa key, string audience, string subject, DateTimeOffset expires)
+    public static string VapidAuthorization(ECDsa key, string audience, string? subject, DateTimeOffset expires)
     {
         ArgumentNullException.ThrowIfNull(key);
         var header = B64("{\"typ\":\"JWT\",\"alg\":\"ES256\"}"u8.ToArray());
-        var claims = B64(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object>
+        var claimSet = new Dictionary<string, object>
         {
             ["aud"] = audience,
             ["exp"] = expires.ToUnixTimeSeconds(),
-            ["sub"] = subject,
-        }));
+        };
+        if (subject is not null)
+        {
+            claimSet["sub"] = subject;
+        }
+
+        var claims = B64(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(claimSet));
         var signed = $"{header}.{claims}";
         var signature = key.SignData(Encoding.ASCII.GetBytes(signed), HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
         return $"vapid t={signed}.{B64(signature)}, k={B64(PublicKey(key))}";
