@@ -127,7 +127,10 @@ themes. It is built to be extended to other download clients later.
   - **Keep waiting** 3 months, 6 months or 1 year: the card moves to Waiting with that retry date.
   - **Remove request** (with confirmation): Radarr stops monitoring the film, or Sonarr the
     season (the rest of the series stays as it is), and the Seerr request is deleted. **No
-    files are deleted**, and the title can be requested again. A Seerr request that also covers
+    files are deleted.** A film can be requested again afterwards. A season with some episodes
+    already in Jellyfin stays "partly available" in Seerr, which then refuses a new request for
+    it ("No seasons available to request") until its media entry is cleared in Seerr (open
+    question 15). A Seerr request that also covers
     other seasons that are not finished is kept; only the season is unmonitored, and the result
     says so. A card without a Seerr request offers **Stop searching** (unmonitor only).
 - **Waiting for release tab:** approved titles that are **not released yet**, plus titles
@@ -521,6 +524,9 @@ Each has a fallback, so v1 does not block on it. All must be checked early in pl
 13. **"Released" for shows and edge cases** (digital vs physical release, Radarr minimum
     availability set to "announced"). Default as described in Behaviour.
 14. **Final project name.**
+15. **"Remove request" on a partly downloaded season:** Seerr keeps the season "partly available"
+    and refuses a new request for it. Should the plugin also clear the title's media entry in
+    Seerr (which resets Seerr's status for every season of that show), or leave it as is?
 
 ## Acceptance criteria
 
