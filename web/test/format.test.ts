@@ -45,6 +45,8 @@ describe('format', () => {
     expect(waiting.map(a => a.label)).toEqual(['Search now', 'Put on hold']);
     expect(actionsFor(card({ Step: 'WaitingForRelease', Tab: 'Waiting', OnHold: true, Downloads: [] })).map(a => a.label)).toEqual(['Search now']);
     expect(actionsFor(card({ Step: 'Ready', Tab: 'Ready' }))).toEqual([]);
+    expect(actionsFor(card({ Step: 'WaitingForJellyfin', Tab: 'Active', Downloads: [], Attention: 'NotInJellyfin' }))).toEqual([]);
+    expect(actionsFor(card({ Step: 'Importing', Tab: 'Active', Downloads: [] })).map(a => a.action)).not.toContain('MarkWaiting');
   });
 
   it('home row puts own titles first and ready ones last', () => {

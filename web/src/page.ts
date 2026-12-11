@@ -351,7 +351,9 @@ export function actionsFor(c: Card): Act[] {
   if (['Searching', 'WaitingForRelease'].includes(c.Step) || c.Attention === 'NoReleaseFound') {
     out.push({ action: 'SearchAgain', label: c.Tab === 'Waiting' ? 'Search now' : 'Search again', ask: `Search for ${name} again?` });
   }
-  if (!hasDownload && c.Step !== 'Ready' && !c.OnHold) {
+  // Waiting and on hold only make sense for a title nothing was found for (not for imports or finished ones).
+  const noRelease = ['Searching', 'WaitingForRelease'].includes(c.Step) || c.Attention === 'NoReleaseFound';
+  if (!hasDownload && noRelease && !c.OnHold) {
     if (c.Tab !== 'Waiting') {
       for (const [days, label] of [[20, '20 days'], [30, '1 month'], [90, '3 months']] as const) {
         out.push({ action: 'MarkWaiting', days, label: `Search again in ${label}`, ask: `Move ${name} to Waiting and search again in ${label}?` });
