@@ -90,7 +90,8 @@ function patchCard(el: HTMLElement, c: Card): void {
 function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: () => void): void {
   if (s) {
     const mineCount = s.Items.filter(c => c.Mine).length;
-    if (view.mine === null) view.mine = mineCount > 0;
+    if (!s.IsAdmin) view.mine = true;
+    else if (view.mine === null) view.mine = mineCount > 0;
     const scoped = s.Items.filter(c => c.Mine === view.mine);
     const list = scoped.filter(c => c.Tab === view.tab);
     const frame = JSON.stringify([s.IsAdmin, s.Unavailable, view.tab, view.mine, mineCount, s.Items.length,
@@ -123,8 +124,10 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
         : ' Some services are not reachable right now. Cards show the last known state.'));
   }
 
+  // Normal users see only their own requests here; everyone's titles still show on posters and the home row.
   const mineCount = s.Items.filter(c => c.Mine).length;
-  if (view.mine === null) view.mine = mineCount > 0;
+  if (!s.IsAdmin) view.mine = true;
+  else if (view.mine === null) view.mine = mineCount > 0;
   const scoped = s.Items.filter(c => c.Mine === view.mine);
 
   const tabs = h('div', { class: 'jdp-tabs', attrs: { role: 'tablist', 'aria-label': 'Download status' } });
@@ -149,7 +152,7 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
     }));
   }
 
-  root.append(h('div', { class: 'jdp-toolbar' }, tabs, scope));
+  root.append(s.IsAdmin ? h('div', { class: 'jdp-toolbar' }, tabs, scope) : h('div', { class: 'jdp-toolbar' }, tabs));
 
   const list = scoped.filter(c => c.Tab === view.tab);
   if (list.length === 0) {

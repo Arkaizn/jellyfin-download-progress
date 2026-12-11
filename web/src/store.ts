@@ -67,7 +67,7 @@ function moving(cards: Card[]): boolean {
 export function publish(data: ItemsResponse): void {
   state = data;
   lastVersion = data.Version;
-  setCount(data.Items.filter(c => c.Tab === 'Active').length);
+  setCount(data.Items.filter(c => c.Tab === 'Active' && (data.IsAdmin || c.Mine)).length);
   for (const l of listeners) l(data);
 }
 

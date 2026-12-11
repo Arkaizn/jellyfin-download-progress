@@ -55,14 +55,18 @@ public class DownloadsController : ControllerBase
         return Projection.For(state, user, admin);
     }
 
-    /// <summary>Gets the active count for the sidebar entry (does not count as watching).</summary>
+    /// <summary>
+    /// Gets the active count for the sidebar entry (does not count as watching). Normal users count only their own
+    /// requests, as the Downloads page shows them only those.
+    /// </summary>
     /// <returns>Counts.</returns>
     [HttpGet("Count")]
     public ActionResult<object> GetCount()
     {
-        var (user, _) = Caller();
+        var (user, admin) = Caller();
         var items = _tracking.Current.Items.Where(i => i.Tab == Tab.Active).ToList();
-        return new { Active = items.Count, Mine = items.Count(i => i.Requesters.Any(r => r.JellyfinUserId == user)), _tracking.Current.Version };
+        var mine = items.Count(i => i.Requesters.Any(r => r.JellyfinUserId == user));
+        return new { Active = admin ? items.Count : mine, Mine = mine, _tracking.Current.Version };
     }
 
     private (Guid User, bool Admin) Caller()

@@ -56,7 +56,8 @@ async function shots(user, pass, who) {
     }
   }
   await page.waitForTimeout(400);
-  await page.click('.jdp-scope button:not(.jdp-pill-on)');
+  // only admins have the Mine / Others switch
+  if (await page.$('.jdp-scope')) await page.click('.jdp-scope button:not(.jdp-pill-on)');
   await page.click('.jdp-tabs button:has-text("Active")');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}${tag}-${who}-others-active.png`, fullPage: true });
@@ -72,7 +73,7 @@ async function shots(user, pass, who) {
   await page.goto(`${BASE}/web/${PAGE}`);
   await page.waitForTimeout(3000);
   // Jellyfin keeps earlier instances of a page hidden in the DOM: act on the visible one.
-  await page.click(`.page:not(.hide) .jdp-scope button:has-text("${who === 'admin' ? 'Others' : 'Mine'}")`);
+  if (who === 'admin') await page.click('.page:not(.hide) .jdp-scope button:has-text("Others")');
   await page.click('.page:not(.hide) .jdp-tabs button:has-text("Active")');
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${out}${tag}-${who}-phone.png`, fullPage: true });
