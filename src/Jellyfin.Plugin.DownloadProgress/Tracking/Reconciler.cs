@@ -87,6 +87,29 @@ public static class Reconciler
             }
         }
 
+        foreach (var key in s.RecentGrabs)
+        {
+            if (drafts.TryGetValue(key, out var grabbed))
+            {
+                grabbed.RecentlyGrabbed = true;
+                continue;
+            }
+
+            if (memory.ContainsKey(key))
+            {
+                continue;
+            }
+
+            if (ItemKeys.TryParseMovie(key, out var tmdb) && s.Movies.Values.Any(m => m.TmdbId == tmdb))
+            {
+                Get(key, true, tmdb, null, null).RecentlyGrabbed = true;
+            }
+            else if (ItemKeys.TryParseSeason(key, out var tvdb, out var season) && s.Series.Values.FirstOrDefault(x => x.TvdbId == tvdb) is { } show)
+            {
+                Get(key, false, show.TmdbId, tvdb, season).RecentlyGrabbed = true;
+            }
+        }
+
         // Items the plugin followed that lost their live source (request now "available", queue done):
         // they continue from memory until they are Ready and the retention is over.
         foreach (var m in memory.Values)
@@ -117,7 +140,7 @@ public static class Reconciler
             if (mem is null)
             {
                 // First sight of something already finished: old content, not a download to follow.
-                if (d.Records.Count == 0 && item.Step >= Step.WaitingForJellyfin)
+                if (d.Records.Count == 0 && !d.RecentlyGrabbed && item.Step >= Step.WaitingForJellyfin)
                 {
                     continue;
                 }
@@ -165,7 +188,7 @@ public static class Reconciler
             item.Year = movie.Year > 0 ? movie.Year : item.Year;
             item.ImdbId = movie.ImdbId;
             item.ArrId = movie.Id;
-            item.RootFolder = movie.RootFolderPath;
+            item.RootFolder = RootOf(movie.RootFolderPath, movie.Path);
             item.ArrPath = movie.Path;
             item.QualityProfileId = movie.QualityProfileId;
             item.ExpectedRelease = NextRelease(movie, s.Now) ?? item.ExpectedRelease;
@@ -248,7 +271,7 @@ public static class Reconciler
             item.Year = series.Year > 0 ? series.Year : item.Year;
             item.ImdbId = series.ImdbId;
             item.ArrId = series.Id;
-            item.RootFolder = series.RootFolderPath;
+            item.RootFolder = RootOf(series.RootFolderPath, series.Path);
             item.ArrPath = series.Path;
             item.QualityProfileId = series.QualityProfileId;
             item.IsAnime = string.Equals(series.SeriesType, "anime", StringComparison.OrdinalIgnoreCase);
@@ -641,6 +664,30 @@ public static class Reconciler
         FirstSeen = i.FirstSeen,
     };
 
+    /// <summary>
+    /// The arr app's root folder of a title. Queue entries carry the title without <c>rootFolderPath</c> (only the
+    /// movie/series endpoints fill it in), but a title's folder always sits directly in its root folder.
+    /// </summary>
+    /// <param name="rootFolderPath">Root folder as reported, if any.</param>
+    /// <param name="path">The title's folder.</param>
+    /// <returns>The root folder, or null when neither is known.</returns>
+    internal static string? RootOf(string? rootFolderPath, string? path)
+    {
+        if (!string.IsNullOrWhiteSpace(rootFolderPath))
+        {
+            return rootFolderPath;
+        }
+
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        var trimmed = path.TrimEnd('/', '\\');
+        var cut = trimmed.LastIndexOfAny(['/', '\\']);
+        return cut > 0 ? trimmed[..cut] : null;
+    }
+
     private static DateTimeOffset? NextRelease(RadarrMovie m, DateTimeOffset now) =>
         new[] { m.DigitalRelease, m.PhysicalRelease, m.InCinemas }.Where(x => x > now).Min();
 
@@ -688,6 +735,8 @@ public static class Reconciler
         public List<SeerrRequest> Requests { get; } = [];
 
         public List<ArrQueueRecord> Records { get; } = [];
+
+        public bool RecentlyGrabbed { get; set; }
 
         public bool FromMemoryOnly { get; set; }
     }

@@ -29,6 +29,9 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     private ReconcileResult? _latest;
     private bool _startupCleanupDone;
     private readonly HashSet<string> _idsChecked = new(StringComparer.Ordinal);
+
+    // Written but possibly not yet in the tracking result this pass works from: not written twice.
+    private readonly Dictionary<string, string> _written = new(StringComparer.Ordinal);
     private CancellationTokenSource? _stop;
     private Task? _worker;
 
@@ -271,12 +274,24 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
             if (await RemoveAsync(root, folder, ct).ConfigureAwait(false))
             {
                 _tracking.UpdateMemory(key, m => { m.PlaceholderPath = null; m.PlaceholderItemIds = []; }, readAgain: false);
+                _written.Remove(key);
                 _logger.LogInformation("Placeholder removed for {Key}", key);
             }
         }
 
+        foreach (var key in _written.Keys.Where(k => result.Items.Any(i => i.Key == k && i.PlaceholderPath is not null)
+                     || result.Items.All(i => i.Key != k)).ToList())
+        {
+            _written.Remove(key);
+        }
+
         foreach (var (item, libraryFolder) in plan.Create)
         {
+            if (_written.TryGetValue(item.Key, out var done) && Directory.Exists(done))
+            {
+                continue;
+            }
+
             var folder = await _writer.WriteAsync(root, libraryFolder, item, ct).ConfigureAwait(false);
             if (folder is null)
             {
@@ -286,6 +301,7 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
             await _refresh.RefreshAsync(folder, ct).ConfigureAwait(false);
             var ids = PlaceholderItemIds(folder, item.IsMovie);
             _tracking.UpdateMemory(item.Key, m => { m.PlaceholderPath = folder; m.PlaceholderItemIds = ids; }, readAgain: false);
+            _written[item.Key] = folder;
             _logger.LogInformation("Placeholder created for {Key}", item.Key);
         }
 

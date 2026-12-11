@@ -82,6 +82,31 @@ public sealed class ArrQueueRecord
     public SonarrEpisode? Episode { get; set; }
 }
 
+/// <summary>One Radarr/Sonarr history entry (only "grabbed" events are read).</summary>
+public sealed class ArrHistoryRecord
+{
+    /// <summary>Gets or sets the Radarr movie id.</summary>
+    public int? MovieId { get; set; }
+
+    /// <summary>Gets or sets the Sonarr series id.</summary>
+    public int? SeriesId { get; set; }
+
+    /// <summary>Gets or sets the event type.</summary>
+    public string? EventType { get; set; }
+
+    /// <summary>Gets or sets when it happened.</summary>
+    public DateTimeOffset Date { get; set; }
+
+    /// <summary>Gets or sets the movie (includeMovie).</summary>
+    public RadarrMovie? Movie { get; set; }
+
+    /// <summary>Gets or sets the series (includeSeries).</summary>
+    public SonarrSeries? Series { get; set; }
+
+    /// <summary>Gets or sets the episode (includeEpisode).</summary>
+    public SonarrEpisode? Episode { get; set; }
+}
+
 /// <summary>A queue status message.</summary>
 public sealed class ArrStatusMessage
 {

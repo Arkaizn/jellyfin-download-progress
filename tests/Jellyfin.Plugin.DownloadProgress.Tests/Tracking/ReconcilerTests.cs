@@ -228,6 +228,40 @@ public class ReconcilerTests
     }
 
     [Fact]
+    public void A_grab_that_finished_before_any_read_still_gets_a_card()
+    {
+        // Radarr grabbed and imported within seconds: the queue never showed it, the history did.
+        var s = Snap(T0, null, Movie(hasFile: true));
+        Assert.Empty(Run(s).Items); // without the history: old content
+
+        s.RecentGrabs = new HashSet<string> { Key };
+        var item = One(s);
+        Assert.True(item.ArrOnly);
+        Assert.True(item.Step >= Step.WaitingForJellyfin);
+        Assert.False(item.AlreadyInLibrary);
+    }
+
+    [Fact]
+    public void Queue_entries_without_a_root_folder_get_it_from_the_title_folder()
+    {
+        // Radarr's queue embeds the movie without rootFolderPath; only /api/v3/movie fills it in.
+        var fromQueue = Movie();
+        fromQueue.RootFolderPath = null;
+        fromQueue.Path = "/media/anime-movies/Tears of Steel (2012)";
+        var item = One(Snap(T0, null, fromQueue, [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading)]));
+        Assert.Equal("/media/anime-movies", item.RootFolder);
+    }
+
+    [Theory]
+    [InlineData("/media/movies", "/media/other/X (2001)", "/media/movies")]
+    [InlineData(null, "/media/movies/X (2001)/", "/media/movies")]
+    [InlineData(null, @"D:\Media\Movies\X (2001)", @"D:\Media\Movies")]
+    [InlineData(null, "X (2001)", null)]
+    [InlineData(null, null, null)]
+    public void Root_folder_of_a_title(string? reported, string? path, string? expected)
+        => Assert.Equal(expected, Reconciler.RootOf(reported, path));
+
+    [Fact]
     public void Upgrade_of_a_title_in_the_library_gets_no_placeholder_flag()
     {
         var item = One(Snap(T0, null, Movie(hasFile: true), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading)], inJellyfin: true));

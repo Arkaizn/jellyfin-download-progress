@@ -30,6 +30,10 @@ public sealed class SnapshotGatherer
     private Dictionary<int, IReadOnlyList<SonarrEpisode>> _episodes = [];
     private List<ArrQueueRecord> _radarrQueue = [];
     private List<ArrQueueRecord> _sonarrQueue = [];
+    private HashSet<string> _radarrGrabs = [];
+    private HashSet<string> _sonarrGrabs = [];
+    private DateTimeOffset? _radarrHistoryFrom;
+    private DateTimeOffset? _sonarrHistoryFrom;
     private Dictionary<string, ClientDownload> _sabJobs = new(StringComparer.Ordinal);
     private Dictionary<string, ClientDownload> _qbitJobs = new(StringComparer.Ordinal);
     private IReadOnlyDictionary<string, Guid> _inJellyfin = new Dictionary<string, Guid>();
@@ -102,6 +106,10 @@ public sealed class SnapshotGatherer
         return Compose();
     }
 
+    // From the previous read with some overlap; at start, the last hour (a grab while Jellyfin restarted).
+    private DateTimeOffset HistoryFrom(DateTimeOffset? last)
+        => (last ?? _time.GetUtcNow() - TimeSpan.FromHours(1)) - TimeSpan.FromMinutes(2);
+
     private ServiceSnapshot Compose()
     {
         lock (_lock)
@@ -121,6 +129,7 @@ public sealed class SnapshotGatherer
                 Episodes = _episodes,
                 RadarrQueue = _radarrQueue,
                 SonarrQueue = _sonarrQueue,
+                RecentGrabs = _radarrGrabs.Concat(_sonarrGrabs).ToHashSet(StringComparer.Ordinal),
                 Jobs = jobs,
                 InJellyfin = _inJellyfin,
                 Titles = new Dictionary<string, TitleInfo>(_titles, StringComparer.Ordinal),
@@ -180,6 +189,19 @@ public sealed class SnapshotGatherer
                 }
             }
 
+            // Grabs since the last read: a download that finished before it ever showed in the queue.
+            var from = HistoryFrom(_radarrHistoryFrom);
+            var readAt = _time.GetUtcNow();
+            var history = await _api.GetAsync<List<ArrHistoryRecord>>(ServiceKind.Radarr, "/api/v3/history/since", Q(
+                ("date", from.UtcDateTime.ToString("o", CultureInfo.InvariantCulture)), ("eventType", "1"), ("includeMovie", "true")), ct).ConfigureAwait(false);
+            var grabs = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var h in history.Where(h => h.EventType == "grabbed" && h.Movie is not null))
+            {
+                // the embedded movie is partial (no file state): fetch it in full like any followed title
+                grabs.Add(ItemKeys.Movie(h.Movie!.TmdbId));
+                wanted.Add(h.Movie.TmdbId);
+            }
+
             foreach (var tmdb in wanted.Where(t => movies.Values.All(m => m.TmdbId != t)))
             {
                 var found = await _api.GetAsync<List<RadarrMovie>>(ServiceKind.Radarr, "/api/v3/movie",
@@ -194,6 +216,8 @@ public sealed class SnapshotGatherer
             {
                 _radarrQueue = queue.Records;
                 _movies = movies;
+                _radarrGrabs = grabs;
+                _radarrHistoryFrom = readAt;
             }
         }).ConfigureAwait(false);
     }
@@ -218,6 +242,18 @@ public sealed class SnapshotGatherer
                 }
             }
 
+            var from = HistoryFrom(_sonarrHistoryFrom);
+            var readAt = _time.GetUtcNow();
+            var history = await _api.GetAsync<List<ArrHistoryRecord>>(ServiceKind.Sonarr, "/api/v3/history/since", Q(
+                ("date", from.UtcDateTime.ToString("o", CultureInfo.InvariantCulture)), ("eventType", "1"),
+                ("includeSeries", "true"), ("includeEpisode", "true")), ct).ConfigureAwait(false);
+            var grabs = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var h in history.Where(h => h.EventType == "grabbed" && h.Series is not null && h.Episode is not null))
+            {
+                grabs.Add(ItemKeys.Season(h.Series!.TvdbId, h.Episode!.SeasonNumber));
+                wanted.Add(h.Series.TvdbId);
+            }
+
             foreach (var tvdb in wanted.Where(t => series.Values.All(s => s.TvdbId != t)))
             {
                 var found = await _api.GetAsync<List<SonarrSeries>>(ServiceKind.Sonarr, "/api/v3/series",
@@ -240,6 +276,8 @@ public sealed class SnapshotGatherer
                 _sonarrQueue = queue.Records;
                 _series = series;
                 _episodes = episodes;
+                _sonarrGrabs = grabs;
+                _sonarrHistoryFrom = readAt;
             }
         }).ConfigureAwait(false);
     }

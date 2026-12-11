@@ -28,6 +28,12 @@ public sealed class ServiceSnapshot
     /// <summary>Gets or sets the Sonarr queue.</summary>
     public IReadOnlyList<ArrQueueRecord> SonarrQueue { get; set; } = [];
 
+    /// <summary>
+    /// Gets or sets the item keys Radarr/Sonarr grabbed recently (their history). A grab that finished before any
+    /// read saw it in the queue is still a download to follow, not old content.
+    /// </summary>
+    public IReadOnlySet<string> RecentGrabs { get; set; } = new HashSet<string>();
+
     /// <summary>Gets or sets the download client jobs by upper-case download id.</summary>
     public IReadOnlyDictionary<string, ClientDownload> Jobs { get; set; } = new Dictionary<string, ClientDownload>();
 
@@ -93,4 +99,35 @@ public static class ItemKeys
     /// <param name="episode">Episode.</param>
     /// <returns>Key.</returns>
     public static string Episode(int tvdbId, int season, int episode) => FormattableString.Invariant($"tv:{tvdbId}:s{season}e{episode}");
+
+    /// <summary>Reads a film key back.</summary>
+    /// <param name="key">Key.</param>
+    /// <param name="tmdbId">TMDB id.</param>
+    /// <returns>True for a film key.</returns>
+    public static bool TryParseMovie(string key, out int tmdbId)
+    {
+        tmdbId = 0;
+        return key is not null && key.StartsWith("movie:", StringComparison.Ordinal)
+            && int.TryParse(key.AsSpan(6), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out tmdbId);
+    }
+
+    /// <summary>Reads a season key back.</summary>
+    /// <param name="key">Key.</param>
+    /// <param name="tvdbId">TVDB id.</param>
+    /// <param name="season">Season number.</param>
+    /// <returns>True for a season key.</returns>
+    public static bool TryParseSeason(string key, out int tvdbId, out int season)
+    {
+        tvdbId = 0;
+        season = 0;
+        if (key is null || !key.StartsWith("tv:", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var parts = key[3..].Split(":s");
+        return parts.Length == 2
+            && int.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out tvdbId)
+            && int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out season);
+    }
 }

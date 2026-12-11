@@ -1,0 +1,129 @@
+[
+  {
+    "movieId": 21,
+    "sourceTitle": "Elephants.Dream.2006.1080p.WEB-DL.x264-JDPTEST",
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 3,
+        "name": "WEBDL-1080p",
+        "source": "webdl",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormats": [],
+    "customFormatScore": 0,
+    "qualityCutoffNotMet": false,
+    "date": "2026-12-11T00:51:33Z",
+    "downloadId": "966F3B8D450FD589AB757C561707918EA919589F",
+    "eventType": "grabbed",
+    "data": {
+      "indexer": "Fake Torrents",
+      "nzbInfoUrl": "http://fakes:8080/details/ed-torrent",
+      "releaseGroup": "JDPTEST",
+      "age": "0",
+      "ageHours": "3.2708418204444443",
+      "ageMinutes": "196.25050936833333",
+      "publishedDate": "2026-12-10T21:35:18Z",
+      "downloadClient": "qBittorrent",
+      "downloadClientName": "qBittorrent",
+      "size": "62914661",
+      "downloadUrl": "http://fakes:8080/get/ed-torrent.torrent",
+      "guid": "ed-torrent",
+      "tmdbId": "9761",
+      "imdbId": "0",
+      "protocol": "2",
+      "customFormatScore": "0",
+      "movieMatchType": "Id",
+      "releaseSource": "Search",
+      "indexerFlags": "0",
+      "indexerId": "2",
+      "torrentInfoHash": "966f3b8d450fd589ab757c561707918ea919589f"
+    },
+    "movie": {
+      "title": "Elephants Dream",
+      "originalTitle": "Elephants Dream",
+      "originalLanguage": {
+        "id": 1,
+        "name": "English"
+      },
+      "alternateTitles": [],
+      "secondaryYearSourceId": 0,
+      "sortTitle": "elephants dream",
+      "status": "released",
+      "overview": "Elephants Dream is the story of two strange characters exploring a capricious and seemingly infinite machine. The elder, Proog, acts as a tour-guide and protector, happily showing off the sights and dangers of the machine to his initially curious but increasingly skeptical protege Emo. As their journey unfolds we discover signs that the machine is not all Proog thinks it is, and his guiding takes on a more desperate aspect.  Elephants Dream is a story about communication and fiction, made purposefully open-ended as the world\u2019s first 3D animated \u201cOpen movie\u201d. The film itself is released under the Creative Commons license, along with the entirety of the production files used to make it (roughly 7 Gigabytes of data). The software used to make the movie is the free/open source animation suite Blender along with other open source software, thus allowing the movie to be remade, remixed and re-purposed with only a computer and the data on the DVD or download.",
+      "digitalRelease": "2006-03-24T00:00:00Z",
+      "releaseDate": "2006-03-24T00:00:00Z",
+      "images": [
+        {
+          "coverType": "poster",
+          "remoteUrl": "https://image.tmdb.org/t/p/original/9zROtU9TkpZQrOuEaMAp68FOWLK.jpg"
+        },
+        {
+          "coverType": "fanart",
+          "remoteUrl": "https://image.tmdb.org/t/p/original/9bJDwuhza19HQcYA99FeslLYmUm.jpg"
+        }
+      ],
+      "website": "http://www.elephantsdream.org/",
+      "year": 2006,
+      "youTubeTrailerId": "_0wxP7EWsOc",
+      "studio": "Blender Foundation",
+      "path": "/media/movies/Elephants Dream (2006)",
+      "qualityProfileId": 1,
+      "movieFileId": 7,
+      "monitored": true,
+      "minimumAvailability": "released",
+      "isAvailable": true,
+      "folderName": "/media/movies/Elephants Dream (2006)",
+      "runtime": 11,
+      "cleanTitle": "elephantsdream",
+      "imdbId": "tt0807840",
+      "tmdbId": 9761,
+      "titleSlug": "9761",
+      "certification": "NR",
+      "genres": [
+        "Animation",
+        "Science Fiction"
+      ],
+      "keywords": [
+        "blender",
+        "dreams",
+        "future"
+      ],
+      "tags": [],
+      "added": "2026-12-11T00:51:30Z",
+      "ratings": {
+        "imdb": {
+          "votes": 1398,
+          "value": 5.6,
+          "type": "user"
+        },
+        "tmdb": {
+          "votes": 72,
+          "value": 5.792,
+          "type": "user"
+        },
+        "trakt": {
+          "votes": 86,
+          "value": 5.98837,
+          "type": "user"
+        }
+      },
+      "popularity": 0.9603,
+      "lastSearchTime": "2026-12-11T00:51:32Z",
+      "id": 21
+    },
+    "id": 24
+  }
+]
