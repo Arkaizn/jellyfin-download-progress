@@ -15,6 +15,7 @@
         [data-jdp-config] .jdp-status.jdp-bad::before { content: "\26A0  "; }
         [data-jdp-config] .jdp-service { margin-bottom: 1.5em; }
         [data-jdp-config] code.jdp-copy { user-select: all; word-break: break-all; }
+        [data-jdp-config] .jdp-overlap[hidden] { display: none; }
         [data-jdp-config] .jdp-risk { border-left: 3px solid currentColor; padding-left: .8em; opacity: .85; }
     </style>
     <div data-role="content">
@@ -24,6 +25,8 @@
                 Keys and passwords are write-only: once saved, this page only shows whether they are set.
                 They stay on the server and are never sent to a browser.
             </p>
+
+            <div class="jdp-overlap jdp-risk" hidden></div>
 
             <div class="verticalSection">
                 <h3 class="sectionTitle">Connections</h3>
@@ -317,7 +320,27 @@
                 }, function () { alertStatus(false, 'Sending failed.'); });
             });
 
+            function fillOverlaps() {
+                ApiClient.getJSON(ApiClient.getUrl(base + 'Overlaps')).then(function (list) {
+                    var box = q('.jdp-overlap');
+                    box.replaceChildren();
+                    box.hidden = list.length === 0;
+                    if (list.length === 0) { return; }
+                    box.appendChild(el('h3', {}, 'Jellyfin Enhanced shows downloads too'));
+                    box.appendChild(el('p', {}, 'Both plugins now show download progress. To see it only once, turn these off in Jellyfin Enhanced (its Seerr requests keep working):'));
+                    var ul = el('ul');
+                    list.forEach(function (n) {
+                        var li = el('li');
+                        li.appendChild(document.createTextNode(n.Feature + ': '));
+                        li.appendChild(el('strong', {}, n.Where + ' › ' + n.Setting));
+                        ul.appendChild(li);
+                    });
+                    box.appendChild(ul);
+                }, function () { q('.jdp-overlap').hidden = true; });
+            }
+
             function load() {
+                fillOverlaps();
                 return ApiClient.getJSON(ApiClient.getUrl(base + 'Settings')).then(function (s) {
                     settings = s;
                     buildServices();

@@ -129,6 +129,16 @@ public class AdminSettingsController : ControllerBase
 
     private BadRequestObjectResult Error(string message) => BadRequest(new { errors = new List<string> { message } });
 
+    /// <summary>Jellyfin Enhanced features that overlap with this plugin and are on, with the switch to turn off.</summary>
+    /// <param name="check">Check.</param>
+    /// <returns>Notices.</returns>
+    [HttpGet("Overlaps")]
+    public ActionResult<IReadOnlyList<OverlapNotice>> Overlaps([FromServices] JellyfinEnhancedCheck check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        return Ok(check.Current());
+    }
+
     /// <summary>Gets how many requests the plugin sent to each service since it started.</summary>
     /// <returns>Counts by service name, and the start time.</returns>
     [HttpGet("Diagnostics")]

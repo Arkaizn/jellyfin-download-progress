@@ -25,6 +25,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
 
         serviceCollection.AddSingleton<IConfigProvider, PluginConfigProvider>();
         serviceCollection.AddSingleton<SecretStore>();
+        serviceCollection.AddSingleton<JellyfinEnhancedCheck>();
         serviceCollection.AddSingleton<ServiceHttp>();
         serviceCollection.AddSingleton<ConnectionTester>();
         serviceCollection.AddSingleton<Placeholders.TargetedRefresh>();
