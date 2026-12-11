@@ -63,13 +63,14 @@ public sealed class UnpackEstimator
         lock (_lock)
         {
             var known = _samples.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
-            var added = fresh.Where(x => !known.Contains(x.Id)).ToList();
-            if (added.Count == 0)
+            var kept = _samples.Concat(fresh.Where(x => !known.Contains(x.Id)))
+                .OrderByDescending(x => x.Completed).ThenBy(x => x.Id, StringComparer.Ordinal).Take(MaxSamples).ToList();
+            if (kept.Select(x => x.Id).SequenceEqual(_samples.Select(x => x.Id), StringComparer.Ordinal))
             {
-                return;
+                return; // nothing new worth keeping (older jobs than the kept ones): no write
             }
 
-            _samples = [.. _samples.Concat(added).OrderByDescending(x => x.Completed).Take(MaxSamples)];
+            _samples = kept;
             Save();
         }
     }

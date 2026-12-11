@@ -87,6 +87,27 @@ public class UnpackEstimatorTests
     }
 
     [Fact]
+    public void A_long_history_is_written_once_not_on_every_read()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"jdp-unpack-{Guid.NewGuid():N}.json");
+        try
+        {
+            var e = New(path);
+            var slots = Enumerable.Range(0, 25).Select(i => Slot(new string('x', i + 1), Gb, 60)).ToList();
+            e.Learn(slots);
+            Assert.Equal(20, e.Count);
+            var written = File.GetLastWriteTimeUtc(path);
+            File.SetLastWriteTimeUtc(path, written.AddHours(-1));
+            e.Learn(slots);
+            Assert.Equal(written.AddHours(-1), File.GetLastWriteTimeUtc(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void A_broken_history_file_starts_empty()
     {
         var path = Path.Combine(Path.GetTempPath(), $"jdp-unpack-{Guid.NewGuid():N}.json");
