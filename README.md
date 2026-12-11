@@ -12,7 +12,8 @@ request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the impor
   (other users see no names).
 - **"Ready to watch"** alerts as an in-app message, a web push and an optional Discord or other webhook.
 - **Admin actions** on the page: approve or decline, blocklist and search again, search again, pause or resume,
-  remove, and "wait for a release" for 20 days, 1 month or 2 months.
+  remove, "search again in" 20 days, 1 month or 3 months, or "put on hold". A "…" next to the tabs searches again
+  for, or approves, everything on the tab at once.
 
 API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).
 

@@ -73,8 +73,11 @@ themes. It is built to be extended to other download clients later.
 - A **"Downloads"** entry in the Jellyfin sidebar, with a count of active items (for normal users:
   their own active requests).
 - Status tabs, as in the mockup plus the maintainer's addition: **Active** (grabbed up to importing,
-  including "needs attention") · **Requested** (pending approval, or approved and searching) ·
-  **Waiting for release** · **Ready**. For admins, the Mine / Others switch applies to every tab.
+  including "needs attention") · **Requested** (pending approval, or approved and searching; shown in
+  two groups, "Needs approval" first, then "Searching") · **Waiting** (not released yet, a retry date, or
+  on hold) · **Ready**. For admins, the Mine / Others switch applies to every tab.
+- Season cards and their episode lists show when unaired episodes air ("airs 18 Dec", "next episode
+  18 Dec"), or that no air date is announced.
 - **"Released"** means Radarr considers the film available (its minimum-availability rule),
   or, for shows, that the requested episodes have aired according to Sonarr. In a partly
   aired season, aired episodes count as normal, and unaired ones count as "waiting for
@@ -101,9 +104,14 @@ themes. It is built to be extended to other download clients later.
   - Search again, without blocklisting.
   - Pause or resume the download (download client).
   - Remove the download.
-  - Mark as **"waiting for release"**, with a retry choice: try again in 20 days, 1 month or
-    2 months. The card moves to the Waiting for release tab, its placeholder is removed, and
-    the plugin asks Radarr/Sonarr to search again at that time.
+  - Mark as **"waiting"**, with a retry choice: search again in 20 days, 1 month or 3 months,
+    or **put on hold** (no automatic search). The card moves to the Waiting tab, its placeholder
+    is removed, and the plugin asks Radarr/Sonarr to search again at that time. "Search now" on a
+    waiting or held card searches and brings it back to Requested; a release that turns up anyway
+    also brings it back.
+  - The card shows its most likely action as a button; the others are under a "…" menu.
+  - **Per tab** (a "…" next to the tabs): "Search again for all" on Requested and Waiting, and
+    "Approve all" for pending requests. The server picks the cards; no other action runs in bulk.
   - Approve or decline a pending Seerr request.
   - Every action asks for confirmation and shows the result (done or failed, with reason).
 - **Waiting for release tab:** approved titles that are **not released yet**, plus titles
