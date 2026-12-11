@@ -1,0 +1,20 @@
+[
+  {
+    "guid": "dc5f335b-3705-44fb-af5a-0537c88d8b7e",
+    "name": "Download Progress",
+    "description": "Shows where every requested film or show stands, from the Seerr request through Radarr/Sonarr, SABnzbd/qBittorrent and the import, up to \"ready to watch\", inside Jellyfin. Placeholders with a progress bar on the poster, a Downloads page, an \"On its way\" home row and \"ready to watch\" alerts. API keys never leave the server.",
+    "overview": "Follow every request and download inside Jellyfin",
+    "owner": "jellyfin-download-progress",
+    "category": "General",
+    "versions": [
+      {
+        "version": "0.1.0.0",
+        "changelog": "First development version.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Arkaizn/jellyfin-download-progress/releases/download/v0.1.0.0/download-progress_0.1.0.0.zip",
+        "checksum": "7d0f1c4eed5750c4b28ed99603091716",
+        "timestamp": "2026-12-11T14:36:12Z"
+      }
+    ]
+  }
+]

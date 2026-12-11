@@ -3,6 +3,7 @@
 #   scripts/build.sh            web tests + bundle + build + tests
 #   scripts/build.sh build      web bundle + Release publish into dist/
 #   scripts/build.sh test       tests only
+#   scripts/build.sh package    build, then zip the plugin for a release and add it to manifest.json
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MODE="${1:-all}"
@@ -34,5 +35,14 @@ case "$MODE" in
     dotnet_run dotnet publish src/Jellyfin.Plugin.DownloadProgress/Jellyfin.Plugin.DownloadProgress.csproj \
       -c Release -o dist/plugin -nologo -v q
     echo "plugin in dist/plugin" ;;
+  package)
+    "$0" build
+    VERSION="$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)"
+    ZIP="dist/download-progress_$VERSION.zip"
+    # fixed file time so the same DLL always gives the same zip and checksum
+    touch -d 2000-01-01T00:00:00Z dist/plugin/Jellyfin.Plugin.DownloadProgress.dll
+    (cd dist/plugin && zip -qX "../$(basename "$ZIP")" Jellyfin.Plugin.DownloadProgress.dll)
+    python3 scripts/manifest.py "$VERSION" "$ZIP"
+    echo "release zip in $ZIP" ;;
   *) echo "unknown mode $MODE" >&2; exit 2 ;;
 esac
