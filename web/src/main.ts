@@ -1,5 +1,6 @@
 import * as bars from './bars';
 import * as homerow from './homerow';
+import * as itemmenu from './itemmenu';
 import { mount } from './page';
 import * as sidebar from './sidebar';
 import * as store from './store';
@@ -36,6 +37,7 @@ function init(): void {
   sidebar.start();
   bars.start();
   homerow.start();
+  itemmenu.start();
   store.start();
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('scroll', () => store.nudge(), { passive: true, capture: true });

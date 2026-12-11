@@ -38,6 +38,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Tracking.ViewerRegistry>();
         serviceCollection.AddSingleton<Tracking.TrackingService>();
         serviceCollection.AddSingleton<Tracking.AdminActions>();
+        serviceCollection.AddSingleton<Tracking.ItemArrLinks>();
         serviceCollection.AddSingleton<Placeholders.PlaceholderMarker>();
         serviceCollection.AddSingleton<Placeholders.PlaceholderWriter>();
         serviceCollection.AddSingleton<Placeholders.PlaceholderManager>();

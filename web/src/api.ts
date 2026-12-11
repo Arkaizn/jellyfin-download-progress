@@ -89,3 +89,13 @@ export async function getJson<T>(path: string): Promise<T> {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as T;
 }
+
+export interface ItemLinks { App: string; Page: string; Activity: string }
+
+/** Radarr/Sonarr links for a Jellyfin item (admins only): null when the title is not there; 'denied' for non-admins. */
+export async function arrLink(itemId: string): Promise<ItemLinks | null | 'denied'> {
+  const res = await fetch(url(`DownloadProgress/Admin/ArrLink/${encodeURIComponent(itemId)}`), { headers: headers(), cache: 'no-store' });
+  if (res.status === 401 || res.status === 403) return 'denied';
+  if (res.status !== 200) return null;
+  return (await res.json()) as ItemLinks;
+}

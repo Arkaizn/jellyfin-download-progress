@@ -1,4 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Jellyfin.Plugin.DownloadProgress.Clients;
+using Jellyfin.Plugin.DownloadProgress.Clients.Models;
 using Jellyfin.Plugin.DownloadProgress.Configuration;
 using Jellyfin.Plugin.DownloadProgress.Tracking;
 using Xunit;
@@ -49,5 +55,56 @@ public class ArrLinksTests
         Assert.NotNull(Projection.Card(m, Guid.Empty, isAdmin: true, Links).ArrUrl);
         Assert.Null(Projection.Card(m, Guid.Empty, isAdmin: false, Links).ArrUrl);
         Assert.Null(Projection.Card(m, Guid.Empty, isAdmin: false, Links).ArrQueueUrl);
+    }
+}
+
+public class ItemArrLinksTests
+{
+    private sealed class Api : IServiceApi
+    {
+        public List<string> Calls { get; } = [];
+
+        public bool IsConfigured(ServiceKind service) => true;
+
+        public Task<T> GetAsync<T>(ServiceKind service, string path, IEnumerable<KeyValuePair<string, string>>? query, CancellationToken cancellationToken)
+        {
+            var q = string.Join("&", (query ?? []).Select(p => p.Key + "=" + p.Value));
+            Calls.Add($"{service} {path}?{q}");
+            object result = path == "/api/v3/movie"
+                ? new List<RadarrMovie> { new() { Id = 7, TmdbId = 603, TitleSlug = "603" } }.Where(m => q == "tmdbId=603").ToList()
+                : new List<SonarrSeries> { new() { Id = 12, TvdbId = 170551, TitleSlug = "pioneer-one" } }.Where(s => q == "tvdbId=170551").ToList();
+            return Task.FromResult((T)result);
+        }
+    }
+
+    private sealed class Config(PluginConfiguration c) : IConfigProvider
+    {
+        public PluginConfiguration Current => c;
+
+        public void Save(PluginConfiguration configuration)
+        {
+        }
+    }
+
+    private static ItemArrLinks Links(Api api, string radarr = "http://radarr:7878") =>
+        new(api, new Config(new PluginConfiguration { RadarrUrl = radarr, SonarrUrl = "http://sonarr:8989", SonarrLinkUrl = "https://sonarr.example.org" }));
+
+    [Fact]
+    public async Task Film_and_series_are_found_by_their_ids_with_one_filtered_call_each()
+    {
+        var api = new Api();
+        Assert.Equal(new ItemLinks("Radarr", "http://radarr:7878/movie/603", "http://radarr:7878/activity/queue"), await Links(api).FindAsync(true, 603, default));
+        Assert.Equal(new ItemLinks("Sonarr", "https://sonarr.example.org/series/pioneer-one", "https://sonarr.example.org/activity/queue"), await Links(api).FindAsync(false, 170551, default));
+        Assert.Equal(["Radarr /api/v3/movie?tmdbId=603", "Sonarr /api/v3/series?tvdbId=170551"], api.Calls);
+    }
+
+    [Fact]
+    public async Task Nothing_for_titles_the_app_does_not_have_or_without_an_address()
+    {
+        var api = new Api();
+        Assert.Null(await Links(api).FindAsync(true, 999, default));
+        Assert.Null(await Links(api, radarr: string.Empty).FindAsync(true, 603, default));
+        Assert.Null(await Links(api).FindAsync(true, 0, default));
+        Assert.Single(api.Calls);
     }
 }

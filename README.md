@@ -81,7 +81,7 @@ Open *Dashboard › Plugins › Download Progress*.
    moves to *Not found* (default 30), and who gets the "ready to watch" alert. If your browser reaches Radarr or
    Sonarr at another address than the server does (for example `https://radarr.example.com` instead of
    `http://radarr:7878`), enter it under *address for links*: admins get "Open in Radarr/Sonarr" in each card's
-   "…" menu.
+   "…" menu and in Jellyfin's own "…" menu of every film and series that Radarr/Sonarr has.
 3. **Libraries.** Add one mapping per Radarr/Sonarr root folder: the Jellyfin library it belongs to and the
    same folder as Jellyfin sees it. The page reads the root folders and quality profiles from Radarr and
    Sonarr. A quality profile is only needed when one root folder feeds two libraries, for example anime.
