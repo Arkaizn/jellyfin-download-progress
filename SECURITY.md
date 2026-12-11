@@ -7,7 +7,7 @@ setup. This page describes what it protects, how, and what it deliberately sends
 
 Please report security issues privately through GitHub's **private vulnerability reporting** on this repository
 (*Security › Report a vulnerability*), not in a public issue. Include the plugin version, the Jellyfin version and
-the steps to reproduce. This is a hobby project without a bounty; fixes go into the next version.
+the steps to reproduce. You get a first answer within two weeks. This is a hobby project without a bounty; fixes go into the next version.
 
 ## What it protects
 
@@ -75,6 +75,8 @@ a media folder, and no media folder lies inside it.
 - Payloads are encrypted for the browser (RFC 8291). They carry only the title, the state and a link path to the
   Jellyfin item.
 - The plugin sends pushes only to the known push services of Google, Mozilla, Apple and Microsoft, over HTTPS.
+- No contact address is sent. Only Apple, which refuses pushes without one, gets the neutral placeholder
+  `mailto:webpush@example.com`.
 
 **Posters.** Placeholders get their cover from TMDB's public image server, so the Jellyfin server fetches
 those images from the internet.
