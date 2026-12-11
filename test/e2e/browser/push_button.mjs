@@ -3,8 +3,8 @@
 // checked by hand.
 import { login, env, BASE } from './lib.mjs';
 const e = env();
-const { browser, page } = await login(e.JF_USER1, e.JF_USER1_PASS);
-await page.context().grantPermissions(['notifications'], { origin: BASE });
+// granted when the context is made: headless Chromium reports "denied" for a grant given after the page loaded
+const { browser, page } = await login(e.JF_USER1, e.JF_USER1_PASS, [], { permissions: ['notifications'] });
 await page.goto(`${BASE}/web/#/userpluginsettings.html?pageUrl=/DownloadProgress/Web/Page`);
 const btn = page.locator('.page:not(.hide) .jdp-push-toggle');
 await btn.waitFor({ timeout: 30000 });

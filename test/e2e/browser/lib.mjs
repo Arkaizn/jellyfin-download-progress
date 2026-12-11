@@ -14,9 +14,10 @@ export function env() {
 }
 
 /** Signs in; `skinCss` lists stylesheets linked into every page load, the way KefinTweaks applies a skin. */
-export async function login(user, pass, skinCss = [], { width = 1400, height = 900, har = null } = {}) {
-  const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width, height }, ...(har ? { recordHar: { path: har, content: 'embed' } } : {}) });
+export async function login(user, pass, skinCss = [], { width = 1400, height = 900, har = null, permissions = [] } = {}) {
+  // the headless shell always reports notifications as denied; full Chromium (new headless) honours the grant
+  const browser = await chromium.launch(permissions.length ? { channel: 'chromium' } : {});
+  const context = await browser.newContext({ viewport: { width, height }, permissions, ...(har ? { recordHar: { path: har, content: 'embed' } } : {}) });
   const page = await context.newPage();
   if (skinCss.length) {
     await page.addInitScript(urls => {
