@@ -103,6 +103,18 @@ public class AdminSettingsController : ControllerBase
 
     private BadRequestObjectResult Error(string message) => BadRequest(new { errors = new List<string> { message } });
 
+    /// <summary>Gets how many requests the plugin sent to each service since it started.</summary>
+    /// <returns>Counts by service name, and the start time.</returns>
+    [HttpGet("Diagnostics")]
+    public ActionResult<object> Diagnostics()
+    {
+        return new
+        {
+            Since = _http.CountingSince,
+            Requests = _http.RequestCounts().ToDictionary(p => p.Key.ToString(), p => p.Value),
+        };
+    }
+
     /// <summary>Gets the settings, with secrets reduced to "set" flags.</summary>
     /// <returns>The settings.</returns>
     [HttpGet("Settings")]

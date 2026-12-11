@@ -32,6 +32,8 @@ public sealed class ServiceHttp : IDisposable
     private readonly ILogger<ServiceHttp> _logger;
     private readonly SemaphoreSlim _qbitLogin = new(1, 1);
     private string? _qbitCookie;
+    private readonly long[] _requests = new long[Enum.GetValues<ServiceKind>().Length];
+    private readonly DateTimeOffset _countingSince = DateTimeOffset.UtcNow;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ServiceHttp"/> class.
@@ -50,6 +52,14 @@ public sealed class ServiceHttp : IDisposable
 
     /// <inheritdoc />
     public void Dispose() => _qbitLogin.Dispose();
+
+    /// <summary>Gets the time the request counters started (plugin start).</summary>
+    public DateTimeOffset CountingSince => _countingSince;
+
+    /// <summary>Gets how many requests went to each service since start (for diagnostics and the idle check).</summary>
+    /// <returns>Counts by service.</returns>
+    public IReadOnlyDictionary<ServiceKind, long> RequestCounts()
+        => Enum.GetValues<ServiceKind>().ToDictionary(k => k, k => Interlocked.Read(ref _requests[(int)k]));
 
     /// <summary>Forgets the qBittorrent session (after its settings changed).</summary>
     public void ResetSessions() => _qbitCookie = null;
@@ -236,6 +246,7 @@ public sealed class ServiceHttp : IDisposable
             await AddAuthAsync(service, request, cancellationToken).ConfigureAwait(false);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(RequestTimeout);
+            Interlocked.Increment(ref _requests[(int)service]);
 
             HttpResponseMessage response;
             try
@@ -348,6 +359,7 @@ public sealed class ServiceHttp : IDisposable
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(RequestTimeout);
             HttpResponseMessage response;
+            Interlocked.Increment(ref _requests[(int)ServiceKind.QBittorrent]);
             try
             {
                 response = await _factory.CreateClient(HttpClientName).SendAsync(request, timeout.Token).ConfigureAwait(false);
