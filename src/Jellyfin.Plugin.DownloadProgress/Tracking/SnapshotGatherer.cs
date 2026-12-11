@@ -16,6 +16,12 @@ public sealed class SnapshotGatherer
     private const int MaxPages = 20;
     private const int SabHistoryLimit = 40;
 
+    /// <summary>Failed reads in a row before a service counts as not reachable (one slow answer is no outage).</summary>
+    public const int FailuresBeforeUnavailable = 3;
+
+    // While every download is still in SABnzbd's queue its history has nothing new for the cards; read it now and then.
+    private static readonly TimeSpan SabHistoryEvery = TimeSpan.FromSeconds(15);
+
     private readonly IServiceApi _api;
     private readonly IJellyfinIndex _index;
     private readonly TimeProvider _time;
@@ -25,6 +31,9 @@ public sealed class SnapshotGatherer
     private readonly Dictionary<string, TitleInfo> _titles = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unavailable = new(StringComparer.Ordinal);
     private readonly HashSet<string> _arrRead = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _failures = new(StringComparer.Ordinal);
+    private SabHistoryResponse? _sabHistory;
+    private DateTimeOffset _sabHistoryAt;
 
     private List<SeerrRequest> _requests = [];
     private Dictionary<int, RadarrMovie> _movies = [];
@@ -313,6 +322,28 @@ public sealed class SnapshotGatherer
         }).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Whether SABnzbd's history is needed now: a tracked Usenet download is not in its queue (verifying, unpacking
+    /// or done: those steps are only in the history), or the last history read is older than 15 s.
+    /// </summary>
+    /// <param name="records">Radarr/Sonarr queue records.</param>
+    /// <param name="queue">SABnzbd's queue just read.</param>
+    /// <param name="lastRead">When the history was last read.</param>
+    /// <param name="now">Now.</param>
+    /// <returns>True to read the history.</returns>
+    public static bool NeedsSabHistory(IEnumerable<ArrQueueRecord> records, SabQueueResponse queue, DateTimeOffset lastRead, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        ArgumentNullException.ThrowIfNull(queue);
+        if (now - lastRead >= SabHistoryEvery)
+        {
+            return true;
+        }
+
+        var inQueue = queue.Queue.Slots.Select(s => s.NzoId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return records.Any(r => r.Protocol == "usenet" && !string.IsNullOrEmpty(r.DownloadId) && !inQueue.Contains(r.DownloadId));
+    }
+
     private async Task ReadClientsAsync(CancellationToken ct)
     {
         List<ArrQueueRecord> records;
@@ -326,10 +357,17 @@ public sealed class SnapshotGatherer
             await Guard(ServiceNames.Sabnzbd, async () =>
             {
                 var queue = await _api.GetAsync<SabQueueResponse>(ServiceKind.Sabnzbd, "/api", Q(("mode", "queue")), ct).ConfigureAwait(false);
-                var history = await _api.GetAsync<SabHistoryResponse>(ServiceKind.Sabnzbd, "/api",
-                    Q(("mode", "history"), ("limit", SabHistoryLimit.ToString(CultureInfo.InvariantCulture))), ct).ConfigureAwait(false);
+                var history = _sabHistory;
+                if (history is null || NeedsSabHistory(records, queue, _sabHistoryAt, _time.GetUtcNow()))
+                {
+                    history = await _api.GetAsync<SabHistoryResponse>(ServiceKind.Sabnzbd, "/api",
+                        Q(("mode", "history"), ("limit", SabHistoryLimit.ToString(CultureInfo.InvariantCulture))), ct).ConfigureAwait(false);
+                    _sabHistory = history;
+                    _sabHistoryAt = _time.GetUtcNow();
+                    _unpack?.Learn(history.History.Slots);
+                }
+
                 var jobs = ClientDownloadMapper.FromSabnzbd(queue, history);
-                _unpack?.Learn(history.History.Slots);
                 lock (_lock)
                 {
                     _sabJobs = jobs;
@@ -438,6 +476,7 @@ public sealed class SnapshotGatherer
             await read().ConfigureAwait(false);
             lock (_lock)
             {
+                _failures.Remove(service);
                 if (_unavailable.Remove(service))
                 {
                     _logger.LogInformation("{Service} answers again", service);
@@ -448,9 +487,15 @@ public sealed class SnapshotGatherer
         {
             lock (_lock)
             {
-                if (_unavailable.Add(service))
+                // The last answer's data stays in use until the service has failed several reads in a row.
+                var failed = _failures[service] = _failures.GetValueOrDefault(service) + 1;
+                if (failed < FailuresBeforeUnavailable)
                 {
-                    _logger.LogWarning("{Service} unavailable: {Reason}", service, ex.Reason);
+                    _logger.LogDebug("{Service} did not answer ({Failed} in a row): {Reason}", service, failed, ex.Reason);
+                }
+                else if (_unavailable.Add(service))
+                {
+                    _logger.LogWarning("{Service} unavailable after {Failed} failed reads: {Reason}", service, failed, ex.Reason);
                 }
             }
         }

@@ -93,6 +93,13 @@ public class SnapshotGathererTests
         Assert.Single(first.RadarrQueue);
 
         api.Down.Add(ServiceKind.Radarr);
+        for (var i = 1; i < SnapshotGatherer.FailuresBeforeUnavailable; i++)
+        {
+            var slow = await g.FullAsync([], CancellationToken.None);
+            Assert.Single(slow.RadarrQueue);
+            Assert.DoesNotContain(ServiceNames.Radarr, slow.Unavailable); // a few slow answers are no outage
+        }
+
         var second = await g.FullAsync([], CancellationToken.None);
         Assert.Single(second.RadarrQueue);
         Assert.Contains(ServiceNames.Radarr, second.Unavailable);
@@ -100,6 +107,18 @@ public class SnapshotGathererTests
         api.Down.Clear();
         var third = await g.FullAsync([], CancellationToken.None);
         Assert.DoesNotContain(ServiceNames.Radarr, third.Unavailable);
+    }
+
+    [Fact]
+    public void Sabnzbd_history_is_read_only_when_a_download_left_the_queue_or_every_15_seconds()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var queue = new SabQueueResponse { Queue = new SabQueueBody { Slots = [new SabQueueSlot { NzoId = "SABnzbd_nzo_a" }] } };
+        ArrQueueRecord[] inQueue = [new() { Protocol = "usenet", DownloadId = "SABnzbd_nzo_a" }];
+        ArrQueueRecord[] unpacking = [new() { Protocol = "usenet", DownloadId = "SABnzbd_nzo_a" }, new() { Protocol = "usenet", DownloadId = "SABnzbd_nzo_b" }];
+        Assert.False(SnapshotGatherer.NeedsSabHistory(inQueue, queue, now.AddSeconds(-2), now));
+        Assert.True(SnapshotGatherer.NeedsSabHistory(inQueue, queue, now.AddSeconds(-16), now));
+        Assert.True(SnapshotGatherer.NeedsSabHistory(unpacking, queue, now.AddSeconds(-2), now));
     }
 
     [Fact]

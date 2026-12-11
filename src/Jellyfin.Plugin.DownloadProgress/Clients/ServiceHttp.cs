@@ -24,7 +24,9 @@ public sealed class ServiceHttp : IDisposable
     /// <summary>Name of the HttpClient registration (no redirects, no cookies).</summary>
     public const string HttpClientName = "DownloadProgress.Services";
 
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+    // A busy download client (SABnzbd while it unpacks) can take several seconds to answer.
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(1);
 
     private readonly IHttpClientFactory _factory;
     private readonly IConfigProvider _config;
@@ -235,6 +237,7 @@ public sealed class ServiceHttp : IDisposable
         CancellationToken cancellationToken)
     {
         var uri = BuildUri(service, path, query);
+        var retried = false; // a read that timed out or found no connection is tried once more
         for (var attempt = 0; attempt < 2; attempt++)
         {
             using var request = new HttpRequestMessage(method, uri);
@@ -257,10 +260,26 @@ public sealed class ServiceHttp : IDisposable
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
+                if (method == HttpMethod.Get && !retried)
+                {
+                    retried = true;
+                    attempt--;
+                    await Task.Delay(RetryAfter, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
                 throw Fail(service, method, path, "timed out", null);
             }
             catch (HttpRequestException ex)
             {
+                if (method == HttpMethod.Get && !retried)
+                {
+                    retried = true;
+                    attempt--;
+                    await Task.Delay(RetryAfter, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
                 // ex.Message can contain the host; only the error kind is kept.
                 throw Fail(service, method, path, "unreachable (" + ex.HttpRequestError + ")", null);
             }
