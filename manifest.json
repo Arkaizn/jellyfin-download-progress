@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.2.0.0",
+        "changelog": "Not found tab for released titles searched for 30 days without a release (keep waiting 3, 6 or 12 months, or remove the request without deleting files). Open in Radarr/Sonarr from cards and from Jellyfin's item menu, with optional link addresses. Normal users only see titles of libraries they can open. Settings in one click from the dashboard menu and the Downloads page.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Arkaizn/jellyfin-download-progress/releases/download/v0.2.0.0/download-progress_0.2.0.0.zip",
+        "checksum": "a30e76649058d4f6e7ece1c4751f5fad",
+        "timestamp": "2026-12-11T16:39:03Z"
+      },
+      {
         "version": "0.1.0.0",
         "changelog": "First development version.",
         "targetAbi": "12.4.0.0",
