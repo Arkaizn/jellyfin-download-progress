@@ -19,5 +19,12 @@ await sel.nth(3).selectOption('Anime Shows');
 const added = (await rows()).at(-1);
 await section.locator('.jdp-mapping').last().locator('button').click();
 const placeholders = await section.locator('.jdp-placeholder-libs').innerText();
-console.log(JSON.stringify({ before, added, after: (await rows()).length, placeholders }));
+// Save the unchanged rows: the stored mappings must come back exactly as they were.
+const stored = () => page.evaluate(() => ApiClient.getJSON(ApiClient.getUrl('DownloadProgress/Admin/Settings')).then(s => s.LibraryMappings));
+const storedBefore = await stored();
+await section.locator('.jdp-save-mappings').click();
+await page.waitForFunction(() => /Saved|fail|need/i.test([...document.querySelectorAll('[data-jdp-config] .jdp-mappings-status')].at(-1)?.textContent || ''), null, { timeout: 15000 });
+const status = await section.locator('.jdp-mappings-status').textContent();
+const roundTrip = JSON.stringify(await stored()) === JSON.stringify(storedBefore);
+console.log(JSON.stringify({ before, added, after: (await rows()).length, placeholders, status, roundTrip }));
 await browser.close();

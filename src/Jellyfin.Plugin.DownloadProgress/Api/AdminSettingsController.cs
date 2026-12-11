@@ -172,7 +172,7 @@ public class AdminSettingsController : ControllerBase
     public ActionResult<object> GetPlaceholderProblems([FromServices] PlaceholderManager manager)
     {
         ArgumentNullException.ThrowIfNull(manager);
-        return manager.Problems.OrderBy(p => p.Key, StringComparer.Ordinal)
+        return manager.Problems.Where(p => Directory.Exists(p.Key)).OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => new { Folder = p.Key, Files = p.Value.Select(Path.GetFileName).ToList() }).ToList();
     }
 

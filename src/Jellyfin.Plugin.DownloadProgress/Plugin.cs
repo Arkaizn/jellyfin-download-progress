@@ -38,6 +38,33 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <inheritdoc />
     public override string Description => "Follow every request and download inside Jellyfin.";
 
+    /// <summary>Gets or sets the placeholder cleanup to run on uninstall; set while the placeholder manager runs.</summary>
+    internal static Func<CancellationToken, Task>? UninstallCleanup { get; set; }
+
+    /// <summary>
+    /// Removes every placeholder and the placeholder folders from the libraries before Jellyfin deletes the
+    /// plugin (README: Uninstall). Jellyfin calls this synchronously, so it waits at most two minutes; "Remove all
+    /// placeholders" in the settings does the same by hand, for example before disabling the plugin.
+    /// </summary>
+    public override void OnUninstalling()
+    {
+        var cleanup = UninstallCleanup;
+        if (cleanup is not null)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            try
+            {
+                Task.Run(() => cleanup(timeout.Token), CancellationToken.None).Wait(TimeSpan.FromMinutes(2));
+            }
+            catch (AggregateException)
+            {
+                // the manager logged it; uninstalling goes on, and the README says how to clean up by hand
+            }
+        }
+
+        base.OnUninstalling();
+    }
+
     /// <inheritdoc />
     public IEnumerable<PluginPageInfo> GetPages()
     {

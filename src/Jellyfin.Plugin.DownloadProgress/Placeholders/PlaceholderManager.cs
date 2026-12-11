@@ -23,6 +23,7 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     private readonly TimeProvider _time;
     private readonly ILogger<PlaceholderManager> _logger;
     private readonly SemaphoreSlim _signal = new(0);
+    private readonly SemaphoreSlim _apply = new(1, 1); // the worker's apply and "remove all" never overlap
     private readonly ConcurrentDictionary<string, DateTimeOffset> _realRefreshed = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _problems = new(StringComparer.Ordinal);
     private readonly PlaceholderMarker _marker;
@@ -67,6 +68,7 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     {
         _tracking.Reconciled += OnReconciled;
         _library.ItemAdded += OnItemAdded;
+        Plugin.UninstallCleanup = ct => RemoveAllAsync(ct);
         _stop = new CancellationTokenSource();
         _worker = Task.Run(() => WorkAsync(_stop.Token), CancellationToken.None);
         return Task.CompletedTask;
@@ -77,6 +79,7 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     {
         _tracking.Reconciled -= OnReconciled;
         _library.ItemAdded -= OnItemAdded;
+        Plugin.UninstallCleanup = null;
         if (_stop is not null && _worker is not null)
         {
             await _stop.CancelAsync().ConfigureAwait(false);
@@ -95,6 +98,7 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     {
         _stop?.Dispose();
         _signal.Dispose();
+        _apply.Dispose();
     }
 
     /// <summary>Whether a folder is one of the paths of a Jellyfin library.</summary>
@@ -192,6 +196,19 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>Library paths taken out, placeholders removed, and folders left because of unknown files.</returns>
     public async Task<(int Paths, int Removed, IReadOnlyList<string> Left)> RemoveAllAsync(CancellationToken cancellationToken)
+    {
+        await _apply.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await RemoveAllCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _apply.Release();
+        }
+    }
+
+    private async Task<(int Paths, int Removed, IReadOnlyList<string> Left)> RemoveAllCoreAsync(CancellationToken cancellationToken)
     {
         var root = _config.Current.PlaceholderRoot;
         if (string.IsNullOrEmpty(root))
@@ -306,7 +323,15 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
                 var result = Volatile.Read(ref _latest);
                 if (result is not null)
                 {
-                    await ApplyAsync(result, ct).ConfigureAwait(false);
+                    await _apply.WaitAsync(ct).ConfigureAwait(false);
+                    try
+                    {
+                        await ApplyAsync(result, ct).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        _apply.Release();
+                    }
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

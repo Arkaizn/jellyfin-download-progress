@@ -129,6 +129,8 @@
                     Use the secret below as the password (Radarr/Sonarr: Connect, Webhook, user name any,
                     password = secret) or as the authorization header <code>Bearer &lt;secret&gt;</code> (Seerr: Notifications, Webhook).
                     A call never changes anything by itself: the plugin only re-checks the real state.
+                    The addresses below are how this browser reaches Jellyfin. If Seerr, Radarr or Sonarr reach it under
+                    another address (in Docker often <code>http://jellyfin:8096</code>), use that one with the same path.
                 </p>
                 <div class="jdp-webhook-urls"></div>
                 <p class="jdp-secret-line">Secret: <code class="jdp-copy jdp-inbound-secret"></code></p>
@@ -140,8 +142,8 @@
                 <p class="fieldDescription">
                     Takes the placeholder folders out of your libraries and deletes every placeholder this plugin made.
                     Your real films and shows are not touched, and a folder holding files this plugin did not write is left
-                    alone and listed. Do this before you uninstall or disable the plugin. "Add placeholder folder" in the
-                    library list turns placeholders on again.
+                    alone and listed. Uninstalling the plugin in Jellyfin does this by itself; press it before you
+                    disable the plugin. "Add placeholder folder" under Libraries turns placeholders on again.
                 </p>
                 <button is="emby-button" type="button" class="raised jdp-remove-all"><span>Remove all placeholders</span></button>
                 <div class="jdp-status jdp-remove-status" role="status"></div>
