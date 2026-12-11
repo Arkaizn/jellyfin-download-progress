@@ -11,20 +11,24 @@ request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the impor
   without a full library scan.
 - An **"On its way"** row on the home screen and progress bars on posters, for every user and every title in
   the libraries their account can open (other users see no names; titles of other libraries are left out).
-  Titles nothing searches for ("Not searching") stay off the row unless the setting *Show "Not searching"
-  titles in the "On its way" home row* is on.
+  Left to right: ready, importing (with errors), unpacking, downloading, grabbed, approved, requested, then
+  waiting for release by release date. Each of these states can be hidden from the row in the settings. Titles
+  nothing searches for ("Not searching") stay off the row unless the setting *Show "Not searching" titles in the
+  "On its way" home row* is on.
 - **"Ready to watch"** alerts as an in-app message, a web push and an optional Discord or other webhook.
 - **Admin actions** on the page: approve or decline, blocklist and search again, search again, pause or resume,
   remove, "search again in" 20 days, 1 month or 3 months, or "put on hold". On *Not found*: keep waiting 3 months,
   6 months or 1 year, or remove the request (Radarr/Sonarr stop monitoring it, the Seerr request is deleted, no
   files are deleted). On a *Not searching* card (not in Radarr/Sonarr, or not monitored there): remove the
-  request (only the Seerr request is deleted), and *Open in Jellyfin* when the title is already there. A "…"
-  next to the tabs searches again
-  for, or approves, everything on the tab at once.
+  request (only the Seerr request and Seerr's data for the title are deleted), and *Open in Jellyfin* when the
+  title is already there. A "…" next to the tabs searches again for, approves, or (on Requested) removes the
+  requests of all "Not searching" titles on the tab at once.
+- **Optional Seerr clean-up:** with *When a title is deleted in Radarr or Sonarr, delete its Seerr request too*
+  on, deleting a film or series in Radarr/Sonarr also deletes its Seerr request. Off by default.
 
 API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).
 
-> **Status:** version 0.2, tested on Jellyfin 12.4 with the Docker test stack in `test/stack`.
+> **Status:** version 0.3, tested on Jellyfin 12.4 with the Docker test stack in `test/stack`.
 
 ## Quick start
 
@@ -74,12 +78,13 @@ The [quick start](#quick-start) installs from the plugin catalog. To build and i
 ## Set up
 
 Open the settings with *Download Progress* in the admin dashboard's menu (under Plugins), or with the gear on the
-Downloads page (admins only).
+Downloads page (admins only). The page opens on an *Overview* of what is set up; the navigation on the left
+leads to each section.
 
 1. **Connections.** For each service enter the URL as the Jellyfin server reaches it (for example
    `http://radarr:7878`) and its API key, or the user name and password for qBittorrent. Press *Save*, then
    *Test connection*. Keys are write-only: once saved, the page shows only "set".
-2. **General.** Set the **placeholder folder**: an absolute path on the Jellyfin server that only this plugin
+2. **Downloads page** and **Placeholders.** Set the **placeholder folder**: an absolute path on the Jellyfin server that only this plugin
    writes to, at least two levels deep and never inside a media folder (for example `/data/placeholders`).
    Here you also set the grace period for downloads started directly in Radarr/Sonarr (default 30 s), how
    long finished items stay on the Ready tab (default 24 h), after how many days of searching a released title
@@ -87,7 +92,7 @@ Downloads page (admins only).
    Sonarr at another address than the server does (for example `https://radarr.example.com` instead of
    `http://radarr:7878`), enter it under *address for links*: admins get "Open in Radarr/Sonarr" in each card's
    "…" menu and in Jellyfin's own "…" menu of every film and series that Radarr/Sonarr has.
-3. **Libraries.** Add one mapping per Radarr/Sonarr root folder: the Jellyfin library it belongs to and the
+3. **Library mappings** (under *Placeholders*). Add one mapping per Radarr/Sonarr root folder: the Jellyfin library it belongs to and the
    same folder as Jellyfin sees it. The page reads the root folders and quality profiles from Radarr and
    Sonarr. A quality profile is only needed when one root folder feeds two libraries, for example anime.
    *Save mappings*, then press **Add placeholder folder** for each library. Jellyfin's library setup does not
@@ -96,7 +101,8 @@ Downloads page (admins only).
    still works, but some steps show up only at the next regular check. The settings page shows the URLs and the
    secret, with copy buttons:
    - **Radarr and Sonarr:** *Settings › Connect › + › Webhook*. Use the plugin's Radarr or Sonarr URL, method
-     POST, any user name, and the secret as the **password**. Turn on every trigger.
+     POST, any user name, and the secret as the **password**. Turn on every trigger (the optional Seerr clean-up
+     needs *On Movie Delete* / *On Series Delete*).
    - **Seerr:** *Settings › Notifications › Webhook*. Use the plugin's Seerr URL, and set the authorization header
      to `Bearer <secret>`. Turn on *Request Pending Approval, Request Automatically Approved, Request Approved,
      Request Declined, Request Available* and *Request Processing Failed*.
