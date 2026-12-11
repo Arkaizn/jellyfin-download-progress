@@ -39,15 +39,17 @@ public sealed class LibraryIndex : IJellyfinIndex
             var movies = _library.GetItemList(new InternalItemsQuery
             {
                 IncludeItemTypes = [BaseItemKind.Movie],
+#if !JELLYFIN_10_11 // 10.11 has no multi-value provider filter: the loop filters instead
                 HasAnyProviderIds = new Dictionary<string, string[]>
                 {
                     [MetadataProvider.Tmdb.ToString()] = movieTmdbIds.Select(i => i.ToString(CultureInfo.InvariantCulture)).ToArray(),
                 },
+#endif
                 IsVirtualItem = false,
             });
             foreach (var m in movies.Where(m => IsReal(m, root)))
             {
-                if (int.TryParse(m.GetProviderId(MetadataProvider.Tmdb), NumberStyles.None, CultureInfo.InvariantCulture, out var tmdb))
+                if (int.TryParse(m.GetProviderId(MetadataProvider.Tmdb), NumberStyles.None, CultureInfo.InvariantCulture, out var tmdb) && movieTmdbIds.Contains(tmdb))
                 {
                     result.TryAdd(ItemKeys.Movie(tmdb), m.Id);
                 }
@@ -59,14 +61,16 @@ public sealed class LibraryIndex : IJellyfinIndex
             var series = _library.GetItemList(new InternalItemsQuery
             {
                 IncludeItemTypes = [BaseItemKind.Series],
+#if !JELLYFIN_10_11 // 10.11 has no multi-value provider filter: the loop filters instead
                 HasAnyProviderIds = new Dictionary<string, string[]>
                 {
                     [MetadataProvider.Tvdb.ToString()] = seriesTvdbIds.Select(i => i.ToString(CultureInfo.InvariantCulture)).ToArray(),
                 },
+#endif
             });
             foreach (var s in series.Where(s => IsReal(s, root)))
             {
-                if (!int.TryParse(s.GetProviderId(MetadataProvider.Tvdb), NumberStyles.None, CultureInfo.InvariantCulture, out var tvdb))
+                if (!int.TryParse(s.GetProviderId(MetadataProvider.Tvdb), NumberStyles.None, CultureInfo.InvariantCulture, out var tvdb) || !seriesTvdbIds.Contains(tvdb))
                 {
                     continue;
                 }

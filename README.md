@@ -147,6 +147,10 @@ If the plugin is already gone, delete the placeholder folder and remove its path
 
 - `scripts/build.sh` runs the web tests (vitest), bundles the web client (esbuild), and builds and tests the
   plugin in the .NET 10 SDK container. `scripts/build.sh test` runs only the .NET tests.
+- **Other Jellyfin versions:** `JELLYFIN=12.0.0 scripts/build.sh build` (or `test`) compiles against that version
+  (build folders under `artifacts/`). Checked on 2026-12-11: 12.0.0 to 12.3.0 and 10.11.9 to 10.11.11 compile and
+  pass all tests; builds for 12.0.0 and 10.11.11 load and show the Downloads page on throwaway Jellyfin 12.0 and
+  10.11.11 containers. 10.11 needs .NET 9 (chosen automatically). The released zip still targets 12.4 only.
 - `test/stack` is a throwaway Docker stack with Jellyfin 12.4, Seerr, Radarr, Sonarr, SABnzbd, qBittorrent, a fake
   indexer, a fake Usenet server and free generated test films. `test/stack/up.sh` starts it;
   `scripts/deploy-test.sh` installs the plugin there.
