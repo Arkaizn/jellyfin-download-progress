@@ -11,11 +11,15 @@ request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the impor
   without a full library scan.
 - An **"On its way"** row on the home screen and progress bars on posters, for every user and every title in
   the libraries their account can open (other users see no names; titles of other libraries are left out).
+  Titles nothing searches for ("Not searching") stay off the row unless the setting *Show "Not searching"
+  titles in the "On its way" home row* is on.
 - **"Ready to watch"** alerts as an in-app message, a web push and an optional Discord or other webhook.
 - **Admin actions** on the page: approve or decline, blocklist and search again, search again, pause or resume,
   remove, "search again in" 20 days, 1 month or 3 months, or "put on hold". On *Not found*: keep waiting 3 months,
   6 months or 1 year, or remove the request (Radarr/Sonarr stop monitoring it, the Seerr request is deleted, no
-  files are deleted). A "…" next to the tabs searches again
+  files are deleted). On a *Not searching* card (not in Radarr/Sonarr, or not monitored there): remove the
+  request (only the Seerr request is deleted), and *Open in Jellyfin* when the title is already there. A "…"
+  next to the tabs searches again
   for, or approves, everything on the tab at once.
 
 API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).

@@ -42,6 +42,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets after how many days of searching without a release a title moves to the Not found tab.</summary>
     public int NotFoundAfterDays { get; set; } = 30;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the "On its way" home row also shows titles nothing searches for
+    /// (not in Radarr/Sonarr, or not monitored there). Off by default: those are not on their way.
+    /// </summary>
+    public bool ShowNotSearchedInHomeRow { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the requester gets the ready alert.</summary>
     public bool NotifyRequester { get; set; } = true;
 

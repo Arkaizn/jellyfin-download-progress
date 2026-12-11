@@ -9,6 +9,8 @@ export interface Card {
   Season?: number;
   PosterUrl?: string;
   ItemId?: string;
+  /** The film or series already in Jellyfin, for a title nothing searches for. */
+  LibraryItemId?: string | null;
   BarItemIds?: string[];
   Tab: 'Active' | 'Requested' | 'NotFound' | 'Waiting' | 'Ready';
   Step: string;
@@ -34,6 +36,6 @@ export interface Card {
   ReadyAt?: string;
   Downloads?: Download[];
 }
-export interface ItemsResponse { Version: number; IsAdmin: boolean; Unavailable: string[]; Items: Card[] }
+export interface ItemsResponse { Version: number; IsAdmin: boolean; Unavailable: string[]; RowShowsNotSearched?: boolean; Items: Card[] }
 export interface CountResponse { Active: number; Mine: number; Version: number }
 export interface ActionResult { Ok: boolean; Message: string }

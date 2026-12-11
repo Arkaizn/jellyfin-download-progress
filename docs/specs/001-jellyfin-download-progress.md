@@ -83,7 +83,7 @@ themes. It is built to be extended to other download clients later.
   their own active requests).
 - Status tabs, as in the mockup plus the maintainer's addition: **Active** (grabbed up to importing,
   including "needs attention") · **Requested** (pending approval, or approved and searching; shown in
-  two groups, "Needs approval" first, then "Searching") · **Not found** (released and searched for a
+  groups: "Needs approval", "Searching", then "Not searching", see below) · **Not found** (released and searched for a
   long time without a release, see below) · **Waiting** (not released yet, a retry date, or on hold) ·
   **Ready**. For admins, the All / Mine / Others switch applies to every tab.
 - Season cards and their episode lists show when unaired episodes air ("airs 18 Dec", "next episode
@@ -142,6 +142,17 @@ themes. It is built to be extended to other download clients later.
     question 15). A Seerr request that also covers
     other seasons that are not finished is kept; only the season is unmonitored, and the result
     says so. A card without a Seerr request offers **Stop searching** (unmonitor only).
+- **Not searching** (added 2026-12-11, version 0.2.1): an approved title that Radarr/Sonarr does not
+  have, or does not monitor, is shown in its own group at the end of Requested ("Not searching: not in
+  Radarr/Sonarr" or "not monitored"), ten minutes after the plugin first saw it. It is searched for by
+  nothing, so there is no "Search again". Instead:
+  - **Remove request** (admins, with confirmation): only the Seerr request is deleted, and the card
+    goes. Radarr/Sonarr and files stay as they are. A Seerr request that also covers other seasons
+    that are not finished is kept, and the result says so.
+  - **Open in Jellyfin** (everyone who sees the card): when the film or series is already in
+    Jellyfin (a real item, never a placeholder), a link to its page.
+  - The "On its way" home row leaves these titles out, unless the setting **Show "Not searching"
+    titles in the "On its way" home row** is on (default: off, as they are not on their way).
 - **Waiting for release tab:** approved titles that are **not released yet**, plus titles
   marked "waiting for release" by an admin. These show the expected release date (when known)
   or the next retry date.
@@ -196,7 +207,8 @@ themes. It is built to be extended to other download clients later.
 ### Home screen row
 
 - An **"On its way"** row on the Jellyfin home screen, with the user's own active titles first,
-  then the others. The posters carry progress bars and step labels. Clicking one opens the
+  then the others, without Not found titles and, by default, without "Not searching" ones (a
+  setting). The posters carry progress bars and step labels. Clicking one opens the
   Downloads page at that card; for a normal user, someone else's title opens its Jellyfin item
   instead (the placeholder or the real item), since their Downloads page lists only their own.
 

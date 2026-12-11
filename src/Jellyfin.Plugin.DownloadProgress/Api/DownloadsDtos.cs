@@ -16,6 +16,9 @@ public sealed class DownloadsResponse
     /// <summary>Gets or sets the services not answering (admins: names; users: only whether any).</summary>
     public List<string> Unavailable { get; set; } = [];
 
+    /// <summary>Gets or sets whether the "On its way" home row also shows titles nothing searches for.</summary>
+    public bool RowShowsNotSearched { get; set; }
+
     /// <summary>Gets or sets the cards, the caller's own first.</summary>
     public List<CardDto> Items { get; set; } = [];
 }
@@ -25,6 +28,9 @@ public sealed class CardDto
 {
     /// <summary>Gets or sets the key.</summary>
     public string Key { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the film or series as it is already in Jellyfin, for a title nothing searches for.</summary>
+    public Guid? LibraryItemId { get; set; }
 
     /// <summary>Gets or sets "movie" or "season".</summary>
     public string Kind { get; set; } = string.Empty;

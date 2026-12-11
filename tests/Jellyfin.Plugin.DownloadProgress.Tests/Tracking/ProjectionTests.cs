@@ -33,6 +33,21 @@ public class ProjectionTests
     }
 
     [Fact]
+    public void Only_titles_nothing_searches_for_link_to_the_film_or_series_in_jellyfin()
+    {
+        var inLibrary = Guid.Parse("5d2f0c1e-3b4a-4c5d-8e9f-0a1b2c3d4e5f");
+        var idle = Item("season:1:2", Alice);
+        idle.Attention = AttentionReason.NotInArr;
+        idle.Step = Step.Searching;
+        idle.LibraryItemId = inLibrary;
+        var busy = Item("movie:2", Alice);
+        busy.LibraryItemId = inLibrary;
+        var r = Projection.For(State(idle, busy), Bob, isAdmin: false);
+        Assert.Equal(inLibrary, r.Items.Single(c => c.Key == "season:1:2").LibraryItemId);
+        Assert.Null(r.Items.Single(c => c.Key == "movie:2").LibraryItemId);
+    }
+
+    [Fact]
     public void Admins_get_the_details()
     {
         var r = Projection.For(State(Item("movie:1", Alice)), Bob, isAdmin: true);

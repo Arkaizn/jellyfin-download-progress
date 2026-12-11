@@ -47,6 +47,9 @@ public sealed class SettingsDto
     /// <summary>Gets or sets a value indicating whether admins are notified.</summary>
     public bool NotifyAdmins { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the home row also shows titles nothing searches for.</summary>
+    public bool ShowNotSearchedInHomeRow { get; set; }
+
     /// <summary>Gets or sets a value indicating whether outbound webhooks carry the requester's name.</summary>
     public bool WebhookIncludeRequesterName { get; set; }
 
@@ -88,6 +91,7 @@ public sealed class SettingsDto
             SonarrLinkUrl = c.SonarrLinkUrl,
             NotifyRequester = c.NotifyRequester,
             NotifyAdmins = c.NotifyAdmins,
+            ShowNotSearchedInHomeRow = c.ShowNotSearchedInHomeRow,
             WebhookIncludeRequesterName = c.WebhookIncludeRequesterName,
             GenericWebhookConfirmedHost = c.GenericWebhookConfirmedHost,
             PlaceholderRoot = c.PlaceholderRoot,
@@ -149,6 +153,9 @@ public sealed class SettingsUpdateDto
     /// <summary>Gets or sets a value indicating whether admins are notified.</summary>
     public bool? NotifyAdmins { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the home row also shows titles nothing searches for.</summary>
+    public bool? ShowNotSearchedInHomeRow { get; set; }
+
     /// <summary>Gets or sets a value indicating whether outbound webhooks carry the requester's name.</summary>
     public bool? WebhookIncludeRequesterName { get; set; }
 
@@ -184,6 +191,7 @@ public sealed class SettingsUpdateDto
             SonarrLinkUrl = Url("Sonarr link", SonarrLinkUrl ?? current.SonarrLinkUrl, errors),
             NotifyRequester = NotifyRequester ?? current.NotifyRequester,
             NotifyAdmins = NotifyAdmins ?? current.NotifyAdmins,
+            ShowNotSearchedInHomeRow = ShowNotSearchedInHomeRow ?? current.ShowNotSearchedInHomeRow,
             WebhookIncludeRequesterName = WebhookIncludeRequesterName ?? current.WebhookIncludeRequesterName,
             GenericWebhookConfirmedHost = (GenericWebhookConfirmedHost ?? current.GenericWebhookConfirmedHost).Trim().ToLowerInvariant(),
             PlaceholderRoot = (PlaceholderRoot ?? current.PlaceholderRoot).Trim(),

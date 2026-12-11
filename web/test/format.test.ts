@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as f from '../src/format';
 import { actionsFor, arrLinks, externalUrl } from '../src/page';
-import { order } from '../src/homerow';
+import { order, rowCards } from '../src/homerow';
 import { card } from './fixtures';
 
 describe('format', () => {
@@ -46,8 +46,11 @@ describe('format', () => {
     expect(actionsFor(card({ Step: 'WaitingForRelease', Tab: 'Waiting', OnHold: true, Downloads: [] })).map(a => a.label)).toEqual(['Search now']);
     expect(actionsFor(card({ Step: 'Ready', Tab: 'Ready' }))).toEqual([]);
     expect(actionsFor(card({ Step: 'WaitingForJellyfin', Tab: 'Active', Downloads: [], Attention: 'NotInJellyfin' }))).toEqual([]);
-    expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }))).toEqual([]);
-    expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored' }))).toEqual([]);
+    const idle = actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }));
+    expect(idle.map(a => [a.action, a.label, a.danger])).toEqual([['RemoveRequest', 'Remove request', true]]);
+    expect(idle[0].ask).toContain('Radarr/Sonarr and files are not changed');
+    expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored' })).map(a => a.action)).toEqual(['RemoveRequest']);
+    expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored', ArrOnly: true }))).toEqual([]);
     expect(actionsFor(card({ Step: 'Importing', Tab: 'Active', Downloads: [] })).map(a => a.action)).not.toContain('MarkWaiting');
     const notFound = actionsFor(card({ Step: 'Searching', Tab: 'NotFound', Attention: 'NoReleaseFound', Downloads: [] }));
     expect(notFound.map(a => [a.action, a.days ?? null])).toEqual([['SearchAgain', null], ['MarkWaiting', 90], ['MarkWaiting', 180], ['MarkWaiting', 365], ['RemoveRequest', null]]);
@@ -63,6 +66,13 @@ describe('format', () => {
     expect(f.searchingFor(undefined, now)).toBeNull();
     expect(f.tone({ Step: 'Searching', Attention: 'NoReleaseFound' })).toBe('wait');
     expect(f.tone({ Step: 'Searching', Attention: 'NotInArr' })).toBe('problem');
+  });
+
+  it('home row leaves out "Not searching" titles unless the setting shows them', () => {
+    const items = [card({ Key: 'a' }), card({ Key: 'b', Attention: 'NotInArr' }), card({ Key: 'c', Attention: 'NotMonitored' }), card({ Key: 'd', Tab: 'NotFound' })];
+    expect(rowCards({ Items: items }).map(c => c.Key)).toEqual(['a']);
+    expect(rowCards({ Items: items, RowShowsNotSearched: false }).map(c => c.Key)).toEqual(['a']);
+    expect(rowCards({ Items: items, RowShowsNotSearched: true }).map(c => c.Key)).toEqual(['a', 'b', 'c']);
   });
 
   it('home row puts own titles first and ready ones last', () => {

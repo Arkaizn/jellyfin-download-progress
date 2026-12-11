@@ -33,7 +33,7 @@ public enum AdminAction
     /// <summary>Move to "waiting for release" and search again after N days.</summary>
     MarkWaiting,
 
-    /// <summary>A title on the Not found tab: turn monitoring off in Radarr/Sonarr and delete its Seerr request (never files).</summary>
+    /// <summary>A title on the Not found tab: turn monitoring off in Radarr/Sonarr and delete its Seerr request (never files). A title nothing searches for: delete only its Seerr request.</summary>
     RemoveRequest,
 }
 
@@ -347,6 +347,11 @@ public sealed class AdminActions
     /// </summary>
     private async Task<ActionResult> RemoveRequestAsync(TrackedItem item, CancellationToken ct)
     {
+        if (item.NotSearched && item.Step != Step.PendingApproval)
+        {
+            return await DeleteRequestsOnlyAsync(item, ct).ConfigureAwait(false);
+        }
+
         if (item.Tab != Tab.NotFound)
         {
             return new ActionResult(false, "Only titles on the Not found tab can be removed here.");
@@ -388,6 +393,26 @@ public sealed class AdminActions
         }
 
         return new ActionResult(true, text);
+    }
+
+    // Nothing searches for this title (not in Radarr/Sonarr, or not monitored there): only its Seerr request goes.
+    private async Task<ActionResult> DeleteRequestsOnlyAsync(TrackedItem item, CancellationToken ct)
+    {
+        var (delete, kept) = RequestsToDelete(item, _tracking.Current.Items);
+        if (delete.Count == 0)
+        {
+            return new ActionResult(false, kept > 0
+                ? "The Seerr request also covers other seasons that are not done, so it stays. Remove it in Seerr."
+                : "This title has no Seerr request to delete.");
+        }
+
+        foreach (var id in delete)
+        {
+            await Send(ServiceKind.Seerr, HttpMethod.Delete, $"/api/v1/request/{id.ToString(CultureInfo.InvariantCulture)}", null, null, ct).ConfigureAwait(false);
+        }
+
+        var text = delete.Count == 1 ? "Seerr request deleted; files and Radarr/Sonarr unchanged." : string.Create(CultureInfo.InvariantCulture, $"{delete.Count} Seerr requests deleted; files and Radarr/Sonarr unchanged.");
+        return new ActionResult(true, kept > 0 ? text + " One request stays: it also covers other seasons." : text);
     }
 
     // Sonarr has no call for one season: the series goes back whole, as Sonarr sent it, with only that season's flag changed.

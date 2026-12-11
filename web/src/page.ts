@@ -289,6 +289,9 @@ function card(c: Card, isAdmin: boolean, view: View, redraw: () => void): HTMLEl
   if (c.Step === 'Ready' && c.ItemId) {
     footer.append(h('a', { class: 'emby-button raised button-submit jdp-play', attrs: { href: `#/details?id=${c.ItemId}` } }, icon('play_arrow'), ' Play'));
   }
+  if (c.LibraryItemId && f.notSearched(c)) {
+    footer.append(h('a', { class: 'emby-button button-flat jdp-open-item', attrs: { href: `#/details?id=${encodeURIComponent(c.LibraryItemId)}` } }, icon('open_in_new'), ' Open in Jellyfin'));
+  }
   if (isAdmin) for (const b of adminButtons(c, view, redraw)) footer.append(b);
   if (footer.childElementCount) body.append(footer);
   const result = view.notes.get(c.Key);
@@ -358,7 +361,11 @@ export function actionsFor(c: Card): Act[] {
     ];
   }
   const out: Act[] = [];
-  if (f.notSearched(c)) return out; // the fix is in Radarr/Sonarr or Seerr: a search here would find nothing
+  if (f.notSearched(c)) {
+    // A search here would find nothing: the fix is in Radarr/Sonarr, or the request goes.
+    if (!c.ArrOnly) out.push({ action: 'RemoveRequest', label: 'Remove request', danger: true, ask: `Remove the request for ${name}? Its Seerr request is deleted, so the card goes away. Radarr/Sonarr and files are not changed.` });
+    return out;
+  }
   if (c.Tab === 'NotFound') {
     // Searched for a long time without a release: try once more, wait months, or give up on it.
     out.push({ action: 'SearchAgain', label: 'Search again', ask: `Search for ${name} again?` });

@@ -495,6 +495,7 @@ public static class Reconciler
         if (s.InJellyfin.TryGetValue(titleKey, out var real) && real != Guid.Empty)
         {
             bars.Add(real);
+            item.LibraryItemId = real;
         }
 
         item.BarItemIds = bars.Distinct().ToList();

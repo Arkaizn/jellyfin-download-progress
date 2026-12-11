@@ -53,6 +53,7 @@ public static class Projection
             Season = i.SeasonNumber,
             PosterUrl = PosterUrl(i.PosterPath),
             ItemId = i.Step == Step.Ready ? i.JellyfinItemId : null,
+            LibraryItemId = i.NotSearched ? i.LibraryItemId : null,
             BarItemIds = i.Step is Step.Ready or Step.PendingApproval || i.Tab is Tab.Waiting or Tab.NotFound ? [] : i.BarItemIds,
             Tab = i.Tab.ToString(),
             Step = i.Step.ToString(),

@@ -9,6 +9,11 @@ import type { Card } from './types';
 
 const ROW = 'jdp-home-row';
 
+/** The cards the row shows: not those given up on (Not found), and "Not searching" ones only when the setting asks. */
+export function rowCards(s: { Items: Card[]; RowShowsNotSearched?: boolean }): Card[] {
+  return s.Items.filter(c => c.Tab !== 'NotFound' && (s.RowShowsNotSearched === true || !f.notSearched(c)));
+}
+
 export function order(cards: Card[]): Card[] {
   const rank = (c: Card): number => (c.Tab === 'Ready' ? 2 : 0) + (c.Mine ? 0 : 1);
   return [...cards].sort((a, b) => rank(a) - rank(b));
@@ -54,7 +59,7 @@ function draw(): void {
   const host = homeSections();
   const s = store.current();
   let row = document.querySelector<HTMLElement>(`.${ROW}`);
-  const shown = s?.Items.filter(c => c.Tab !== 'NotFound') ?? []; // given up on for now: not "on its way"
+  const shown = s ? rowCards(s) : [];
   if (!host || !s || shown.length === 0) {
     row?.remove();
     return;

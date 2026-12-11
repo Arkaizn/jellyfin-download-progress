@@ -53,7 +53,9 @@ public class DownloadsController : ControllerBase
         var state = _tracking.Current;
         var links = admin ? ArrLinks.From(_config.Current) : null;
         var (access, signature) = admin ? (UserAccess.Nothing, string.Empty) : _access.For(user);
-        var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{(admin ? "a" + (uint)links!.GetHashCode() : "u" + signature)}\"");
+        var config = _config.Current;
+        var row = config.ShowNotSearchedInHomeRow ? "s" : "h";
+        var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{row}{(admin ? "a" + (uint)links!.GetHashCode() : "u" + signature)}\"");
         Response.Headers.CacheControl = "private, no-cache";
         Response.Headers.ETag = etag;
         if (Request.Headers.IfNoneMatch.Contains(etag))
@@ -61,8 +63,9 @@ public class DownloadsController : ControllerBase
             return StatusCode(StatusCodes.Status304NotModified);
         }
 
-        var config = _config.Current;
-        return Projection.For(state, user, admin, links, admin ? null : i => Visibility.CanSee(i, access, config));
+        var response = Projection.For(state, user, admin, links, admin ? null : i => Visibility.CanSee(i, access, config));
+        response.RowShowsNotSearched = config.ShowNotSearchedInHomeRow;
+        return response;
     }
 
     /// <summary>

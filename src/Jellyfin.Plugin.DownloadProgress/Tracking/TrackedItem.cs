@@ -117,6 +117,9 @@ public sealed class TrackedItem
     /// real title when it is already in the library (upgrades, new seasons of known shows).</summary>
     public List<Guid> BarItemIds { get; set; } = [];
 
+    /// <summary>Gets or sets the real film or series in Jellyfin (never a placeholder), when there is one.</summary>
+    public Guid? LibraryItemId { get; set; }
+
     /// <summary>Gets or sets the placeholder folder, when one exists.</summary>
     public string? PlaceholderPath { get; set; }
 
