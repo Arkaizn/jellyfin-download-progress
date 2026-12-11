@@ -7,9 +7,7 @@ setup. This page describes what it protects, how, and what it deliberately sends
 
 Please report security issues privately through GitHub's **private vulnerability reporting** on this repository
 (*Security › Report a vulnerability*), not in a public issue. Include the plugin version, the Jellyfin version and
-the steps to reproduce. Expect a first answer within two weeks. This is a hobby project without a bounty.
-
-Only the latest version gets fixes.
+the steps to reproduce. This is a hobby project without a bounty; fixes go into the next version.
 
 ## What it protects
 
@@ -35,10 +33,12 @@ or path. The plugin calls only the service URLs an admin saved, followed by fixe
 
 **Authorization is checked on the server.**
 - Every endpoint needs a signed-in Jellyfin user, and admin actions and settings use Jellyfin's
-  administrator policy.
+  administrator policy. Two exceptions carry no data: the inbound webhook endpoint, which needs the webhook
+  secret instead, and the web push service worker script (`sw.js`), which is static.
 - For other users, the server removes requester names, release names, file paths, indexer and client details
   before sending. They are not just hidden in the page.
-- `test/e2e/api_auth.py` checks each endpoint as an anonymous caller and as a normal user.
+- `test/e2e/api_auth.py` calls the user and admin endpoints as an anonymous caller and as a normal user, and
+  checks the refusals.
 
 **Inbound webhooks** from Seerr, Radarr and Sonarr need the shared secret: HTTP basic auth (Radarr/Sonarr) or a
 bearer header (Seerr), compared in constant time. Calls without it, or with a wrong one, are rejected and have no

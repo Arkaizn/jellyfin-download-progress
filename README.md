@@ -22,7 +22,7 @@ API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).
 
 - Jellyfin **12.4** (the plugin targets ABI 12.4.0.0, .NET 10).
 - These Jellyfin plugins, from IAmParadox27's plugin repository:
-  - **File Transformation** 3.0.3.0 or newer: injects the poster bars, the home row and the alert button.
+  - **File Transformation** 3.0.3.0 or newer: injects the poster bars and the home row.
   - **Plugin Pages** 3.0.3.0 or newer: adds the Downloads page to the sidebar.
 - Seerr, Radarr and Sonarr. Each one is optional, but without Seerr there are no requests, only downloads.
 - SABnzbd and/or qBittorrent for live progress. Downloads in any other client still show up through the
@@ -40,7 +40,8 @@ API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).
 2. Copy the DLL into a new folder `Download Progress_0.1.0.0` inside Jellyfin's `plugins` folder,
    for example `/config/plugins/Download Progress_0.1.0.0/` in the official Docker image.
 3. Install File Transformation and Plugin Pages from *Dashboard › Plugins › Catalog* (add IAmParadox27's
-   repository under *Repositories* first).
+   repository under *Repositories* first), or unzip their `Release-12.4.0.zip` from GitHub into a folder each
+   in `plugins`, as the test stack does.
 4. Restart Jellyfin.
 
 ## Set up
@@ -68,6 +69,8 @@ Open *Dashboard › Plugins › Download Progress*.
      to `Bearer <secret>`. Turn on *Request Pending Approval, Request Automatically Approved, Request Approved,
      Request Declined, Request Available* and *Request Processing Failed*.
 
+   The page shows the URLs as your browser reaches Jellyfin. If the apps reach it under another address, for
+   example `http://jellyfin:8096` between Docker containers, use that address with the same path.
    A webhook call only makes the plugin re-read the real state from the APIs; its content never changes
    anything. *Generate a new secret* replaces the secret; then update all three apps.
 5. **Alerts to a chat or phone** (optional).
@@ -98,15 +101,17 @@ requests included, keep working.
 
 ## Uninstall
 
-Placeholders are ordinary folders in your libraries, so remove them before uninstalling:
+Placeholders are ordinary folders in your libraries. **Uninstalling the plugin in *Dashboard › Plugins* removes
+them by itself**: it deletes every placeholder the plugin made and takes the placeholder folders out of every
+library, before Jellyfin restarts. Your real films and shows are never touched. A folder that holds a file the
+plugin did not write stays (with the plugin's marker file), and the Jellyfin log names it.
 
-1. *Dashboard › Plugins › Download Progress › Before uninstalling › **Remove all placeholders***. This takes
-   the placeholder folders out of every library and deletes every placeholder the plugin made. Your real films
-   and shows are never touched. A folder that holds a file the plugin did not write stays, and the page names it.
-2. Uninstall the plugin in *Dashboard › Plugins* and restart Jellyfin.
-3. Optional: delete the placeholder folder itself, the plugin's data folder
-   (`plugins/configurations/DownloadProgress`, which holds the saved keys) and the webhooks in Seerr, Radarr and
-   Sonarr.
+- **Disabling** the plugin does not do this. Before you disable it, press *Dashboard › Plugins › Download
+  Progress › Before uninstalling › **Remove all placeholders***, which does the same and lists any folder left
+  behind.
+- Optional, after uninstalling: delete the placeholder folder itself, the plugin's data folder
+  (`plugins/configurations/DownloadProgress`, which holds the saved keys) and the webhooks in Seerr, Radarr and
+  Sonarr.
 
 If the plugin is already gone, delete the placeholder folder and remove its paths from each library in
 *Dashboard › Libraries*.
