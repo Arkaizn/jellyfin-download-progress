@@ -276,6 +276,8 @@ function card(c: Card, isAdmin: boolean, view: View, redraw: () => void): HTMLEl
   body.append(line);
 
   if (problem && isAdmin && c.AttentionDetail) body.append(h('p', { class: 'jdp-detail', text: c.AttentionDetail }));
+  const scan = isAdmin ? f.scanLine(c.Scan) : null;
+  if (scan) body.append(h('p', { class: 'jdp-detail jdp-scan', text: scan }));
   if (isAdmin) {
     const who = c.Requesters?.length ? `Requested by ${c.Requesters.join(', ')}` : c.ArrOnly ? 'Added in Radarr/Sonarr, no request' : null;
     const dl = c.Downloads?.[0];
@@ -361,6 +363,9 @@ export function actionsFor(c: Card): Act[] {
     ];
   }
   const out: Act[] = [];
+  // Imported but not in Jellyfin: the main button; for a season still downloading other episodes, under "…".
+  const scanNow: Act = { action: 'ScanNow', label: 'Scan now', ask: `Scan the folder of ${name} in Jellyfin now?` };
+  if (c.Step === 'WaitingForJellyfin') out.push(scanNow);
   if (f.notSearched(c)) {
     // A search here would find nothing: the fix is in Radarr/Sonarr, or the request goes.
     if (!c.ArrOnly) out.push({ action: 'RemoveRequest', label: 'Remove request', danger: true, ask: `Remove the request for ${name}? Its Seerr request is deleted, so the card goes away. Radarr/Sonarr and files are not changed.` });
@@ -399,6 +404,7 @@ export function actionsFor(c: Card): Act[] {
     }
     out.push({ action: 'MarkWaiting', days: 0, label: 'Put on hold', ask: `Put ${name} on hold? It moves to Waiting and is not searched again until you choose "Search now". If a release turns up anyway, it comes back by itself.` });
   }
+  if (c.Scan && c.Step !== 'WaitingForJellyfin') out.push(scanNow);
   return out;
 }
 

@@ -1,6 +1,8 @@
 export interface Summary { Done: number; Total: number; States: { State: string; Count: number }[] }
 export interface Episode { Number: number; Title?: string; State: string; Progress: number; AirDate?: string | null }
 export interface Download { Release?: string; Indexer?: string; Client?: string; Protocol?: string }
+/** Admins: where scanning an imported title's folder in Jellyfin stands. */
+export interface Scan { Attempts: number; LastAt?: string | null; NextAt?: string | null; Folder?: string | null; Problem?: string | null; Running: boolean }
 export interface Card {
   Key: string;
   Kind: 'movie' | 'season';
@@ -11,6 +13,7 @@ export interface Card {
   ItemId?: string;
   /** The film or series already in Jellyfin, for a title nothing searches for. */
   LibraryItemId?: string | null;
+  Scan?: Scan | null;
   BarItemIds?: string[];
   Tab: 'Active' | 'Requested' | 'NotFound' | 'Waiting' | 'Ready';
   Step: string;

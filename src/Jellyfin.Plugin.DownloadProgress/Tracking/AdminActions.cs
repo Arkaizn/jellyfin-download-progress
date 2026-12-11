@@ -35,6 +35,9 @@ public enum AdminAction
 
     /// <summary>A title on the Not found tab: turn monitoring off in Radarr/Sonarr and delete its Seerr request (never files). A title nothing searches for: delete only its Seerr request.</summary>
     RemoveRequest,
+
+    /// <summary>A title imported but not in Jellyfin yet: scan its folder in Jellyfin now.</summary>
+    ScanNow,
 }
 
 /// <summary>Result shown on the card.</summary>
@@ -60,6 +63,7 @@ public sealed class AdminActions
     private readonly TrackingService _tracking;
     private readonly TimeProvider _time;
     private readonly ILogger<AdminActions> _logger;
+    private readonly Placeholders.ImportScans _scans;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AdminActions"/> class.
@@ -68,8 +72,10 @@ public sealed class AdminActions
     /// <param name="tracking">Tracking.</param>
     /// <param name="time">Clock.</param>
     /// <param name="logger">Logger.</param>
-    public AdminActions(ServiceHttp http, TrackingService tracking, TimeProvider time, ILogger<AdminActions> logger)
+    /// <param name="scans">Scans of imported titles.</param>
+    public AdminActions(ServiceHttp http, TrackingService tracking, TimeProvider time, ILogger<AdminActions> logger, Placeholders.ImportScans scans)
     {
+        _scans = scans;
         _http = http;
         _tracking = tracking;
         _time = time;
@@ -108,6 +114,7 @@ public sealed class AdminActions
                 AdminAction.Resume => await PauseAsync(item, pause: false, cancellationToken).ConfigureAwait(false),
                 AdminAction.MarkWaiting => MarkWaiting(item, days),
                 AdminAction.RemoveRequest => await RemoveRequestAsync(item, cancellationToken).ConfigureAwait(false),
+                AdminAction.ScanNow => await _scans.ScanNowAsync(item.Key, cancellationToken).ConfigureAwait(false),
                 _ => new ActionResult(false, "Unknown action."),
             };
             _tracking.RequestFullRead(followUps: true);

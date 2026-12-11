@@ -32,6 +32,9 @@ public sealed class CardDto
     /// <summary>Gets or sets the film or series as it is already in Jellyfin, for a title nothing searches for.</summary>
     public Guid? LibraryItemId { get; set; }
 
+    /// <summary>Gets or sets, for admins, where bringing an imported title into Jellyfin stands (null otherwise).</summary>
+    public ScanDto? Scan { get; set; }
+
     /// <summary>Gets or sets "movie" or "season".</summary>
     public string Kind { get; set; } = string.Empty;
 
@@ -136,3 +139,12 @@ public sealed record EpisodeDto(int Number, string? Title, string State, double 
 /// <param name="Client">Client name.</param>
 /// <param name="Protocol">usenet or torrent.</param>
 public sealed record DownloadDto(string? Release, string? Indexer, string? Client, string? Protocol);
+
+/// <summary>Where scanning an imported title's folder in Jellyfin stands (admins only).</summary>
+/// <param name="Attempts">Scans so far.</param>
+/// <param name="LastAt">Last scan.</param>
+/// <param name="NextAt">Next scan.</param>
+/// <param name="Folder">The folder as Jellyfin sees it.</param>
+/// <param name="Problem">Why it cannot be scanned, or what went wrong.</param>
+/// <param name="Running">Whether a scan runs now.</param>
+public sealed record ScanDto(int Attempts, DateTimeOffset? LastAt, DateTimeOffset? NextAt, string? Folder, string? Problem, bool Running);

@@ -102,6 +102,45 @@ public class PlaceholderPlannerTests
         Assert.Equal("/data/movies/Tears of Steel (2012)", Assert.Single(plan.RefreshReal).JellyfinPath);
     }
 
+    [Fact]
+    public void Without_a_mapping_the_library_folder_with_the_same_last_folder_names_is_used()
+    {
+        // Sonarr sees the NAS as /mnt/media, Jellyfin as /media: no mapping saved
+        var item = new TrackedItem
+        {
+            Key = "tv:1:s1", IsMovie = false, Step = Step.WaitingForJellyfin, RootFolder = "/mnt/media/Movies/series",
+            ArrPath = "/mnt/media/Movies/series/The Show (2020)",
+        };
+        string[] folders = ["/media/Movies/movies", "/media/Movies/series", "/media/Movies/Anime", "/media/Music", "/media/placeholders/series"];
+        Assert.Equal("/media/Movies/series/The Show (2020)", PlaceholderPlanner.InferredPath(item, folders));
+        var plan = PlaceholderPlanner.Plan(new ReconcileResult([item], []), new PluginConfiguration { PlaceholderRoot = "/media/placeholders" }, _ => true, Now, folders);
+        var target = Assert.Single(plan.RefreshReal);
+        Assert.Equal("/media/Movies/series/The Show (2020)", target.JellyfinPath);
+        Assert.Null(target.Problem);
+    }
+
+    [Fact]
+    public void Without_a_matching_library_folder_the_card_says_why()
+    {
+        var item = new TrackedItem
+        {
+            Key = "movie:1", IsMovie = true, Step = Step.WaitingForJellyfin, RootFolder = "/mnt/media/Movies/Anime-Movies",
+            ArrPath = "/mnt/media/Movies/Anime-Movies/Film (2020)",
+        };
+        var plan = PlaceholderPlanner.Plan(new ReconcileResult([item], []), new PluginConfiguration(), _ => true, Now, ["/media/Movies/movies"]);
+        var target = Assert.Single(plan.RefreshReal);
+        Assert.Null(target.JellyfinPath);
+        Assert.Contains("/mnt/media/Movies/Anime-Movies", target.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_tie_between_two_library_folders_gives_no_guess()
+    {
+        var item = new TrackedItem { Key = "movie:1", IsMovie = true, RootFolder = "/mnt/a/films", ArrPath = "/mnt/a/films/Film" };
+        Assert.Null(PlaceholderPlanner.InferredPath(item, ["/x/films", "/y/films"]));
+        Assert.Null(PlaceholderPlanner.InferredPath(new TrackedItem { Key = "m", RootFolder = "/mnt/films", ArrPath = "/mnt/films/../etc" }, ["/media/films"]));
+    }
+
     [Theory]
     [InlineData("/media/movies/../etc")]
     [InlineData("/media/moviesX/Film")]

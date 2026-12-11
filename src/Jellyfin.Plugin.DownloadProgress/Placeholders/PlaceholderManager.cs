@@ -13,7 +13,7 @@ namespace Jellyfin.Plugin.DownloadProgress.Placeholders;
 /// </summary>
 public sealed class PlaceholderManager : IHostedService, IDisposable
 {
-    private static readonly TimeSpan RealRefreshEvery = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan ScanCheckEvery = TimeSpan.FromSeconds(30);
 
     private readonly TrackingService _tracking;
     private readonly PlaceholderWriter _writer;
@@ -24,7 +24,8 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     private readonly ILogger<PlaceholderManager> _logger;
     private readonly SemaphoreSlim _signal = new(0);
     private readonly SemaphoreSlim _apply = new(1, 1); // the worker's apply and "remove all" never overlap
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _realRefreshed = new(StringComparer.Ordinal);
+    private readonly ImportScans _scans;
+    private IReadOnlyList<ScanTarget> _scanTargets = [];
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _problems = new(StringComparer.Ordinal);
     private readonly PlaceholderMarker _marker;
     private ReconcileResult? _latest;
@@ -47,9 +48,11 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
     /// <param name="time">Clock.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="marker">Marker.</param>
+    /// <param name="scans">Scans of imported titles.</param>
     public PlaceholderManager(TrackingService tracking, PlaceholderWriter writer, TargetedRefresh refresh, ILibraryManager library,
-        IConfigProvider config, TimeProvider time, ILogger<PlaceholderManager> logger, PlaceholderMarker marker)
+        IConfigProvider config, TimeProvider time, ILogger<PlaceholderManager> logger, PlaceholderMarker marker, ImportScans scans)
     {
+        _scans = scans;
         _marker = marker;
         _tracking = tracking;
         _writer = writer;
@@ -319,7 +322,17 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
         {
             try
             {
-                await _signal.WaitAsync(ct).ConfigureAwait(false);
+                // Without news, it still wakes up now and then for scans that come due.
+                if (!await _signal.WaitAsync(ScanCheckEvery, ct).ConfigureAwait(false))
+                {
+                    if (_scanTargets.Count > 0)
+                    {
+                        await _scans.RunDueAsync(_scanTargets, ct).ConfigureAwait(false);
+                    }
+
+                    continue;
+                }
+
                 var result = Volatile.Read(ref _latest);
                 if (result is not null)
                 {
@@ -350,7 +363,8 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
         var config = _config.Current;
         var root = config.PlaceholderRoot;
         var now = _time.GetUtcNow();
-        var plan = PlaceholderPlanner.Plan(result, config, IsRegistered, now);
+        var folders = _library.GetVirtualFolders().SelectMany(v => v.Locations).ToList();
+        var plan = PlaceholderPlanner.Plan(result, config, IsRegistered, now, folders);
 
         foreach (var (key, folder) in plan.Delete)
         {
@@ -393,22 +407,8 @@ public sealed class PlaceholderManager : IHostedService, IDisposable
             _logger.LogInformation("Placeholder created for {Key}", item.Key);
         }
 
-        foreach (var (key, path) in plan.RefreshReal)
-        {
-            if (_realRefreshed.TryGetValue(key, out var last) && now - last < RealRefreshEvery)
-            {
-                continue;
-            }
-
-            _realRefreshed[key] = now;
-            await _refresh.RefreshAsync(path, ct).ConfigureAwait(false);
-            _tracking.RequestFullRead();
-        }
-
-        foreach (var key in _realRefreshed.Keys.Where(k => plan.RefreshReal.All(r => r.Key != k)).ToList())
-        {
-            _realRefreshed.TryRemove(key, out _);
-        }
+        _scanTargets = plan.RefreshReal;
+        await _scans.RunDueAsync(plan.RefreshReal, ct).ConfigureAwait(false);
 
         // Placeholders written before item ids were recorded (or before a restart wiped the library's ids) get them now.
         foreach (var item in result.Items.Where(i => i.PlaceholderPath is not null && !_idsChecked.Contains(i.Key)))

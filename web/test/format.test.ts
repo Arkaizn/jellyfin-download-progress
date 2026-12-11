@@ -45,7 +45,10 @@ describe('format', () => {
     expect(waiting.map(a => a.label)).toEqual(['Search now', 'Put on hold']);
     expect(actionsFor(card({ Step: 'WaitingForRelease', Tab: 'Waiting', OnHold: true, Downloads: [] })).map(a => a.label)).toEqual(['Search now']);
     expect(actionsFor(card({ Step: 'Ready', Tab: 'Ready' }))).toEqual([]);
-    expect(actionsFor(card({ Step: 'WaitingForJellyfin', Tab: 'Active', Downloads: [], Attention: 'NotInJellyfin' }))).toEqual([]);
+    expect(actionsFor(card({ Step: 'WaitingForJellyfin', Tab: 'Active', Downloads: [], Attention: 'NotInJellyfin' })).map(a => a.label)).toEqual(['Scan now']);
+    const season = actionsFor(card({ Step: 'Downloading', Tab: 'Active', Scan: { Attempts: 1, Running: false } }));
+    expect(season[0].action).toBe('Pause');
+    expect(season.at(-1)?.action).toBe('ScanNow');
     const idle = actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }));
     expect(idle.map(a => [a.action, a.label, a.danger])).toEqual([['RemoveRequest', 'Remove request', true]]);
     expect(idle[0].ask).toContain('Radarr/Sonarr and files are not changed');
@@ -57,6 +60,15 @@ describe('format', () => {
     expect(notFound.at(-1)?.label).toBe('Remove request');
     expect(notFound.at(-1)?.ask).toContain('No files are deleted');
     expect(actionsFor(card({ Step: 'Searching', Tab: 'NotFound', Attention: 'NoReleaseFound', ArrOnly: true, Downloads: [] })).at(-1)?.label).toBe('Stop searching');
+  });
+
+  it('says what the plugin does to bring an imported title into Jellyfin', () => {
+    expect(f.scanLine(null)).toBeNull();
+    expect(f.scanLine({ Attempts: 0, Running: true })).toBe('Scanning its folder in Jellyfin now…');
+    expect(f.scanLine({ Attempts: 0, Running: false, Problem: 'No Jellyfin library folder matches /mnt/x.' })).toBe('Cannot scan: No Jellyfin library folder matches /mnt/x.');
+    const line = f.scanLine({ Attempts: 2, Running: false, LastAt: '2026-12-11T12:00:00Z', NextAt: '2026-12-11T12:05:00Z' });
+    expect(line).toMatch(/^Jellyfin scanned its folder \(2 scans, last .+\), not there yet\. Next try .+\.$/);
+    expect(f.scanLine({ Attempts: 1, Running: false, LastAt: '2026-12-11T12:00:00Z', Problem: 'Jellyfin does not see the folder /media/x (yet).' })).toContain('failed: Jellyfin does not see the folder');
   });
 
   it('counts the days a not found title has been searched for', () => {

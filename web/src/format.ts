@@ -151,3 +151,22 @@ export function nextEpisode(eps: Episode[] | undefined, now = Date.now()): strin
   if (next) return `next episode ${date(next)}`;
   return (eps ?? []).some(e => e.State === 'waiting' && !e.AirDate) ? 'next air date not announced' : null;
 }
+
+/** The time of day, for "last scan 14:05". */
+export function clock(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Admins: what the plugin does to bring an imported title into Jellyfin. */
+export function scanLine(s: { Attempts: number; LastAt?: string | null; NextAt?: string | null; Problem?: string | null; Running: boolean } | null | undefined): string | null {
+  if (!s) return null;
+  if (s.Running) return 'Scanning its folder in Jellyfin now…';
+  const next = clock(s.NextAt);
+  const last = clock(s.LastAt);
+  if (s.Attempts === 0) return s.Problem ? `Cannot scan: ${s.Problem}` : 'Scan planned.';
+  const tries = s.Attempts === 1 ? '1 scan' : `${s.Attempts} scans`;
+  const head = s.Problem ? `Last scan ${last ?? ''} failed: ${s.Problem}` : `Jellyfin scanned its folder (${tries}, last ${last ?? '?'}), not there yet.`;
+  return next ? `${head} Next try ${next}.` : head;
+}
