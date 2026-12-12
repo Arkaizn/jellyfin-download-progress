@@ -1,6 +1,6 @@
 name: "Download Progress"
 guid: "dc5f335b-3705-44fb-af5a-0537c88d8b7e"
-version: "0.3.0.0"
+version: "0.4.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Follow every request and download inside Jellyfin"
@@ -14,8 +14,10 @@ owner: "jellyfin-download-progress"
 artifacts:
   - "Jellyfin.Plugin.DownloadProgress.dll"
 changelog: >
-  New settings page with a section navigation and an overview. "On its way" row ordered by state (ready first,
-  waiting for release last by date), with Jellyfin's arrow buttons and a setting to hide states. Imported titles
-  Jellyfin did not pick up get their folder scanned, with the state on the card and a Scan now button. "Remove all
-  requests" for "Not searching" titles, and an optional Seerr clean-up when a title is deleted in Radarr/Sonarr.
-  No cards for seasons Sonarr does not have. A download client counts as not reachable only after 3 failed reads.
+  Redesigned Downloads page: an eight-step chain per card (Requested to Ready) whose step pill slides on every change,
+  four tabs (Active with a "Not found" section, Requested, Waiting by release date, Ready), and round buttons that open
+  the title in Jellyfin, Radarr/Sonarr (and their queue) or the download client. Approve and "Add to Radarr/Sonarr"
+  let you pick the root folder and the quality profile. "Remove request" also deletes the Radarr/Sonarr entry, but
+  only when nothing is downloaded; the plugin never changes monitoring and never deletes files. Scan whole libraries
+  from the page with live progress. Multi-episode files count every episode they hold. A requester keeps their own
+  card in a library they cannot open, with a note. New settings: SABnzbd and qBittorrent addresses for links.
