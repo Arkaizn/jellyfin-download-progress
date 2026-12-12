@@ -28,6 +28,23 @@ public class WebController : ControllerBase
     [AllowAnonymous]
     public ActionResult ServiceWorker() => Asset("sw.js", "text/javascript; charset=utf-8");
 
+    /// <summary>A logo for the quick-open pills (Radarr, Sonarr, SABnzbd, qBittorrent). Public, holds no data.</summary>
+    /// <param name="name">radarr, sonarr, sabnzbd or qbittorrent.</param>
+    /// <returns>SVG.</returns>
+    [HttpGet("logo-{name}.svg")]
+    [AllowAnonymous]
+    public ActionResult Logo([FromRoute] string name)
+    {
+        if (name is not ("radarr" or "sonarr" or "sabnzbd" or "qbittorrent"))
+        {
+            return NotFound();
+        }
+
+        // an SVG opened on its own could run script: forbid everything but its own inline styles
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'";
+        return Asset($"logo-{name}.svg", "image/svg+xml");
+    }
+
     /// <summary>The Downloads page, as hosted by Plugin Pages: a mount point the script fills.</summary>
     /// <returns>HTML fragment.</returns>
     [HttpGet("Page")]

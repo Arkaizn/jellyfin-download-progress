@@ -24,6 +24,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
     private readonly SnapshotGatherer _gatherer;
     private readonly UnpackEstimator? _unpack;
     private readonly Dictionary<string, RemovedItem> _recentlyRemoved = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, BytesSeen> _progressSeen = new(StringComparer.Ordinal);
     private readonly TrackingStore _store;
     private readonly ViewerRegistry _viewers;
     private readonly IConfigProvider _config;
@@ -272,6 +273,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
             NotFoundAfter = TimeSpan.FromDays(Math.Clamp(cfg.NotFoundAfterDays, 1, 365)),
             UnpackEstimate = _unpack is null ? null : _unpack.Remaining,
             RecentlyRemoved = _recentlyRemoved,
+            ProgressSeen = _progressSeen,
         };
         ReconcileResult result;
         lock (_lock)

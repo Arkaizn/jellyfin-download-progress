@@ -1,6 +1,6 @@
 // "Not searching" titles as the admin sees them (TEST stack), run by test/e2e/not_searching.py.
 //   row-hidden / row-shown TITLE: whether the "On its way" home row shows the title.
-//   card TITLE ITEMID: the card's "Open in Jellyfin" link and "Remove request" with its confirmation (accepted).
+//   card TITLE ITEMID: the "not monitored" card: links to the item, the Sonarr button, the label, no action buttons.
 // Exits 1 on a failed check.
 import { login, env, BASE } from './lib.mjs';
 const [mode, title, itemId] = process.argv.slice(2);
@@ -27,18 +27,13 @@ if (mode === 'row-hidden' || mode === 'row-shown') {
   check(group.some(g => g.startsWith('Not searching')), `groups: ${group.join(' | ')}`);
   const card = page.locator('.page:not(.hide) .jdp-card', { hasText: title }).first();
   check(await card.waitFor({ timeout: 15000 }).then(() => true, () => false), `card for ${title}`);
-  const link = card.locator('a.jdp-open-item');
-  check(await link.count() === 1 && (await link.getAttribute('href')) === `#/details?id=${itemId}`, `Open in Jellyfin links to ${itemId}`);
-  const remove = card.locator('button.jdp-action', { hasText: 'Remove request' });
-  check(await remove.count() === 1, 'button: Remove request');
-  await remove.click();
-  const dialog = page.locator('dialog[open]');
-  check(await dialog.waitFor({ timeout: 5000 }).then(() => true, () => false), 'confirmation opens');
-  check((await dialog.innerText()).includes('Seerr request is deleted'), 'confirmation explains it');
-  await page.screenshot({ path: '/w/test/e2e/out/not-searching-confirm.png' });
-  await dialog.locator('button.button-submit').click();
-  const note = card.locator('.jdp-result');
-  check(await note.filter({ hasText: 'Done' }).waitFor({ timeout: 20000 }).then(() => true, () => false), `result: ${await note.innerText().catch(() => '?')}`);
+  check(await card.locator('a.jdp-cover-link').getAttribute('href') === `#/details?id=${itemId}`, `poster links to ${itemId}`);
+  check(await card.locator('a.jdp-card-title-link').getAttribute('href') === `#/details?id=${itemId}`, 'title links there too');
+  check(await card.locator('.jdp-quick-jf').count() === 1 && await card.locator('.jdp-quick-sonarr').count() === 1, 'Jellyfin and Sonarr buttons');
+  const pill = await card.locator('.jdp-chain-pill').evaluate(p => [p.textContent, p.classList.contains('jdp-pill-warn')]);
+  check(pill[0] === 'In Sonarr, not monitored' && pill[1], `amber label: ${pill[0]}`);
+  check(await card.locator('.jdp-card-actions button').count() === 0, 'no action buttons (monitoring is never changed here)');
+  await page.screenshot({ path: '/w/test/e2e/out/not-searching-card.png' });
 }
 check(errors.length === 0, `no page errors ${errors.join(' | ')}`);
 await browser.close();

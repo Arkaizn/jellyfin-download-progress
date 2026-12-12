@@ -51,6 +51,15 @@ def main() -> int:
     check(status(bob, "POST", "/DownloadProgress/Admin/Items/Bulk", bulk) == 403, "user bulk -> 403")
     check(status(anon, "POST", "/DownloadProgress/Admin/Items/Bulk", bulk) == 401, "anonymous bulk -> 401")
     check(status(admin, "POST", "/DownloadProgress/Admin/Items/Bulk", {"Action": "Remove", "Tab": "Active"}) == 400, "bulk remove -> 400")
+    for method, path, body in (("GET", "/DownloadProgress/Admin/Items/Targets?key=movie:1", None),
+                               ("GET", "/DownloadProgress/Admin/Libraries/Scans", None),
+                               ("POST", "/DownloadProgress/Admin/Libraries/Scan", {"Id": "x"})):
+        check(status(bob, method, path, body) == 403, f"user {path} -> 403")
+        check(status(anon, method, path, body) == 401, f"anonymous {path} -> 401")
+    check(status(admin, "POST", "/DownloadProgress/Admin/Items/Action", {"Key": "movie:1", "Action": "Approve", "ProfileId": -1}) == 400, "bad profile id -> 400")
+    logo = anon.call("GET", "/DownloadProgress/Web/logo-radarr.svg", raw=True)
+    check(logo.lstrip().startswith(b"<svg") or b"<svg" in logo[:200], "logos load without sign-in (img tags send no token)")
+    check(status(anon, "GET", "/DownloadProgress/Web/logo-secret.svg") == 404, "unknown logo name -> 404")
     r = admin.post("/DownloadProgress/Admin/Items/Action", {"Key": "movie:999999", "Action": "Remove"})
     check(r["Ok"] is False, f"unknown card -> not ok ({r['Message']})")
 

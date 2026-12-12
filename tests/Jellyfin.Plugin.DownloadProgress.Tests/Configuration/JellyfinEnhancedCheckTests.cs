@@ -46,4 +46,12 @@ public class JellyfinEnhancedCheckTests
         Assert.Empty(JellyfinEnhancedCheck.Evaluate(true, "<PluginConfiguration><ArrSearchEnabled>true"));
         Assert.Empty(JellyfinEnhancedCheck.Evaluate(true, "<!DOCTYPE x [<!ENTITY e SYSTEM \"file:///etc/passwd\">]><PluginConfiguration><ArrSearchEnabled>&e;</ArrSearchEnabled></PluginConfiguration>"));
     }
+
+    [Theory]
+    [InlineData(true, "<PluginConfiguration><CalendarPageEnabled>true</CalendarPageEnabled></PluginConfiguration>", true)]
+    [InlineData(true, "<PluginConfiguration><CalendarPageEnabled>false</CalendarPageEnabled></PluginConfiguration>", false)]
+    [InlineData(true, null, false)] // JE's default: off
+    [InlineData(false, "<PluginConfiguration><CalendarPageEnabled>true</CalendarPageEnabled></PluginConfiguration>", false)]
+    public void Calendar_pill_only_with_jellyfin_enhanceds_calendar_page_on(bool installed, string? xml, bool on)
+        => Assert.Equal(on, JellyfinEnhancedCheck.CalendarOn(installed, xml));
 }

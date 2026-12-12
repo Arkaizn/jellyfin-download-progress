@@ -29,7 +29,9 @@ SABNZBD = os.environ.get("JDP_SABNZBD", "http://localhost:18085")
 QBITTORRENT = os.environ.get("JDP_QBITTORRENT", "http://localhost:18086")
 FAKES = os.environ.get("JDP_FAKES", "http://localhost:18180")
 
-AUTH_CLIENT = 'MediaBrowser Client="jdp-test", Device="script", DeviceId="jdp-test-script", Version="1.0"'
+# One device per script run: Jellyfin keeps one token per user and device, so scripts running side by side would
+# otherwise sign each other out.
+AUTH_CLIENT = f'MediaBrowser Client="jdp-test", Device="script", DeviceId="jdp-test-script-{os.getpid()}", Version="1.0"'
 
 
 def load_env() -> dict[str, str]:

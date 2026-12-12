@@ -1,25 +1,10 @@
 // Headless screenshots for the look checkpoint: Downloads page tabs, poster bars, home row, sidebar.
-import { login, env, BASE } from './lib.mjs';
+import { login, env, BASE, SKINS } from './lib.mjs';
 import { mkdirSync } from 'node:fs';
 
 const out = new URL('../out/look/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 const tag = process.argv[2] ?? 'default';
-// The CSS KefinTweaks' Skin Manager links for each skin on a 12.x server (scripts/skinConfig.js).
-const KT = 'https://cdn.jsdelivr.net/gh/ranaldsgift/KefinTweaks@latest/';
-const SKINS = {
-  default: [],
-  elegantfin: [
-    'https://cdn.jsdelivr.net/gh/lscambo13/ElegantFin@main/Theme/ElegantFin-jellyfin-theme-build-latest-minified.css',
-    `${KT}skins/elegant-kefin.css`, `${KT}skins/fin-kefin-10.11.css`,
-    'https://cdn.jsdelivr.net/gh/mihaif7/elegantfin-jf12@main/Theme/ElegantFin-jf12-modern-latest.css',
-  ],
-  'ultrachromic-light': [
-    'https://cdn.jsdelivr.net/gh/CTalvio/Ultrachromic/base.css', 'https://cdn.jsdelivr.net/gh/CTalvio/Ultrachromic/accentlist.css',
-    'https://cdn.jsdelivr.net/gh/CTalvio/Ultrachromic/fixes.css', 'https://cdn.jsdelivr.net/gh/CTalvio/Ultrachromic/jf_font.css',
-    `${KT}skins/chromic-kefin.css`, 'https://cdn.jsdelivr.net/gh/CTalvio/Ultrachromic/type/light.css',
-  ],
-};
 const skin = SKINS[tag];
 if (!skin) throw new Error(`unknown skin ${tag}`);
 const e = env();

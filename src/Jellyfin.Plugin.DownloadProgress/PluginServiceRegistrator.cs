@@ -30,6 +30,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ConnectionTester>();
         serviceCollection.AddSingleton<Placeholders.TargetedRefresh>();
         serviceCollection.AddSingleton<Placeholders.ImportScans>();
+        serviceCollection.AddSingleton<Placeholders.LibraryScans>();
         serviceCollection.AddHostedService<Tracking.ArrDeleteCleanup>();
         serviceCollection.TryAddSingleton(TimeProvider.System);
         serviceCollection.AddSingleton<IServiceApi, ServiceApi>();

@@ -33,7 +33,7 @@ public class ProjectionTests
     }
 
     [Fact]
-    public void Only_titles_nothing_searches_for_link_to_the_film_or_series_in_jellyfin()
+    public void Every_card_whose_film_or_series_is_in_jellyfin_links_to_it()
     {
         var inLibrary = Guid.Parse("5d2f0c1e-3b4a-4c5d-8e9f-0a1b2c3d4e5f");
         var idle = Item("season:1:2", Alice);
@@ -44,7 +44,16 @@ public class ProjectionTests
         busy.LibraryItemId = inLibrary;
         var r = Projection.For(State(idle, busy), Bob, isAdmin: false);
         Assert.Equal(inLibrary, r.Items.Single(c => c.Key == "season:1:2").LibraryItemId);
-        Assert.Null(r.Items.Single(c => c.Key == "movie:2").LibraryItemId);
+        Assert.Equal(inLibrary, r.Items.Single(c => c.Key == "movie:2").LibraryItemId); // also while it downloads (0.4 link rule)
+    }
+
+    [Fact]
+    public void A_grabbed_release_shows_as_downloading_to_everyone()
+    {
+        var item = Item("movie:1", Alice);
+        item.Step = Step.Grabbed;
+        Assert.Equal("Downloading", Assert.Single(Projection.For(State(item), Bob, isAdmin: true).Items).Step);
+        Assert.Equal("Downloading", Assert.Single(Projection.For(State(item), Bob, isAdmin: false).Items).Step);
     }
 
     [Fact]

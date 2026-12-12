@@ -103,7 +103,7 @@ public static class PlaceholderPlanner
     public static bool Wanted(TrackedItem item, DateTimeOffset now, TimeSpan grace)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (item.AlreadyInLibrary || item.Step is Step.PendingApproval or Step.WaitingForRelease or Step.Ready || item.Tab == Tab.NotFound)
+        if (item.AlreadyInLibrary || item.Step is Step.PendingApproval or Step.WaitingForRelease or Step.Ready || item.NotFound)
         {
             return false;
         }

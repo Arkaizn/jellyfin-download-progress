@@ -11,11 +11,13 @@ export interface Card {
   Season?: number;
   PosterUrl?: string;
   ItemId?: string;
-  /** The film or series already in Jellyfin, for a title nothing searches for. */
+  /** The caller's own request went into a library they cannot open: no Jellyfin ids, a note instead. */
+  NoAccess?: boolean;
+  /** The film or series already in Jellyfin (any card); poster, title and the Jellyfin pill link to it. */
   LibraryItemId?: string | null;
   Scan?: Scan | null;
   BarItemIds?: string[];
-  Tab: 'Active' | 'Requested' | 'NotFound' | 'Waiting' | 'Ready';
+  Tab: 'Active' | 'Requested' | 'Waiting' | 'Ready';
   Step: string;
   Attention?: string;
   AttentionDetail?: string;
@@ -25,6 +27,8 @@ export interface Card {
   EtaSeconds?: number;
   SlowUpdates: boolean;
   Stalled: boolean;
+  /** The downloaded bytes have not grown for 30 minutes. */
+  NoProgress?: boolean;
   Mine: boolean;
   ArrOnly: boolean;
   Requesters?: string[];
@@ -38,7 +42,17 @@ export interface Card {
   ArrQueueUrl?: string;
   ReadyAt?: string;
   Downloads?: Download[];
+  /** Admins: the download client's name and web address, while a download exists. */
+  ClientName?: string | null;
+  ClientUrl?: string | null;
 }
-export interface ItemsResponse { Version: number; IsAdmin: boolean; Unavailable: string[]; RowShowsNotSearched?: boolean; RowHidden?: string[]; Items: Card[] }
+export interface ItemsResponse { Version: number; IsAdmin: boolean; Unavailable: string[]; RowShowsNotSearched?: boolean; RowHidden?: string[]; CalendarUrl?: string | null; Items: Card[] }
 export interface CountResponse { Active: number; Mine: number; Version: number }
 export interface ActionResult { Ok: boolean; Message: string }
+/** A root folder Approve / "Add to" can download into. */
+export interface TargetFolder { Name: string; Path: string; Profile: string; ProfileId: number; Suggested: boolean }
+/** A quality profile of that Radarr/Sonarr server. */
+export interface TargetProfile { Id: number; Name: string }
+export interface TargetsResponse { Folders: TargetFolder[]; Profiles: TargetProfile[] }
+/** A Jellyfin library and, while it scans, how far. */
+export interface LibraryScan { Id: string; Name: string; Scanning: boolean; Percent?: number | null; Since?: string | null }

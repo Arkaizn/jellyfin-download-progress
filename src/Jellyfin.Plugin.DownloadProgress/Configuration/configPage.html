@@ -137,8 +137,8 @@
                                     <input is="emby-input" type="number" min="1" max="720" data-setting="ReadyRetentionHours" name="ReadyRetentionHours" label="Keep finished items on the Ready tab (hours)" />
                                 </div>
                                 <div class="inputContainer">
-                                    <input is="emby-input" type="number" min="1" max="365" data-setting="NotFoundAfterDays" name="NotFoundAfterDays" label="Move to Not found after (days without a release)" />
-                                    <div class="fieldDescription">A released title Radarr/Sonarr have searched for this long without finding a release moves from Requested to the Not found tab.</div>
+                                    <input is="emby-input" type="number" min="1" max="365" data-setting="NotFoundAfterDays" name="NotFoundAfterDays" label="Show as Not found after (days without a release)" />
+                                    <div class="fieldDescription">A released title Radarr/Sonarr have searched for this long without finding a release shows as "Not found", in its own section at the bottom of the Active tab.</div>
                                 </div>
                             </div>
                             <div class="jdp-block">
@@ -150,33 +150,30 @@
                                 <p class="fieldDescription">Hide these states from the row (the Downloads page still shows them). The row shows them left to right in this order.</p>
                                 <div class="jdp-states">
                                 <div class="checkboxContainer">
-                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Ready" /><span>Ready</span></label>
-                                </div>
-                                <div class="checkboxContainer">
-                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Importing" /><span>Importing, adding to Jellyfin, and errors</span></label>
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Importing" /><span>Importing, adding to Jellyfin, and problems</span></label>
                                 </div>
                                 <div class="checkboxContainer">
                                     <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Unpacking" /><span>Verifying, repairing, unpacking</span></label>
                                 </div>
                                 <div class="checkboxContainer">
-                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Downloading" /><span>Downloading</span></label>
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Downloading" /><span>Downloading and starting download</span></label>
                                 </div>
                                 <div class="checkboxContainer">
-                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Grabbed" /><span>Grabbed</span></label>
-                                </div>
-                                <div class="checkboxContainer">
-                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Approved" /><span>Approved (searching)</span></label>
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Approved" /><span>Approved (searching, and not searching when shown)</span></label>
                                 </div>
                                 <div class="checkboxContainer">
                                     <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Requested" /><span>Requested (waiting for approval)</span></label>
                                 </div>
                                 <div class="checkboxContainer">
-                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Waiting" /><span>Waiting for release</span></label>
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Ready" /><span>Ready</span></label>
+                                </div>
+                                <div class="checkboxContainer">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting-list="HiddenRowStates" value="Waiting" /><span>No release yet (waiting for release)</span></label>
                                 </div>
                                 </div>
                             </div>
                             <div class="jdp-block">
-                                <h3 data-sub="Open in Radarr/Sonarr">Open in Radarr/Sonarr</h3>
+                                <h3 data-sub="Links">Links on the cards</h3>
                                 <div class="inputContainer">
                                     <input is="emby-input" type="url" data-setting="RadarrLinkUrl" name="RadarrLinkUrl" label="Radarr address for links (optional)" />
                                     <div class="fieldDescription">Where admins' browsers reach Radarr, for example https://radarr.example.com. Empty: the Radarr URL under Connections.</div>
@@ -184,6 +181,14 @@
                                 <div class="inputContainer">
                                     <input is="emby-input" type="url" data-setting="SonarrLinkUrl" name="SonarrLinkUrl" label="Sonarr address for links (optional)" />
                                     <div class="fieldDescription">The same for Sonarr. Empty: the Sonarr URL under Connections.</div>
+                                </div>
+                                <div class="inputContainer">
+                                    <input is="emby-input" type="url" data-setting="SabnzbdLinkUrl" name="SabnzbdLinkUrl" label="SABnzbd address for links (optional)" />
+                                    <div class="fieldDescription">Where admins' browsers reach SABnzbd. Empty: the SABnzbd URL under Connections.</div>
+                                </div>
+                                <div class="inputContainer">
+                                    <input is="emby-input" type="url" data-setting="QbittorrentLinkUrl" name="QbittorrentLinkUrl" label="qBittorrent address for links (optional)" />
+                                    <div class="fieldDescription">Where admins' browsers reach qBittorrent. Empty: the qBittorrent URL under Connections.</div>
                                 </div>
                             </div>
                             <div class="jdp-block">

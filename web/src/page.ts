@@ -1,14 +1,18 @@
 import * as api from './api';
+import { confirmDialog, folderDialog, moreMenu, toast, type MenuEntry } from './dialogs';
 import { clear, h, icon } from './dom';
 import * as f from './format';
+import * as libscan from './libscan';
 import * as push from './push';
+import { fitHeads, pillsBefore, quick, slidePills } from './quick';
 import * as store from './store';
 import type { Card, ItemsResponse } from './types';
+
+export { moreMenu, confirmDialog } from './dialogs';
 
 const TABS = [
   { id: 'Active', label: 'Active' },
   { id: 'Requested', label: 'Requested' },
-  { id: 'NotFound', label: 'Not found' },
   { id: 'Waiting', label: 'Waiting' },
   { id: 'Ready', label: 'Ready' },
 ] as const;
@@ -16,7 +20,21 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id'];
 
 type Scope = 'all' | 'mine' | 'others';
-interface View { alerts?: HTMLElement; tab: TabId; mine: Scope | null; open: Set<string>; busy: Set<string>; notes: Map<string, { ok: boolean; text: string }>; focusKey: string | null }
+interface View {
+  alerts?: HTMLElement;
+  scans?: libscan.LibraryScans;
+  tab: TabId;
+  mine: Scope | null;
+  open: Set<string>;
+  /** Card key → label of the button whose action runs. */
+  busy: Map<string, string>;
+  /** Card key → error of its last action (kept until the next action), and the bulk result. */
+  notes: Map<string, { ok: boolean; text: string }>;
+  /** Card key → the tab it was on when an action on it succeeded, until the next data shows where it went. */
+  moved: Map<string, { tab: string; until: number }>;
+  focusKey: string | null;
+  calendar: string | null;
+}
 
 export const PAGE_URL = '/DownloadProgress/Web/Page';
 
@@ -26,7 +44,7 @@ export function pageHref(cardKey?: string): string {
 
 /** Mounts the page into its host element; returns an unmount function. */
 export function mount(root: HTMLElement): () => void {
-  const view: View = { tab: 'Active', mine: null, open: new Set(), busy: new Set(), notes: new Map(), focusKey: null };
+  const view: View = { tab: 'Active', mine: null, open: new Set(), busy: new Map(), notes: new Map(), moved: new Map(), focusKey: null, calendar: null };
   const params = new URLSearchParams(location.hash.split('?')[1] ?? '');
   view.focusKey = params.get('card');
   view.alerts = push.control();
@@ -35,6 +53,8 @@ export function mount(root: HTMLElement): () => void {
 
   const render = (s: ItemsResponse): void => {
     last = s;
+    view.calendar = s.CalendarUrl ?? null;
+    if (s.IsAdmin && !view.scans) view.scans = libscan.create();
     if (view.focusKey) {
       const target = s.Items.find(c => c.Key === view.focusKey);
       if (target) {
@@ -42,6 +62,7 @@ export function mount(root: HTMLElement): () => void {
         if (view.mine !== 'all') view.mine = target.Mine ? 'mine' : 'others';
       }
     }
+    tellMoves(s, view);
     draw(root, s, view, () => last && render(last));
     if (view.focusKey) {
       const el = byKey(root.querySelector('.jdp-cards'), view.focusKey);
@@ -55,11 +76,28 @@ export function mount(root: HTMLElement): () => void {
 
   const unsub = store.subscribe(render);
   const unwatch = store.watch(() => root.isConnected && !root.closest('.hide'));
+  const onResize = (): void => fitHeads(root);
+  window.addEventListener('resize', onResize);
   if (!store.current()) draw(root, null, view, () => undefined);
   return () => {
     unsub();
     unwatch();
+    view.scans?.stop();
+    window.removeEventListener('resize', onResize);
   };
+}
+
+/** "X moved to Waiting." for a card that left its tab because of an action here. */
+function tellMoves(s: ItemsResponse, view: View): void {
+  const now = Date.now();
+  for (const [key, m] of view.moved) {
+    const c = s.Items.find(x => x.Key === key);
+    if (!c || now > m.until) { view.moved.delete(key); continue; }
+    if (c.Tab !== m.tab) {
+      view.moved.delete(key);
+      toast(`${f.title(c)} moved to ${TABS.find(t => t.id === c.Tab)?.label ?? c.Tab}.`);
+    }
+  }
 }
 
 function byKey(list: Element | null, key: string): HTMLElement | null {
@@ -70,14 +108,14 @@ function byKey(list: Element | null, key: string): HTMLElement | null {
 /** What a card shows apart from its moving numbers; a change rebuilds the card. */
 function cardSig(c: Card, view: View): string {
   const { Progress: _p, LeftBytes: _l, EtaSeconds: eta, Episodes: eps, ...rest } = c;
-  return JSON.stringify([rest, eta == null, eps?.map(e => [e.Number, e.State]), view.open.has(c.Key), view.busy.has(c.Key), view.notes.get(c.Key)]);
+  return JSON.stringify([rest, eta == null, eps?.map(e => [e.Number, e.State]), view.open.has(c.Key), view.busy.get(c.Key), view.notes.get(c.Key), view.calendar]);
 }
 
 /** Updates only the moving numbers of a card that is already on screen. */
 function patchCard(el: HTMLElement, c: Card): void {
   setBar(el.querySelector('.jdp-card-body > .jdp-bar'), c.Step === 'Ready' ? 1 : c.Progress);
   const note = el.querySelector('.jdp-card-note');
-  const text = c.Tab === 'Waiting' || c.Tab === 'NotFound' ? null : f.timeNote(c);
+  const text = f.cardNote(c);
   if (note && text) note.textContent = text;
   const size = el.querySelector('.jdp-size');
   const sizeText = f.sizeLine(c);
@@ -89,30 +127,73 @@ function patchCard(el: HTMLElement, c: Card): void {
   }
 }
 
+/** The cards of a tab in their sections: [section title or null, cards]. */
+export function sections(tab: TabId, list: Card[]): [string | null, Card[]][] {
+  const out: [string | null, Card[]][] = [];
+  const add = (label: string | null, group: Card[]): void => { if (group.length) out.push([label, group]); };
+  if (tab === 'Requested') {
+    add('Needs approval', list.filter(c => c.Step === 'PendingApproval'));
+    add('Not searching', list.filter(c => c.Step !== 'PendingApproval'));
+  } else if (tab === 'Waiting') {
+    // next release first; titles without a date below (next try first, on hold last)
+    const ms = (d?: string | null): number => { const t = d ? Date.parse(d) : NaN; return Number.isNaN(t) ? Infinity : t; };
+    const dated = list.filter(c => !c.OnHold && f.date(c.ExpectedRelease)).sort((a, b) => ms(a.ExpectedRelease) - ms(b.ExpectedRelease));
+    const undated = list.filter(c => !dated.includes(c)).sort((a, b) => Number(!!a.OnHold) - Number(!!b.OnHold) || ms(a.RetryAt) - ms(b.RetryAt));
+    add('By release date', dated);
+    add('No release date yet', undated);
+  } else if (tab === 'Active') {
+    const nf = list.filter(f.notFound);
+    add(null, list.filter(c => !f.notFound(c)));
+    add(`Not found`, nf);
+  } else {
+    add(null, list);
+  }
+  return out;
+}
+
 function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: () => void): void {
   if (s) {
     const mineCount = s.Items.filter(c => c.Mine).length;
     const scoped = inScope(s, view);
     const list = scoped.filter(c => c.Tab === view.tab);
     const frame = JSON.stringify([s.IsAdmin, s.Unavailable, view.tab, view.mine, mineCount, s.Items.length, view.notes.get(BULK)?.text ?? '', bulkCounts(s.Items, view.tab),
-      TABS.map(t => scoped.filter(c => c.Tab === t.id).length), list.map(c => c.Key)]);
+      TABS.map(t => scoped.filter(c => c.Tab === t.id).length), sections(view.tab, list).map(([l, g]) => [l, g.map(c => c.Key)])]);
     if (root.dataset.frame === frame) {
       const ul = root.querySelector<HTMLElement>('.jdp-cards');
+      const swapped: HTMLElement[] = [];
+      const old: HTMLElement[] = [];
       for (const c of list) {
         const el = byKey(ul, c.Key);
         if (!el) continue;
         const sig = cardSig(c, view);
         if (el.dataset.sig === sig) patchCard(el, c);
-        else el.replaceWith(card(c, s.IsAdmin, view, redraw));
+        else old.push(el);
+      }
+      if (old.length) {
+        const before = pillsBefore(old);
+        for (const el of old) {
+          const c = list.find(x => x.Key === el.dataset.key);
+          if (!c) continue;
+          const next = card(c, s.IsAdmin, view, redraw);
+          el.replaceWith(next);
+          swapped.push(next);
+        }
+        fitHeads(root);
+        slidePills(swapped, before);
       }
       return;
     }
     root.dataset.frame = frame;
   }
 
+  const before = pillsBefore(Array.from(root.querySelectorAll<HTMLElement>('.jdp-card[data-key]')));
   clear(root);
   root.append(h('h1', { class: 'jdp-heading', text: 'Downloads' }));
   if (view.alerts) root.append(view.alerts);
+  if (view.scans && s?.IsAdmin) {
+    view.alerts?.append(view.scans.menu);
+    root.append(view.scans.chips);
+  }
   if (!s) {
     root.append(h('p', { class: 'fieldDescription', text: 'Loading…' }));
     return;
@@ -162,20 +243,13 @@ function draw(root: HTMLElement, s: ItemsResponse | null, view: View, redraw: ()
   }
 
   const ul = h('ul', { class: 'jdp-cards' });
-  if (view.tab === 'Requested') {
-    // Requests to approve first, then the ones Radarr/Sonarr is searching for, then the ones it will not search for.
-    const pending = list.filter(c => c.Step === 'PendingApproval');
-    const idle = list.filter(c => c.Step !== 'PendingApproval' && f.notSearched(c));
-    const searching = list.filter(c => c.Step !== 'PendingApproval' && !f.notSearched(c));
-    for (const [label, group] of [['Needs approval', pending], ['Searching', searching], ['Not searching', idle]] as const) {
-      if (group.length === 0) continue;
-      ul.append(h('li', { class: 'jdp-group', attrs: { role: 'presentation' } }, h('h3', { class: 'jdp-group-title', text: `${label} (${group.length})` })));
-      for (const c of group) ul.append(card(c, s.IsAdmin, view, redraw));
-    }
-  } else {
-    for (const c of list) ul.append(card(c, s.IsAdmin, view, redraw));
+  for (const [label, group] of sections(view.tab, list)) {
+    if (label) ul.append(h('li', { class: 'jdp-group', attrs: { role: 'presentation' } }, h('h3', { class: 'jdp-group-title', text: `${label} (${group.length})` })));
+    for (const c of group) ul.append(card(c, s.IsAdmin, view, redraw));
   }
   root.append(ul);
+  fitHeads(root);
+  slidePills(Array.from(ul.querySelectorAll<HTMLElement>('.jdp-card[data-key]')), before);
 }
 
 const BULK = '__bulk';
@@ -193,20 +267,20 @@ export function settingsLink(): HTMLElement {
 export function bulkCounts(items: Card[], tab: TabId): { search: number; approve: number; remove: number } {
   return {
     remove: tab === 'Requested' ? removable(items).length : 0,
-    search: tab === 'Requested' || tab === 'Waiting' || tab === 'NotFound' ? items.filter(c => c.Tab === tab && ['Searching', 'WaitingForRelease'].includes(c.Step) && !f.notSearched(c)).length : 0,
+    search: tab === 'Active' || tab === 'Waiting' ? items.filter(c => c.Tab === tab && ['Searching', 'WaitingForRelease'].includes(c.Step) && !f.notSearched(c)).length : 0,
     approve: tab === 'Requested' ? items.filter(c => c.Step === 'PendingApproval').length : 0,
   };
 }
 
-/** "Not searching" cards whose Seerr requests "Remove all requests" deletes (the server picks the same ones). */
+/** "Not searching" cards whose requests "Remove all requests" deletes (the server picks the same ones). */
 export function removable(items: Card[]): Card[] {
-  return items.filter(c => c.Tab === 'Requested' && c.Step !== 'PendingApproval' && f.notSearched(c) && !c.ArrOnly);
+  return items.filter(c => c.Tab === 'Requested' && c.Step !== 'PendingApproval' && f.notSearched(c) && c.Attention !== 'NotMonitored' && !c.ArrOnly);
 }
 
 function bulkMenu(s: ItemsResponse, view: View, redraw: () => void): HTMLElement | null {
   const n = bulkCounts(s.Items, view.tab);
-  const go = (act: 'SearchAgain' | 'Approve' | 'RemoveRequest', ask: string): void => {
-    void confirmDialog(ask).then(async yes => {
+  const go = (act: 'SearchAgain' | 'Approve' | 'RemoveRequest', ask: string, risky?: { risk: 'danger'; label: string }): void => {
+    void confirmDialog(ask, risky).then(async yes => {
       if (!yes) return;
       view.notes.set(BULK, { ok: true, text: 'Working…' });
       redraw();
@@ -217,17 +291,19 @@ function bulkMenu(s: ItemsResponse, view: View, redraw: () => void): HTMLElement
       store.kick();
     });
   };
-  const items: { text: string; run: () => void }[] = [];
-  if (n.search > 0) items.push({ text: `Search again for all (${n.search})`, run: () => go('SearchAgain', `Ask Radarr/Sonarr to search again for all ${n.search} titles on this tab (everyone's)?`) });
-  if (n.approve > 0) items.push({ text: `Approve all (${n.approve})`, run: () => go('Approve', `Approve all ${n.approve} pending requests (everyone's)?`) });
+  const entries: MenuEntry[] = [];
+  if (n.search > 0) entries.push({ text: `Search again for all (${n.search})`, run: () => go('SearchAgain', `Ask Radarr/Sonarr to search again for all ${n.search} titles on this tab (everyone's)?`) });
+  if (n.approve > 0) entries.push({ text: `Approve all (${n.approve})`, run: () => go('Approve', `Approve all ${n.approve} pending requests (everyone's)?`) });
   if (n.remove > 0) {
     const names = removable(s.Items).map(c => `• ${f.title(c)}`).join('\n');
-    items.push({
+    entries.push({
       text: `Remove all requests (${n.remove})`,
-      run: () => go('RemoveRequest', `Delete the Seerr requests of all ${n.remove} "Not searching" titles (everyone's), and their media data in Seerr? Files, Radarr, Sonarr and Jellyfin are not touched.\n\n${names}`),
+      danger: true,
+      run: () => go('RemoveRequest', `Remove the requests of all ${n.remove} "Not searching" titles (everyone's)? Their Seerr requests and Radarr/Sonarr entries are deleted. Titles with downloaded files are skipped; files are never deleted.\n\n${names}`,
+        { risk: 'danger', label: 'Remove all requests' }),
     });
   }
-  return items.length ? moreMenu('Actions for this tab', items) : null;
+  return entries.length ? moreMenu('Actions for this tab', entries) : null;
 }
 
 /** The cards for the chosen scope: normal users see only their own; admins choose all (own first), mine or others. */
@@ -241,87 +317,108 @@ export function inScope(s: ItemsResponse, view: { mine: Scope | null }): Card[] 
 function emptyText(tab: TabId, mine: Scope | null): string {
   const who = mine === 'mine' ? 'Your requests' : mine === 'all' ? 'Requests' : 'Nothing from others';
   switch (tab) {
-    case 'Active': return mine === 'mine' ? 'None of your requests is downloading right now.' : mine === 'all' ? 'Nothing is downloading right now.' : 'Nothing else is downloading right now.';
-    case 'Requested': return `${who}: nothing waiting for approval or a release search.`;
-    case 'NotFound': return 'No title has gone without a release for long.';
+    case 'Active': return mine === 'mine' ? 'None of your requests is downloading or being searched right now.'
+      : mine === 'all' ? 'Nothing is downloading or being searched right now.' : 'Nothing else is downloading or being searched right now.';
+    case 'Requested': return `${who}: nothing waiting for approval or for a decision.`;
     case 'Waiting': return 'Nothing is waiting for its release.';
     default: return 'Nothing finished in the last day.';
   }
 }
 
-function cover(c: Card): HTMLElement {
+/**
+ * The Jellyfin item a card's poster, title and Jellyfin pill open: a ready film or season itself, else the film or
+ * series already in Jellyfin; never a placeholder (those are not sent as LibraryItemId).
+ */
+export function jellyfinTarget(c: Card): { id: string; what: string } | null {
+  if (c.Step === 'Ready' && c.ItemId) return { id: c.ItemId, what: c.Kind === 'movie' ? 'film' : 'season' };
+  if (c.LibraryItemId) return { id: c.LibraryItemId, what: c.Kind === 'movie' ? 'film' : 'series' };
+  return null;
+}
+
+const detailsHref = (id: string): string => `#/details?id=${encodeURIComponent(id)}`;
+
+function cover(c: Card, target: { id: string; what: string } | null): HTMLElement {
   const id = c.ItemId ?? c.BarItemIds?.[0];
   const src = id ? api.itemImage(id, 180) : c.PosterUrl;
-  return h('div', { class: 'jdp-cover' }, src ? h('img', { attrs: { src, alt: '', loading: 'lazy', decoding: 'async' } }) : icon(c.Kind === 'movie' ? 'movie' : 'tv'));
+  const fallback = (): HTMLElement => icon(c.Kind === 'movie' ? 'movie' : 'tv');
+  // an item without a picture (a placeholder Jellyfin has no image for yet): the TMDB poster, else the icon
+  const img = src ? h('img', {
+    attrs: { src, alt: '', loading: 'lazy', decoding: 'async' },
+    on: { error: e => { const el = e.target as HTMLImageElement; if (c.PosterUrl && el.getAttribute('src') !== c.PosterUrl) el.src = c.PosterUrl; else el.replaceWith(fallback()); } },
+  }) : fallback();
+  return target
+    ? h('a', { class: 'jdp-cover jdp-cover-link', attrs: { href: detailsHref(target.id), title: `Open in Jellyfin (${target.what})`, 'aria-label': `Open ${f.title(c)} in Jellyfin` } }, img)
+    : h('div', { class: 'jdp-cover' }, img);
 }
 
 function card(c: Card, isAdmin: boolean, view: View, redraw: () => void): HTMLElement {
   const t = f.tone(c);
   const problem = f.attentionLabel(c.Attention);
+  const target = jellyfinTarget(c);
   const li = h('li', { class: `jdp-card jdp-tone-${t}`, attrs: { 'data-key': c.Key, 'data-sig': cardSig(c, view) } });
 
-  const note = c.Tab === 'NotFound' ? f.searchingFor(c.SearchingSince) : c.Tab === 'Waiting' ? (c.OnHold ? 'on hold, not searching' : f.date(c.ExpectedRelease) ? `expected ${f.date(c.ExpectedRelease)}` : f.date(c.RetryAt) ? `next try ${f.date(c.RetryAt)}` : null)
-    : f.timeNote(c);
-  const head = h('div', { class: 'jdp-card-head' },
-    h('h2', { class: 'jdp-card-title', text: f.title(c) }),
-    note ? h('span', { class: 'jdp-card-note', text: note }) : null);
-
-  const body = h('div', { class: 'jdp-card-body' }, head, chain(c));
-
-  if (c.Tab === 'Active' || (c.Step === 'Ready' && c.Kind === 'season')) {
-    body.append(bar(c.Step === 'Ready' ? 1 : c.Progress, t));
-  }
-
-  const line = h('p', { class: 'jdp-card-line' },
-    h('span', { class: `jdp-step jdp-step-${t}`, text: problem ?? f.stepLabel(c.Step) }));
-  const bits: string[] = [];
-  const season = f.seasonLines(c.Summary);
-  if (season) bits.push(season.count, season.states);
+  const note = f.cardNote(c);
+  const titleEl = h('h2', { class: 'jdp-card-title' }, target
+    ? h('a', { class: 'jdp-card-title-link', text: f.title(c), attrs: { href: detailsHref(target.id) } })
+    : f.title(c));
   const size = c.Tab === 'Active' ? f.sizeLine(c) : null;
-  if (size) bits.push(size);
-  if (c.SlowUpdates && c.Tab === 'Active') bits.push('updates about every minute');
-  if (c.Kind === 'season' && c.Tab !== 'Waiting') {
-    const next = f.nextEpisode(c.Episodes);
-    if (next) bits.push(next);
-  }
-  if (c.Step === 'Unpacking' && c.EtaSeconds == null) bits.push('no estimate yet');
-  for (const b of bits.filter(Boolean)) line.append(h('span', { class: b === size ? 'jdp-bit jdp-size' : 'jdp-bit', text: b }));
-  body.append(line);
+  const nextEp = c.Kind === 'season' && c.Tab !== 'Waiting' ? f.nextEpisode(c.Episodes) : null;
+  const titleLine = h('div', { class: 'jdp-title-line' }, titleEl,
+    size ? h('span', { class: 'jdp-title-bit jdp-size', text: size }) : null,
+    nextEp ? h('span', { class: 'jdp-title-bit jdp-next', text: nextEp }) : null);
+  const head = h('div', { class: 'jdp-card-head' }, h('div', { class: 'jdp-head-main' }, titleLine, chain(c)),
+    h('div', { class: 'jdp-head-end' }, quickIcons(c, target, isAdmin, view), note ? h('span', { class: 'jdp-card-note', text: note }) : null));
+  const body = h('div', { class: 'jdp-card-body' }, head);
+
+  const moving = !['PendingApproval', 'Approved', 'Searching', 'WaitingForRelease', 'Ready'].includes(c.Step) && !f.notSearched(c);
+  if ((c.Tab === 'Active' && moving) || (c.Step === 'Ready' && c.Kind === 'season')) body.append(bar(c.Step === 'Ready' ? 1 : c.Progress, t));
+
+  const season = f.seasonLines(c.Summary);
+  const bits = [season?.count, season?.states, c.SlowUpdates && c.Tab === 'Active' ? 'updates about every minute' : null,
+    c.Step === 'Unpacking' && c.EtaSeconds == null ? 'no estimate yet' : null].filter(Boolean) as string[];
+  if (bits.length) body.append(h('p', { class: 'jdp-card-line' }, ...bits.map(b => h('span', { class: 'jdp-bit', text: b }))));
 
   if (problem && isAdmin && c.AttentionDetail) body.append(h('p', { class: 'jdp-detail', text: c.AttentionDetail }));
-  const scan = isAdmin ? f.scanLine(c.Scan) : null;
-  if (scan) body.append(h('p', { class: 'jdp-detail jdp-scan', text: scan }));
-  if (isAdmin) {
-    const who = c.Requesters?.length ? `Requested by ${c.Requesters.join(', ')}` : c.ArrOnly ? 'Added in Radarr/Sonarr, no request' : null;
-    const dl = c.Downloads?.[0];
-    const meta = [who, dl ? [dl.Release, dl.Client, dl.Indexer].filter(Boolean).join(' · ') : null].filter(Boolean) as string[];
-    if (meta.length) body.append(h('p', { class: 'jdp-meta', text: meta.join(' — ') }));
-  }
+  // what happens right now in the last two steps, for everyone
+  if (c.Step === 'Importing' && !c.Attention) body.append(h('p', { class: 'jdp-detail jdp-scan', text: `${f.arrName(c)} is moving the file into the library folder.` }));
+  if (c.Step === 'WaitingForJellyfin') body.append(scanLine(c));
 
+  if (c.NoAccess) body.append(h('p', { class: 'jdp-detail jdp-noaccess', text: f.noAccessNote(c) }));
   if (c.Kind === 'season' && c.Episodes?.length) body.append(episodes(c, view, redraw));
 
   const footer = h('div', { class: 'jdp-card-actions' });
   if (c.Step === 'Ready' && c.ItemId) {
-    footer.append(h('a', { class: 'emby-button raised button-submit jdp-play', attrs: { href: `#/details?id=${c.ItemId}` } }, icon('play_arrow'), ' Play'));
-  }
-  if (c.LibraryItemId && f.notSearched(c)) {
-    footer.append(h('a', { class: 'emby-button button-flat jdp-open-item', attrs: { href: `#/details?id=${encodeURIComponent(c.LibraryItemId)}` } }, icon('open_in_new'), ' Open in Jellyfin'));
+    footer.append(h('a', { class: 'emby-button raised button-submit jdp-play', attrs: { href: detailsHref(c.ItemId) } }, icon('play_arrow'), ' Play'));
   }
   if (isAdmin) for (const b of adminButtons(c, view, redraw)) footer.append(b);
   if (footer.childElementCount) body.append(footer);
   const result = view.notes.get(c.Key);
   if (result) body.append(h('p', { class: `jdp-result ${result.ok ? 'jdp-ok' : 'jdp-fail'}`, text: result.text, attrs: { role: 'status' } }));
 
-  li.append(cover(c), body);
+  li.append(cover(c, target), body);
   return li;
 }
 
+/** "Adding to Jellyfin": the scan state for admins, a plain line for everyone else. */
+function scanLine(c: Card): HTMLElement {
+  const text = f.scanLine(c.Scan) ?? 'Waiting for Jellyfin to add it.';
+  const run = !!c.Scan?.Running;
+  return h('p', { class: `jdp-detail jdp-scan jdp-scan-live${run ? ' jdp-scanning' : ''}` }, icon(run ? 'sync' : 'schedule', 'jdp-scan-icon'), h('span', { class: 'jdp-scan-text', text }));
+}
+
 function chain(c: Card): HTMLElement {
-  const at = f.chainIndex(c.Step);
-  const ol = h('ol', { class: 'jdp-chain', attrs: { 'aria-label': `Step: ${f.stepLabel(c.Step)}` } });
+  const at = f.chainIndex(c);
+  const ol = h('ol', { class: 'jdp-chain', attrs: { 'aria-label': `Step: ${f.pillText(c)}` } });
+  const kind = f.pillKind(c);
   f.CHAIN.forEach((name, i) => {
-    const state = i < at || c.Step === 'Ready' ? 'done' : i === at ? 'now' : 'todo';
-    ol.append(h('li', { class: `jdp-chain-${state}`, text: name, attrs: i === at ? { 'aria-current': 'step' } : {} }));
+    const now = i === at;
+    const state = i < at ? 'done' : now ? 'now' : 'todo';
+    if (i > 0) ol.append(h('li', { class: 'jdp-chain-sep', text: '›', attrs: { 'aria-hidden': 'true', role: 'presentation' } }));
+    ol.append(h('li', {
+      class: `jdp-chain-${state}${now ? ` jdp-chain-pill jdp-pill-${kind}` : ''}`,
+      text: now ? f.pillText(c) : name,
+      attrs: { title: f.CHAIN_HELP[name], ...(now ? { 'aria-current': 'step' } : {}) },
+    }));
   });
   return ol;
 }
@@ -355,20 +452,72 @@ function episodes(c: Card, view: View, redraw: () => void): HTMLElement {
   if (open) {
     const ul = h('ul', { class: 'jdp-episode-list' });
     for (const e of c.Episodes!) {
-      const label = f.episodeState(e);
       ul.append(h('li', { attrs: { 'data-ep': String(e.Number) } }, h('span', { class: 'jdp-ep-no', text: `E${String(e.Number).padStart(2, '0')}` }),
-        h('span', { class: 'jdp-ep-title', text: e.Title ?? '' }), h('span', { class: 'jdp-ep-state', text: label })));
+        h('span', { class: 'jdp-ep-title', text: e.Title ?? '' }), h('span', { class: 'jdp-ep-state', text: f.episodeState(e) })));
     }
     wrap.append(ul);
   }
   return wrap;
 }
 
-interface Act { action: string; label: string; ask: string; days?: number; danger?: boolean }
+// ---------------------------------------------------------------- quick-open pills
 
-/** Admin actions for a card; the first is the main button, the rest go under "…" (except approve/decline). */
+const QUEUE_STEPS = ['Downloading', 'Paused', 'Verifying', 'Repairing', 'Unpacking', 'Importing'];
+
+function logo(name: string): string {
+  try {
+    return api.url(`DownloadProgress/Web/logo-${name}.svg`);
+  } catch {
+    return 'icon:open_in_new';
+  }
+}
+
+/** Jellyfin's own icon, as the web client links it (same origin). */
+function jellyfinIcon(): string {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"], link[rel~="icon"]');
+  if (!link?.href) return 'icon:play_circle';
+  const u = new URL(link.href, location.href);
+  return u.origin === location.origin ? u.pathname : 'icon:play_circle';
+}
+
+function quickIcons(c: Card, target: { id: string } | null, isAdmin: boolean, view: View): HTMLElement | null {
+  const box = h('div', { class: 'jdp-quick' });
+  // waiting titles with a date open the calendar page Jellyfin Enhanced adds (when it is on)
+  if (view.calendar && c.Tab === 'Waiting' && f.date(c.ExpectedRelease)) {
+    const href = view.calendar;
+    box.append(quick('calendar', 'icon:calendar_month', [{ text: `Show in calendar (${f.date(c.ExpectedRelease)})`, label: 'Calendar', go: () => { location.hash = href; } }]));
+  }
+  if (target) box.append(quick('jf', jellyfinIcon(), [{ text: 'Open in Jellyfin', label: 'Jellyfin', go: () => { location.hash = detailsHref(target.id); } }]));
+  if (isAdmin) {
+    const app = f.arrName(c);
+    const links: { text: string; label: string; url: string }[] = [];
+    if (c.ArrUrl && externalUrl(c.ArrUrl)) links.push({ text: `Open in ${app}`, label: app, url: c.ArrUrl });
+    if (c.ArrQueueUrl && externalUrl(c.ArrQueueUrl) && c.Tab === 'Active' && QUEUE_STEPS.includes(c.Step)) links.push({ text: `Open in ${app} queue`, label: 'Queue', url: c.ArrQueueUrl });
+    const [l0, ...more] = links.map(l => ({ text: l.text, label: l.label, go: () => openExternal(l.url) }));
+    if (l0) box.append(quick(app.toLowerCase(), logo(app.toLowerCase()), [l0, ...more]));
+    if (c.ClientName && c.ClientUrl && externalUrl(c.ClientUrl) && c.Tab === 'Active' && QUEUE_STEPS.includes(c.Step)) {
+      const url = c.ClientUrl;
+      box.append(quick('client', logo(c.ClientName.toLowerCase()), [{ text: `Open in ${c.ClientName}`, label: c.ClientName, go: () => openExternal(url) }]));
+    }
+  }
+  return box.childElementCount ? box : null;
+}
+
+// ---------------------------------------------------------------- admin actions
+
+interface Act { action: string; label: string; ask: string; days?: number; danger?: boolean; primary?: boolean }
+
+function removeRequest(name: string, arr: string | null): Act {
+  return {
+    action: 'RemoveRequest', label: 'Remove request', danger: true,
+    ask: `Remove the request for ${name}? The Seerr request${arr ? ` and the ${arr} entry are` : ' is'} deleted. Only works when nothing is downloaded for it yet. Files are never deleted.`,
+  };
+}
+
+/** Admin actions for a card, in the order they show. */
 export function actionsFor(c: Card): Act[] {
   const name = f.title(c);
+  const arr = f.arrName(c);
   if (c.Step === 'PendingApproval') {
     return [
       { action: 'Approve', label: 'Approve', ask: `Approve the request for ${name}?` },
@@ -376,39 +525,33 @@ export function actionsFor(c: Card): Act[] {
     ];
   }
   const out: Act[] = [];
-  // Imported but not in Jellyfin: the main button; for a season still downloading other episodes, under "…".
-  const scanNow: Act = { action: 'ScanNow', label: 'Scan now', ask: `Scan the folder of ${name} in Jellyfin now?` };
-  if (c.Step === 'WaitingForJellyfin') out.push(scanNow);
+  if (c.Step === 'WaitingForJellyfin') out.push({ action: 'ScanNow', label: 'Scan now', ask: `Scan the folder of ${name} in Jellyfin now?` });
   if (f.notSearched(c)) {
-    // A search here would find nothing: the fix is in Radarr/Sonarr, or the request goes.
-    if (!c.ArrOnly) out.push({ action: 'RemoveRequest', label: 'Remove request', danger: true, ask: `Remove the request for ${name}? Its Seerr request and Seerr's data for the title are deleted, so the card goes away. Files, Radarr/Sonarr and Jellyfin are not changed.` });
+    // the plugin never changes monitoring: "not monitored" only has its label and the Radarr/Sonarr pill
+    if (c.Attention === 'NotMonitored') return out;
+    if (c.Attention === 'NotInArr') out.push({ action: 'AddToArr', label: `Add to ${arr}`, ask: `Add ${name} to ${arr}? Seerr gets the request again (same requester${c.Kind === 'season' ? ", with the other seasons of this show that are only in Seerr" : ""}) and sends it to ${arr}.` });
+    else out.push({ action: 'SearchMissing', label: 'Search', ask: `Ask ${arr} to search for ${c.Kind === 'movie' ? 'the film' : `season ${c.Season}`} now? Monitoring is not changed.` });
+    if (c.ArrOnly) out.push(removeFromArr(name, arr));
+    else out.push(removeRequest(name, c.Attention === 'NotInArr' ? null : arr));
     return out;
   }
-  if (c.Tab === 'NotFound') {
-    // Searched for a long time without a release: try once more, wait months, or give up on it.
+  if (f.notFound(c)) {
     out.push({ action: 'SearchAgain', label: 'Search again', ask: `Search for ${name} again?` });
     for (const [days, label] of [[90, '3 months'], [180, '6 months'], [365, '1 year']] as const) {
       out.push({ action: 'MarkWaiting', days, label: `Keep waiting ${label}`, ask: `Keep waiting for ${name}? It moves to Waiting and is searched again in ${label}. If a release turns up earlier, it comes back by itself.` });
     }
-    const arr = c.Kind === 'movie' ? 'Radarr' : 'Sonarr';
-    const what = c.Kind === 'movie' ? 'the film' : `season ${c.Season}`;
-    out.push(c.ArrOnly
-      ? { action: 'RemoveRequest', label: 'Stop searching', danger: true, ask: `Stop searching for ${name}? ${arr} stops monitoring ${what}. No files are deleted.` }
-      : { action: 'RemoveRequest', label: 'Remove request', danger: true, ask: `Remove the request for ${name}? Its Seerr request is deleted and ${arr} stops monitoring ${what}, so nothing searches for it any more. No files are deleted.` });
+    out.push(c.ArrOnly ? removeFromArr(name, arr) : removeRequest(name, arr));
     return out;
   }
-  const hasDownload = (c.Downloads?.length ?? 0) > 0 || (c.Tab === 'Active' && c.Step !== 'WaitingForJellyfin');
+  const hasDownload = (c.Downloads?.length ?? 0) > 0 || (c.Tab === 'Active' && !['WaitingForJellyfin', 'Searching', 'Approved', 'Ready'].includes(c.Step));
   if (hasDownload && c.Step !== 'Ready') {
     if (c.Step === 'Paused') out.push({ action: 'Resume', label: 'Resume', ask: `Resume the download of ${name}?` });
-    else if (['Grabbed', 'Downloading'].includes(c.Step) && !c.Attention) out.push({ action: 'Pause', label: 'Pause', ask: `Pause the download of ${name}?` });
+    else if (c.Step === 'Downloading' && !c.Attention) out.push({ action: 'Pause', label: 'Pause', ask: `Pause the download of ${name}?` });
     out.push({ action: 'BlocklistAndSearch', label: 'Blocklist and search', ask: `Blocklist this release of ${name} and search for another one?`, danger: true });
     out.push({ action: 'Remove', label: 'Remove download', ask: `Remove the download of ${name}? Radarr/Sonarr will not search again by itself.`, danger: true });
   }
-  if (['Searching', 'WaitingForRelease'].includes(c.Step) || c.Attention === 'NoReleaseFound') {
-    out.push({ action: 'SearchAgain', label: c.Tab === 'Waiting' ? 'Search now' : 'Search again', ask: `Search for ${name} again?` });
-  }
-  // Waiting and on hold only make sense for a title nothing was found for (not for imports or finished ones).
-  const noRelease = ['Searching', 'WaitingForRelease'].includes(c.Step) || c.Attention === 'NoReleaseFound';
+  const noRelease = ['Searching', 'WaitingForRelease'].includes(c.Step);
+  if (noRelease) out.push({ action: 'SearchAgain', label: c.Tab === 'Waiting' ? 'Search now' : 'Search again', ask: `Search for ${name} again?` });
   if (!hasDownload && noRelease && !c.OnHold) {
     if (c.Tab !== 'Waiting') {
       for (const [days, label] of [[20, '20 days'], [30, '1 month'], [90, '3 months']] as const) {
@@ -417,108 +560,117 @@ export function actionsFor(c: Card): Act[] {
     }
     out.push({ action: 'MarkWaiting', days: 0, label: 'Put on hold', ask: `Put ${name} on hold? It moves to Waiting and is not searched again until you choose "Search now". If a release turns up anyway, it comes back by itself.` });
   }
-  if (c.Scan && c.Step !== 'WaitingForJellyfin') out.push(scanNow);
   return out;
 }
 
-async function run(key: string, a: Act, view: View, redraw: () => void): Promise<void> {
-  if (!(await confirmDialog(a.ask))) return;
-  view.busy.add(key);
-  view.notes.set(key, { ok: true, text: 'Working…' });
+function removeFromArr(name: string, arr: string): Act {
+  return { action: 'RemoveFromArr', label: `Remove from ${arr}`, danger: true, ask: `Remove ${name} from ${arr}? Only works when nothing is downloaded for it. Files are never deleted.` };
+}
+
+/** Something is wrong with the download: retrying with another release comes first, and the risky buttons show. */
+export function trouble(c: Card): boolean {
+  return c.Attention === 'DownloadFailed' || c.Attention === 'ImportBlocked' || c.Stalled || !!c.NoProgress;
+}
+
+const look = (a: Act): string => (a.action === 'BlocklistAndSearch' ? 'warn' : a.danger ? 'danger' : 'plain');
+
+/** The card's buttons: buttons first (red ones last), then a drop-down at the far right. */
+function adminButtons(c: Card, view: View, redraw: () => void): HTMLElement[] {
+  let acts = actionsFor(c);
+  const busyLabel = view.busy.get(c.Key);
+  const busy = busyLabel !== undefined;
+  const bad = trouble(c);
+  if (bad) {
+    acts = acts.map(a => (a.action === 'BlocklistAndSearch' ? { ...a, label: 'Retry (blocklist and search)', primary: true } : a));
+    acts.sort((a, b) => Number(!!b.primary) - Number(!!a.primary));
+  }
+  const go = (a: Act): void => { void run(c, a, view, redraw); };
+  const button = (a: Act): HTMLElement => {
+    const mine = busy && a.label === busyLabel;
+    return h('button', {
+      class: `emby-button raised jdp-action jdp-act-${look(a)}${a.primary ? ' jdp-act-primary' : ''}${mine ? ' jdp-busy' : ''}`,
+      attrs: { type: 'button', ...(busy ? { disabled: 'disabled' } : {}), ...(mine ? { 'aria-busy': 'true' } : {}) },
+      on: { click: () => go(a) },
+    }, mine ? icon('sync', 'jdp-busy-icon jdp-spin') : null, a.label);
+  };
+  // the "later" choices go in a labelled drop-down; on a healthy download Blocklist and Remove wait in "…"
+  const later = (a: Act): boolean => a.action === 'MarkWaiting' && (a.days ?? 0) > 0;
+  const tucked = (a: Act): boolean => (a.action === 'BlocklistAndSearch' || a.action === 'Remove') && !bad;
+  const shown = acts.filter(a => !later(a) && !tucked(a));
+  const out = shown.map(button);
+  // a blocked import: look at the reason in the Radarr/Sonarr queue first, before blocklisting
+  if (c.Attention === 'ImportBlocked' && c.ArrQueueUrl && externalUrl(c.ArrQueueUrl)) {
+    const app = f.arrName(c);
+    const url = c.ArrQueueUrl;
+    const src = logo(app.toLowerCase());
+    const q = h('button', { class: 'emby-button raised jdp-action jdp-act-plain jdp-act-queue', attrs: { type: 'button' }, on: { click: () => openExternal(url) } },
+      src.startsWith('icon:') ? icon('open_in_new') : h('img', { class: 'jdp-act-logo', attrs: { src, alt: '' } }), ` Open ${app} queue`);
+    const at = out.findIndex(b => b.classList.contains('jdp-act-warn'));
+    out.splice(at < 0 ? 0 : at, 0, q);
+  }
+  const rest = acts.filter(a => !shown.includes(a));
+  const keep = rest.length > 0 && rest.every(a => a.label.startsWith('Keep waiting '));
+  const searchIn = rest.length > 0 && rest.every(a => a.label.startsWith('Search again in '));
+  const prefix = keep ? 'Keep waiting ' : searchIn ? 'Search again in ' : '';
+  const red = out.filter(b => b.classList.contains('jdp-act-danger'));
+  const ordered = out.filter(b => !red.includes(b)).concat(red);
+  if (rest.length) {
+    const menuBusy = busy && !shown.some(a => a.label === busyLabel);
+    const menu = moreMenu(prefix ? `${prefix.trim()} … for ${f.title(c)}` : `More actions for ${f.title(c)}`,
+      rest.map(a => ({ text: a.label.slice(prefix.length), danger: a.danger, disabled: busy, run: () => go(a) })), prefix ? prefix.trim() : undefined);
+    const toggle = menu.querySelector<HTMLButtonElement>(':scope > button');
+    if (toggle && busy) {
+      toggle.disabled = true;
+      if (menuBusy) {
+        // the action came from this drop-down: its button shows the spinner
+        toggle.classList.add('jdp-busy');
+        toggle.setAttribute('aria-busy', 'true');
+        toggle.prepend(icon('sync', 'jdp-busy-icon jdp-spin'));
+      }
+    }
+    ordered.push(menu);
+  }
+  return ordered;
+}
+
+async function run(c: Card, a: Act, view: View, redraw: () => void): Promise<void> {
+  const name = f.title(c);
+  let folder: string | undefined;
+  let profile: number | undefined;
+  if (a.action === 'Approve' || a.action === 'AddToArr') {
+    // more than one root folder in Seerr: choose folder and profile; otherwise the plain confirm
+    const t = await api.targets(c.Key).catch(() => null);
+    if (t && t.Folders.length > 1) {
+      const q = a.action === 'Approve' ? `Approve the request for ${name}? Download it into:` : `${a.label}: ${name}. Download it into:`;
+      const chosen = await folderDialog(q, a.label, t.Folders, t.Profiles ?? []);
+      if (!chosen) return;
+      folder = chosen.folder.Path;
+      profile = chosen.profileId;
+    } else if (!(await confirmDialog(a.ask))) {
+      return;
+    }
+  } else {
+    const risk = a.action === 'BlocklistAndSearch' ? 'warn' : a.danger ? 'danger' : null;
+    if (!(await confirmDialog(a.ask, risk ? { risk, label: a.label } : undefined))) return;
+  }
+  view.busy.set(c.Key, a.label);
+  view.notes.delete(c.Key);
   redraw();
-  const r = await api.action(key, a.action, a.days).catch(() => ({ Ok: false, Message: 'The server did not answer.' }));
-  view.busy.delete(key);
-  view.notes.set(key, { ok: r.Ok, text: r.Ok ? `Done: ${r.Message}` : `Failed: ${r.Message}` });
-  window.setTimeout(() => { view.notes.delete(key); redraw(); }, 8000);
+  const r = await api.action(c.Key, a.action, a.days, folder, profile).catch(() => ({ Ok: false, Message: 'The server did not answer.' }));
+  view.busy.delete(c.Key);
+  // no success text: the card shows the new state; errors stay until the next action on the card
+  if (!r.Ok) view.notes.set(c.Key, { ok: false, text: r.Message });
+  else view.moved.set(c.Key, { tab: c.Tab, until: Date.now() + 15000 });
   redraw();
   store.kick();
 }
 
-/** A "…" button with a small menu of text buttons. */
-export function moreMenu(label: string, items: { text: string; danger?: boolean; disabled?: boolean; run: () => void }[]): HTMLElement {
-  const wrap = h('div', { class: 'jdp-more' });
-  // 'dialog' borrows the theme's surface colour for the popup
-  const menu = h('div', { class: 'jdp-more-menu dialog', attrs: { role: 'menu', hidden: '' } });
-  const toggle = h('button', { class: 'emby-button button-flat jdp-more-toggle', attrs: { type: 'button', 'aria-label': label, 'aria-haspopup': 'menu', 'aria-expanded': 'false' } }, icon('more_horiz'));
-  const close = (): void => {
-    menu.hidden = true;
-    toggle.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('click', outside, true);
-  };
-  const outside = (e: Event): void => { if (!wrap.contains(e.target as Node)) close(); };
-  for (const it of items) {
-    menu.append(h('button', {
-      class: `emby-button button-flat jdp-more-item${it.danger ? ' jdp-danger' : ''}`,
-      text: it.text,
-      attrs: { type: 'button', role: 'menuitem', ...(it.disabled ? { disabled: 'disabled' } : {}) },
-      on: { click: () => { close(); it.run(); } },
-    }));
-  }
-  toggle.addEventListener('click', () => {
-    if (!menu.hidden) { close(); return; }
-    menu.hidden = false;
-    toggle.setAttribute('aria-expanded', 'true');
-    document.addEventListener('click', outside, true);
-  });
-  menu.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); toggle.focus(); } });
-  wrap.append(toggle, menu);
-  return wrap;
-}
-
-function adminButtons(c: Card, view: View, redraw: () => void): HTMLElement[] {
-  const acts = actionsFor(c);
-  const busy = view.busy.has(c.Key);
-  const button = (a: Act): HTMLElement => h('button', {
-    class: `emby-button ${a.danger ? 'button-flat jdp-danger' : 'raised'} jdp-action`,
-    text: a.label,
-    attrs: { type: 'button', ...(busy ? { disabled: 'disabled' } : {}) },
-    on: { click: () => { void run(c.Key, a, view, redraw); } },
-  });
-  const direct = c.Step === 'PendingApproval' ? acts : acts.slice(0, 1);
-  const rest = acts.slice(direct.length);
-  const out = direct.map(button);
-  const items = rest.map(a => ({ text: a.label, danger: a.danger, disabled: busy, run: () => { void run(c.Key, a, view, redraw); } }));
-  for (const l of arrLinks(c)) items.push({ text: l.text, danger: false, disabled: false, run: () => openExternal(l.url) });
-  if (items.length) out.push(moreMenu(`More actions for ${f.title(c)}`, items));
-  return out;
-}
-
-/** "Open in Radarr/Sonarr" entries: the title's page there and, while it downloads, the queue. */
-export function arrLinks(c: Card): { text: string; url: string }[] {
-  const app = c.Kind === 'movie' ? 'Radarr' : 'Sonarr';
-  const out: { text: string; url: string }[] = [];
-  if (c.ArrUrl && externalUrl(c.ArrUrl)) out.push({ text: `Open in ${app}`, url: c.ArrUrl });
-  if (c.ArrQueueUrl && externalUrl(c.ArrQueueUrl)) out.push({ text: `Open ${app} queue`, url: c.ArrQueueUrl });
-  return out;
-}
-
-/** Links to Radarr/Sonarr come from the admin's settings: plain http(s) addresses only, opened without an opener. */
+/** Links to Radarr/Sonarr and the download clients come from the admin's settings: plain http(s) addresses only. */
 export function externalUrl(u: string): boolean {
   return /^https?:\/\/[^/\s?#@]+(\/[^\s]*)?$/.test(u);
 }
 
-function openExternal(url: string): void {
+/** Opens an admin link in a new tab, without an opener. */
+export function openExternal(url: string): void {
   if (externalUrl(url)) window.open(url, '_blank', 'noopener,noreferrer');
-}
-
-/** A small themed confirm dialog (native <dialog>, text only). */
-export function confirmDialog(question: string): Promise<boolean> {
-  return new Promise(resolve => {
-    const yes = h('button', { class: 'emby-button raised button-submit', text: 'Yes', attrs: { type: 'button' } });
-    const no = h('button', { class: 'emby-button raised button-cancel', text: 'Cancel', attrs: { type: 'button' } });
-    const dlg = h('dialog', { class: 'jdp-dialog dialog', attrs: { 'aria-label': 'Confirm' } },
-      h('p', { class: 'jdp-dialog-text', text: question }), h('div', { class: 'jdp-dialog-buttons' }, no, yes));
-    const done = (v: boolean): void => {
-      dlg.close();
-      dlg.remove();
-      resolve(v);
-    };
-    yes.addEventListener('click', () => done(true));
-    no.addEventListener('click', () => done(false));
-    dlg.addEventListener('cancel', e => { e.preventDefault(); done(false); });
-    document.body.append(dlg);
-    if (typeof dlg.showModal === 'function') dlg.showModal();
-    else dlg.setAttribute('open', '');
-    no.focus();
-  });
 }

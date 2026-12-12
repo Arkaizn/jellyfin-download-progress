@@ -31,6 +31,25 @@ public class ArrLinksTests
     }
 
     [Fact]
+    public void Client_link_uses_its_link_address_or_the_connection_url_while_a_download_exists()
+    {
+        var links = ArrLinks.From(new PluginConfiguration
+        {
+            SabnzbdUrl = "http://sabnzbd:8080", SabnzbdLinkUrl = "https://sab.example.org",
+            QbittorrentUrl = "http://qbittorrent:8080/",
+        });
+        var m = Movie();
+        Assert.Null(links.Client(m));
+        m.Downloads.Add(new DownloadRef("abc", ClientKind.Sabnzbd, "SABnzbd", [], null, null, null, "abc"));
+        Assert.Equal(("SABnzbd", "https://sab.example.org/"), links.Client(m));
+        m.Downloads[0] = m.Downloads[0] with { Client = ClientKind.QBittorrent };
+        Assert.Equal(("qBittorrent", "http://qbittorrent:8080/"), links.Client(m));
+        m.Downloads[0] = m.Downloads[0] with { Client = null }; // a client the plugin does not know
+        Assert.Null(links.Client(m));
+        Assert.Null(Projection.Card(m, Guid.Empty, isAdmin: false, links).ClientUrl); // admins only
+    }
+
+    [Fact]
     public void Queue_link_only_while_a_download_runs()
     {
         var m = Movie();

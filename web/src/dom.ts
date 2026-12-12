@@ -22,10 +22,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
   return el;
 }
 
-/** Relative app links, same-origin paths and https images only. */
+/** Relative app links, same-origin paths, https images and the plugin's own logos only. */
 export function safeUrl(u: string): boolean {
   return u.startsWith('#/') || (u.startsWith('/') && !u.startsWith('//')) || /^https:\/\/image\.tmdb\.org\//.test(u)
-    || /^https?:\/\/[^/]+\/(?:[A-Za-z0-9_-]+\/)?Items\//.test(u);
+    || /^https?:\/\/[^/]+\/(?:[A-Za-z0-9_-]+\/)?Items\//.test(u)
+    || /^https?:\/\/[^/]+\/(?:[A-Za-z0-9_-]+\/)?DownloadProgress\/Web\/logo-[a-z]+\.svg$/.test(u);
 }
 
 export function icon(name: string, cls = ''): HTMLSpanElement {

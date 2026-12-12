@@ -11,6 +11,9 @@ vi.mock('../src/api', () => ({
   items: vi.fn(),
   count: vi.fn(async () => ({ Active: 0, Mine: 0, Version: 0 })),
   action: vi.fn(),
+  libraryScans: vi.fn(async () => []),
+  startScan: vi.fn(async () => []),
+  targets: vi.fn(async () => ({ Folders: [] })),
 }));
 
 function jellyfinCard(id: string): HTMLElement {
@@ -61,9 +64,9 @@ describe('rendering untrusted text', () => {
     expect((window as unknown as { pwned?: number }).pwned).toBeUndefined();
   });
 
-  it('admin details are shown to admins', () => {
+  it('admin details are shown to admins; no "Requested by" or release line any more', () => {
     expect(document.querySelector('.jdp-detail')?.textContent).toBe(EVIL);
-    expect(document.querySelector('.jdp-meta')?.textContent).toContain('Requested by');
+    expect(document.querySelector('.jdp-meta')).toBeNull();
   });
 });
 

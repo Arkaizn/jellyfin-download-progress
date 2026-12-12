@@ -9,6 +9,9 @@ vi.mock('../src/api', () => ({
   items: vi.fn(),
   count: vi.fn(async () => ({ Active: 0, Mine: 0, Version: 0 })),
   action: vi.fn(),
+  libraryScans: vi.fn(async () => []),
+  startScan: vi.fn(async () => []),
+  targets: vi.fn(async () => ({ Folders: [] })),
 }));
 
 const mine = card({ Key: 'movie:1', Title: 'Mine', Mine: true });
@@ -54,20 +57,35 @@ describe('who sees which card', () => {
 });
 
 describe('requested tab and bulk actions', () => {
-  it('groups requests needing approval before searching ones, and counts bulk targets across everyone', async () => {
+  it('counts bulk targets across everyone, as the server picks them', async () => {
     const page = await import('../src/page');
     const items = [
-      card({ Key: 'movie:10', Title: 'Searching one', Step: 'Searching', Tab: 'Requested', Mine: false }),
+      card({ Key: 'movie:10', Title: 'Searching one', Step: 'Searching', Tab: 'Active', Mine: false }),
       card({ Key: 'movie:11', Title: 'Pending one', Step: 'PendingApproval', Tab: 'Requested', Mine: true }),
       card({ Key: 'movie:12', Title: 'Waiting one', Step: 'WaitingForRelease', Tab: 'Waiting' }),
       card({ Key: 'movie:13', Title: 'Gone from Radarr', Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }),
-      card({ Key: 'movie:14', Title: 'Never found', Step: 'Searching', Tab: 'NotFound', Attention: 'NoReleaseFound' }),
+      card({ Key: 'movie:15', Title: 'Unmonitored', Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored' }),
+      card({ Key: 'movie:14', Title: 'Never found', Step: 'Searching', Tab: 'Active', Attention: 'NoReleaseFound' }),
     ];
-    expect(page.bulkCounts(items, 'Requested')).toEqual({ search: 1, approve: 1, remove: 1 });
+    expect(page.bulkCounts(items, 'Requested')).toEqual({ search: 0, approve: 1, remove: 1 });
     expect(page.removable(items).map(c => c.Key)).toEqual(['movie:13']);
     expect(page.bulkCounts(items, 'Waiting')).toEqual({ search: 1, approve: 0, remove: 0 });
-    expect(page.bulkCounts(items, 'NotFound')).toEqual({ search: 1, approve: 0, remove: 0 });
-    expect(page.bulkCounts(items, 'Active')).toEqual({ search: 0, approve: 0, remove: 0 });
+    expect(page.bulkCounts(items, 'Active')).toEqual({ search: 2, approve: 0, remove: 0 });
+  });
+
+  it('sorts each tab into its sections', async () => {
+    const page = await import('../src/page');
+    const keys = (tab: 'Active' | 'Requested' | 'Waiting', list: ReturnType<typeof card>[]): [string | null, string[]][] =>
+      page.sections(tab, list).map(([l, g]) => [l, g.map(c => c.Key)]);
+    expect(keys('Active', [card({ Key: 'nf', Step: 'Searching', Attention: 'NoReleaseFound' }), card({ Key: 'dl' }), card({ Key: 's', Step: 'Searching' })]))
+      .toEqual([[null, ['dl', 's']], ['Not found', ['nf']]]);
+    expect(keys('Requested', [card({ Key: 'ns', Step: 'Searching', Attention: 'NotInArr' }), card({ Key: 'p', Step: 'PendingApproval' })]))
+      .toEqual([['Needs approval', ['p']], ['Not searching', ['ns']]]);
+    const w = (Key: string, o: Partial<ReturnType<typeof card>>): ReturnType<typeof card> => card({ Key, Step: 'WaitingForRelease', Tab: 'Waiting', ...o });
+    expect(keys('Waiting', [
+      w('hold', { OnHold: true }), w('late', { ExpectedRelease: '2027-06-01T00:00:00Z' }), w('retry', { RetryAt: '2027-01-01T00:00:00Z' }),
+      w('soon', { ExpectedRelease: '2027-01-15T00:00:00Z' }), w('none', {}),
+    ])).toEqual([['By release date', ['soon', 'late']], ['No release date yet', ['retry', 'none', 'hold']]]);
   });
 });
 

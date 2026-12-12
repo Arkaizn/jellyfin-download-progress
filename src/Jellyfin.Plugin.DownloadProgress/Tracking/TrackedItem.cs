@@ -74,8 +74,11 @@ public sealed class TrackedItem
     /// <summary>Gets or sets the raw reason from the service (admin only).</summary>
     public string? AttentionDetail { get; set; }
 
-    /// <summary>Gets or sets whether a torrent has no peers right now.</summary>
+    /// <summary>Gets or sets whether the download client reports the download as stalled (qBittorrent: no peers).</summary>
     public bool Stalled { get; set; }
+
+    /// <summary>Gets or sets whether the downloaded bytes have not grown for a while although it is downloading.</summary>
+    public bool NoProgress { get; set; }
 
     /// <summary>Gets or sets the progress of the current step, 0..1.</summary>
     public double Progress { get; set; }
@@ -127,16 +130,19 @@ public sealed class TrackedItem
     public DateTimeOffset FirstSeen { get; set; }
 
     /// <summary>Gets a value indicating whether Radarr/Sonarr will not search for it (a lasting setup state, not a live problem).</summary>
-    public bool NotSearched => Attention is AttentionReason.NotInArr or AttentionReason.NotMonitored;
+    public bool NotSearched => Attention is AttentionReason.NotInArr or AttentionReason.NotMonitored or AttentionReason.Missing;
 
-    /// <summary>Gets the tab.</summary>
-    public Tab Tab => Attention == AttentionReason.NoReleaseFound && Step == Step.Searching
-        ? Tab.NotFound
-        : Attention != AttentionReason.None && Step < Step.Ready && !NotSearched
+    /// <summary>Gets a value indicating whether it searched longer than the "not found" setting without a release.</summary>
+    public bool NotFound => Attention == AttentionReason.NoReleaseFound && Step == Step.Searching;
+
+    /// <summary>Gets the tab. Searching titles, also past "not found", are on Active; what waits for an admin is on Requested.</summary>
+    public Tab Tab => NotSearched
+        ? Tab.Requested
+        : Attention != AttentionReason.None && Step < Step.Ready
         ? Tab.Active
         : Step switch
         {
-            Step.PendingApproval or Step.Searching => Tab.Requested,
+            Step.PendingApproval => Tab.Requested,
             Step.WaitingForRelease => Tab.Waiting,
             Step.Ready => Tab.Ready,
             _ => Tab.Active,

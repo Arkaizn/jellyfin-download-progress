@@ -61,7 +61,7 @@ public sealed class LibraryAccess : ILibraryAccess
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool? Visible(Guid id) => _library.GetItemById(id) is { } it ? it.IsVisibleStandalone(user) : null;
         var signature = all ? "all" : string.Join(',', enabled.Order()).GetHashCode(StringComparison.Ordinal).ToString("x", CultureInfo.InvariantCulture);
-        return (new UserAccess(all, names, Visible), signature);
+        return (new UserAccess(all, names, Visible, userId), signature);
     }
 
     /// <inheritdoc />

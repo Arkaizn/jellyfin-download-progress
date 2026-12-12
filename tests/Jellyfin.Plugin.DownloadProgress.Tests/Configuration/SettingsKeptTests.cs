@@ -12,6 +12,7 @@ public class SettingsKeptTests
     {
         SeerrUrl = "http://seerr.test:5055", RadarrUrl = "http://radarr.test:7878", SonarrUrl = "http://sonarr.test:8989",
         RadarrLinkUrl = "https://radarr.example.org", SonarrLinkUrl = "https://sonarr.example.org",
+        SabnzbdLinkUrl = "https://sab.example.org", QbittorrentLinkUrl = "https://qb.example.org",
         SabnzbdUrl = "http://sab.test:8080", QbittorrentUrl = "http://qb.test:8080", QbittorrentUsername = "someone",
         GracePeriodSeconds = 77, ReadyRetentionHours = 48, NotFoundAfterDays = 45, ShowNotSearchedInHomeRow = true,
         DeleteSeerrRequestOnArrDelete = true, HiddenRowStates = ["Ready", "Waiting"], NotifyRequester = false, NotifyAdmins = false, WebhookIncludeRequesterName = false,
@@ -43,6 +44,25 @@ public class SettingsKeptTests
     {
         new SettingsUpdateDto { HiddenRowStates = ["Waiting", "bogus", "Ready"] }.ApplyTo(NonDefault(), out var after);
         Assert.Equal(["Ready", "Waiting"], after.HiddenRowStates);
+    }
+
+    [Fact]
+    public void A_saved_grabbed_state_counts_as_downloading()
+    {
+        var before = NonDefault();
+        before.HiddenRowStates = ["Grabbed", "Requested"];
+        Assert.Empty(new SettingsUpdateDto().ApplyTo(before, out var after));
+        Assert.Equal(["Downloading", "Requested"], after.HiddenRowStates);
+        Assert.Equal(["Downloading", "Requested"], Jellyfin.Plugin.DownloadProgress.Configuration.RowStates.Normalize(before.HiddenRowStates));
+    }
+
+    [Fact]
+    public void Download_client_link_addresses_are_saved_and_checked()
+    {
+        Assert.Empty(new SettingsUpdateDto { SabnzbdLinkUrl = "https://sab.lan/", QbittorrentLinkUrl = "" }.ApplyTo(NonDefault(), out var after));
+        Assert.Equal("https://sab.lan", after.SabnzbdLinkUrl.TrimEnd('/'));
+        Assert.Equal(string.Empty, after.QbittorrentLinkUrl);
+        Assert.NotEmpty(new SettingsUpdateDto { SabnzbdLinkUrl = "javascript:alert(1)" }.ApplyTo(NonDefault(), out _));
     }
 
     [Fact]

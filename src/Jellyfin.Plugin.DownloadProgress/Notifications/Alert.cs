@@ -74,6 +74,7 @@ public sealed record Alert(
         AttentionReason.NotInJellyfin => "imported, but not in Jellyfin yet",
         AttentionReason.NotInArr => "not in Radarr or Sonarr",
         AttentionReason.NotMonitored => "not monitored in Radarr or Sonarr",
+        AttentionReason.Missing => "missing in Radarr or Sonarr, never searched",
         _ => "check the Downloads page",
     };
 }

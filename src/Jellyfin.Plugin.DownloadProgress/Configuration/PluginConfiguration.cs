@@ -24,6 +24,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the Sonarr address as admins' browsers reach it, for "Open in Sonarr" (empty: the Sonarr URL).</summary>
     public string SonarrLinkUrl { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets the SABnzbd address as admins' browsers reach it, for the card's SABnzbd link (empty: the SABnzbd URL).</summary>
+    public string SabnzbdLinkUrl { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the qBittorrent address as admins' browsers reach it, for the card's qBittorrent link (empty: the qBittorrent URL).</summary>
+    public string QbittorrentLinkUrl { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the SABnzbd base URL.</summary>
     public string SabnzbdUrl { get; set; } = string.Empty;
 

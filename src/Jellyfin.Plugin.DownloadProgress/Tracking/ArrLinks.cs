@@ -5,12 +5,14 @@ using Jellyfin.Plugin.DownloadProgress.Configuration;
 namespace Jellyfin.Plugin.DownloadProgress.Tracking;
 
 /// <summary>
-/// Addresses of Radarr and Sonarr as admins' browsers reach them, for "Open in Radarr/Sonarr".
+/// Addresses of Radarr, Sonarr and the download clients as admins' browsers reach them, for the card's links.
 /// Only admins get links; they are built from the admin's own settings and fixed paths, never from input.
 /// </summary>
 /// <param name="Radarr">Radarr base address, or empty.</param>
 /// <param name="Sonarr">Sonarr base address, or empty.</param>
-public sealed record ArrLinks(string Radarr, string Sonarr)
+/// <param name="Sabnzbd">SABnzbd base address, or empty.</param>
+/// <param name="Qbittorrent">qBittorrent base address, or empty.</param>
+public sealed record ArrLinks(string Radarr, string Sonarr, string Sabnzbd = "", string Qbittorrent = "")
 {
     /// <summary>Gets links that build nothing.</summary>
     public static ArrLinks None { get; } = new(string.Empty, string.Empty);
@@ -22,7 +24,34 @@ public sealed record ArrLinks(string Radarr, string Sonarr)
     {
         ArgumentNullException.ThrowIfNull(c);
         static string Pick(string link, string url) => ServiceHttp.NormalizeBaseUrl(string.IsNullOrWhiteSpace(link) ? url : link) ?? string.Empty;
-        return new ArrLinks(Pick(c.RadarrLinkUrl, c.RadarrUrl), Pick(c.SonarrLinkUrl, c.SonarrUrl));
+        return new ArrLinks(
+            Pick(c.RadarrLinkUrl, c.RadarrUrl),
+            Pick(c.SonarrLinkUrl, c.SonarrUrl),
+            Pick(c.SabnzbdLinkUrl, c.SabnzbdUrl),
+            Pick(c.QbittorrentLinkUrl, c.QbittorrentUrl));
+    }
+
+    /// <summary>The download client of the title's download: its name and web address.</summary>
+    /// <param name="i">The item.</param>
+    /// <returns>Name and address, or null without a download in a client the plugin knows or without an address.</returns>
+    public (string Name, string Url)? Client(TrackedItem i)
+    {
+        ArgumentNullException.ThrowIfNull(i);
+        foreach (var d in i.Downloads)
+        {
+            var link = d.Client switch
+            {
+                ClientKind.Sabnzbd when Sabnzbd.Length > 0 => ("SABnzbd", Sabnzbd + "/"),
+                ClientKind.QBittorrent when Qbittorrent.Length > 0 => ("qBittorrent", Qbittorrent + "/"),
+                _ => ((string, string)?)null,
+            };
+            if (link is not null)
+            {
+                return link;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The title's page: Radarr /movie/{tmdb id}, Sonarr /series/{slug}.</summary>

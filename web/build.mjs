@@ -1,6 +1,6 @@
 // Bundles the web client into the plugin's embedded resources.
 import { build } from 'esbuild';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
 
 const out = '../src/Jellyfin.Plugin.DownloadProgress/Web/dist';
 mkdirSync(out, { recursive: true });
@@ -15,4 +15,6 @@ await build({
 });
 copyFileSync('src/client.css', `${out}/client.css`);
 copyFileSync('src/sw.js', `${out}/sw.js`);
+// logos of Radarr, Sonarr, SABnzbd and qBittorrent for the quick-open pills (flat names: logo-radarr.svg)
+for (const f of readdirSync('assets/logos')) if (f.endsWith('.svg')) copyFileSync(`assets/logos/${f}`, `${out}/logo-${f}`);
 console.log('built', out);

@@ -9,6 +9,9 @@ vi.mock('../src/api', () => ({
   items: vi.fn(),
   count: vi.fn(async () => ({ Active: 0, Mine: 0, Version: 0 })),
   action: vi.fn(),
+  libraryScans: vi.fn(async () => []),
+  startScan: vi.fn(async () => []),
+  targets: vi.fn(async () => ({ Folders: [] })),
 }));
 
 describe('live updates', () => {
@@ -33,7 +36,8 @@ describe('live updates', () => {
 
     store.publish({ ...state([{ ...c, Step: 'Unpacking', Progress: 1 }], true), Version: 3 });
     expect(root.querySelector('.jdp-card')).not.toBe(li); // a new step redraws the card
-    expect(root.querySelector('.jdp-step')!.textContent).toBe('Unpacking');
+    expect(root.querySelector('.jdp-chain-pill')!.textContent).toBe('Unpacking');
+    expect(root.querySelector('.jdp-chain-pill')!.getAttribute('aria-current')).toBe('step');
   });
 });
 

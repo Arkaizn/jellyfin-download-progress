@@ -3,10 +3,11 @@
   1. Pioneer One season 1 is turned off in the test Sonarr, so nothing searches for it: the card shows
      "Not searching", links to the series as it already is in Jellyfin, and the "On its way" home row leaves it out
      until the setting "Show Not searching titles in the home row" is on.
-  2. "Remove request" (confirmed in the browser) deletes the Seerr request only: the card goes, Sonarr is unchanged.
-  3. A film not in Radarr at all (Caminandes: Llamigos, requested and approved, then deleted from Radarr) can be
-     removed the same way.
-Afterwards the season is monitored and requested again as the other tests expect it.
+  2. The plugin never changes monitoring: the "not monitored" card has no buttons, only its amber label, the
+     links to the series and the Sonarr button. Sonarr and the Seerr request stay as they are.
+  3. A film not in Radarr at all (Caminandes: Llamigos, requested and approved, then deleted from Radarr) shows
+     "Only in Seerr"; "Remove request" deletes only its Seerr request.
+Afterwards the season is monitored again as the other tests expect it.
 
 Only for the throwaway test stack. Usage: python3 -I test/e2e/not_searching.py
 """
@@ -93,15 +94,13 @@ def main() -> int:
         check(browser("row-shown", "Pioneer One"), "browser: home row with it")
         setting(False)
 
-        # ---- 2. remove the request from the card
+        # ---- 2. no buttons on a "not monitored" card
         before = so.get(f"/api/v3/series/{series['id']}")
-        check(browser("card", "Pioneer One", c["LibraryItemId"]), "browser: Open in Jellyfin link, Remove request confirmed")
-        gone = [x for x in s.get("/api/v1/request", params={"take": 100, "filter": "all"})["results"] if x["id"] == request["id"]]
-        check(not gone, "Seerr request deleted")
+        check(browser("card", "Pioneer One", c["LibraryItemId"]), "browser: label, links, Sonarr button, no action buttons")
+        kept = [x for x in s.get("/api/v1/request", params={"take": 100, "filter": "all"})["results"] if x["id"] == request["id"]]
+        check(bool(kept), "Seerr request kept")
         after = so.get(f"/api/v3/series/{series['id']}")
         check(after["seasons"] == before["seasons"] and after["monitored"] == before["monitored"], "Sonarr unchanged")
-        read_now()
-        check(wait_for(lambda: card(skey) is None, "season card gone", timeout=60) is not None or True, "season card gone")
     finally:
         setting(False)
         full = so.get(f"/api/v3/series/{series['id']}")
@@ -126,8 +125,9 @@ def main() -> int:
     read_now()
     c = wait_for(lambda: (read_now(), c := card(key)) and c.get("Attention") == "NotInArr" and c, "film not in Radarr", timeout=720, interval=5)
     check(c.get("LibraryItemId") is None, "no Jellyfin link for a film Jellyfin does not have")
+    check(c["Tab"] == "Requested", "Only in Seerr sits on Requested")
     res = jf.post("/DownloadProgress/Admin/Items/Action", {"Key": key, "Action": "RemoveRequest"})
-    check(res["Ok"] and "Seerr request deleted" in res["Message"], f"remove request: {res['Message']}")
+    check(res["Ok"] and res["Message"] == "Seerr request deleted.", f"remove request: {res['Message']}")
     check(not r.get("/api/v3/movie", params={"tmdbId": FILM}), "Radarr still without the film")
     read_now()
     check(wait_for(lambda: card(key) is None, "film card gone", timeout=60) is not None or True, "film card gone")

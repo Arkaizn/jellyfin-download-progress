@@ -30,7 +30,7 @@ public class ReconcilerTests
     private static RadarrMovie Movie(bool available = true, bool hasFile = false) => new()
     {
         Id = MovieId, TmdbId = Tmdb, Title = "Tears of Steel", Year = 2012, IsAvailable = available, HasFile = hasFile,
-        RootFolderPath = "/media/movies", QualityProfileId = 1,
+        RootFolderPath = "/media/movies", QualityProfileId = 1, LastSearchTime = T0.AddDays(-400),
     };
 
     private static ArrQueueRecord Record(string downloadId, string state = "downloading", string status = "downloading", double size = 100, double left = 60, int? movieId = MovieId) => new()
@@ -82,12 +82,13 @@ public class ReconcilerTests
 
         item = One(Snap(T0.AddDays(29), [Request(1, SeerrRequestStatus.Approved)], Movie()));
         Assert.Equal(AttentionReason.None, item.Attention); // no more "needs attention" after a day
-        Assert.Equal(Tab.Requested, item.Tab);
+        Assert.Equal(Tab.Active, item.Tab);
 
         var s = Snap(T0.AddDays(30), [Request(1, SeerrRequestStatus.Approved)], Movie());
         item = One(s);
         Assert.Equal(AttentionReason.NoReleaseFound, item.Attention);
-        Assert.Equal(Tab.NotFound, item.Tab);
+        Assert.Equal(Tab.Active, item.Tab);
+        Assert.True(item.NotFound);
         var alerts = DownloadProgress.Notifications.AlertPlanner.Plan([item], _memory, s.Now);
         Assert.DoesNotContain(alerts, a => a.Kind == DownloadProgress.Notifications.AlertKind.Attention); // a slow state, no push
     }
@@ -100,7 +101,8 @@ public class ReconcilerTests
         movie.Added = T0.AddDays(-40);
         movie.DigitalRelease = T0.AddYears(-3);
         var item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie));
-        Assert.Equal(Tab.NotFound, item.Tab);
+        Assert.Equal(Tab.Active, item.Tab);
+        Assert.True(item.NotFound);
         Assert.Equal(T0.AddDays(-40), item.SearchingSince);
 
         // added long ago, but only out on digital 10 days ago: still a normal search
@@ -109,13 +111,13 @@ public class ReconcilerTests
         movie.DigitalRelease = T0.AddDays(-10);
         movie.InCinemas = T0.AddDays(-100);
         item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie));
-        Assert.Equal(Tab.Requested, item.Tab);
+        Assert.Equal(Tab.Active, item.Tab);
         Assert.Equal(T0.AddDays(-10), item.SearchingSince);
 
         // the threshold is a setting
         _memory.Clear();
         _options.NotFoundAfter = TimeSpan.FromDays(7);
-        Assert.Equal(Tab.NotFound, One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie)).Tab);
+        Assert.True(One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie)).NotFound);
     }
 
     [Fact]
@@ -577,5 +579,89 @@ public class ReconcilerTests
         var upgrade = One(Snap(T0.AddSeconds(2), [req], Movie(hasFile: true), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading, 0.4)], inJellyfin: true));
         Assert.Contains(Guid.Parse("11111111-2222-3333-4444-555555555555"), upgrade.BarItemIds);
         Assert.NotNull(Projection.Card(upgrade, Guid.Empty, isAdmin: false).BarItemIds);
+    }
+
+    [Fact]
+    public void Approved_film_not_in_radarr_yet_sits_at_approved_on_active()
+    {
+        var s = Snap(T0, [Request(1, SeerrRequestStatus.Approved)]);
+        s.ArrRead.Add(ServiceNames.Radarr);
+        var item = One(s);
+        Assert.Equal(Step.Approved, item.Step);
+        Assert.Equal(AttentionReason.None, item.Attention);
+        Assert.Equal(Tab.Active, item.Tab);
+        Assert.Null(item.SearchingSince);
+
+        s.Now = T0.AddMinutes(11); // Seerr had its time: only in Seerr now
+        item = One(s);
+        Assert.Equal(AttentionReason.NotInArr, item.Attention);
+        Assert.Equal(Tab.Requested, item.Tab);
+    }
+
+    [Fact]
+    public void Monitored_film_radarr_never_searched_is_missing_on_requested_without_an_alert()
+    {
+        var movie = Movie();
+        movie.LastSearchTime = null;
+        var s = Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie);
+        s.ArrRead.Add(ServiceNames.Radarr);
+        Assert.Equal(AttentionReason.None, One(s).Attention); // Radarr may still start its search on add
+
+        s.Now = T0.AddMinutes(11);
+        var item = One(s);
+        Assert.Equal(AttentionReason.Missing, item.Attention);
+        Assert.True(item.NotSearched);
+        Assert.Equal(Tab.Requested, item.Tab);
+        Assert.Contains("never searched", item.AttentionDetail, StringComparison.Ordinal);
+        var alerts = DownloadProgress.Notifications.AlertPlanner.Plan([item], _memory, s.Now);
+        Assert.DoesNotContain(alerts, a => a.Kind == DownloadProgress.Notifications.AlertKind.Attention);
+
+        movie.LastSearchTime = T0.AddMinutes(12); // "Search" ran
+        s.Now = T0.AddMinutes(13);
+        item = One(s);
+        Assert.Equal(AttentionReason.None, item.Attention);
+        Assert.Equal(Step.Searching, item.Step);
+        Assert.Equal(Tab.Active, item.Tab);
+    }
+
+    [Fact]
+    public void Download_without_new_bytes_for_30_minutes_shows_no_progress()
+    {
+        var req = Request(1, SeerrRequestStatus.Approved);
+        TrackedItem At(int minutes, double progress) =>
+            One(Snap(T0.AddMinutes(minutes), [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading, progress)]));
+
+        Assert.False(At(0, 0.4).NoProgress);
+        Assert.False(At(29, 0.4).NoProgress);
+        var stuck = At(30, 0.4);
+        Assert.True(stuck.NoProgress);
+        Assert.Equal(AttentionReason.None, stuck.Attention); // a warning on the card, not a new alert
+        Assert.True(Projection.Card(stuck, Guid.Empty, isAdmin: false).NoProgress);
+        Assert.False(At(31, 0.5).NoProgress); // bytes moved again
+    }
+
+    [Fact]
+    public void Paused_download_never_shows_no_progress()
+    {
+        var req = Request(1, SeerrRequestStatus.Approved);
+        One(Snap(T0, [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Paused, 0.4)]));
+        var item = One(Snap(T0.AddHours(2), [req], Movie(), [Record("SAB1")], [Job("SAB1", ClientPhase.Paused, 0.4)]));
+        Assert.False(item.NoProgress);
+        Assert.Empty(_options.ProgressSeen);
+    }
+
+    [Fact]
+    public void Steps_are_saved_by_name_and_old_numbers_still_read()
+    {
+        // 0.3 wrote steps as numbers, before "Approved" existed: 1 was Searching, 3 Grabbed, 11 Ready
+        const string Old = """{"Key":"movie:1","StepTimes":{"1":"2026-12-01T12:00:00+00:00","3":"2026-12-01T13:00:00+00:00"},"Last":{"Key":"movie:1","Step":11}}""";
+        var mem = JsonSerializer.Deserialize<ItemMemory>(Old)!;
+        Assert.Equal([Step.Searching, Step.Grabbed], mem.StepTimes.Keys.Order());
+        Assert.Equal(Step.Ready, mem.Last!.Step);
+
+        var json = JsonSerializer.Serialize(mem);
+        Assert.Contains("\"Searching\":", json, StringComparison.Ordinal);
+        Assert.Contains("\"Step\":\"Ready\"", json, StringComparison.Ordinal);
+        Assert.Equal(Step.Ready, JsonSerializer.Deserialize<ItemMemory>(json)!.Last!.Step);
     }
 }

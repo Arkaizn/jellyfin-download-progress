@@ -41,6 +41,12 @@ public sealed class SettingsDto
     /// <summary>Gets or sets the Sonarr address for links (empty: the Sonarr URL).</summary>
     public string SonarrLinkUrl { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets the SABnzbd address for links (empty: the SABnzbd URL).</summary>
+    public string SabnzbdLinkUrl { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the qBittorrent address for links (empty: the qBittorrent URL).</summary>
+    public string QbittorrentLinkUrl { get; set; } = string.Empty;
+
     /// <summary>Gets or sets a value indicating whether the requester is notified.</summary>
     public bool NotifyRequester { get; set; }
 
@@ -97,11 +103,13 @@ public sealed class SettingsDto
             NotFoundAfterDays = c.NotFoundAfterDays,
             RadarrLinkUrl = c.RadarrLinkUrl,
             SonarrLinkUrl = c.SonarrLinkUrl,
+            SabnzbdLinkUrl = c.SabnzbdLinkUrl,
+            QbittorrentLinkUrl = c.QbittorrentLinkUrl,
             NotifyRequester = c.NotifyRequester,
             NotifyAdmins = c.NotifyAdmins,
             ShowNotSearchedInHomeRow = c.ShowNotSearchedInHomeRow,
             DeleteSeerrRequestOnArrDelete = c.DeleteSeerrRequestOnArrDelete,
-            HiddenRowStates = [.. c.HiddenRowStates],
+            HiddenRowStates = [.. RowStates.Normalize(c.HiddenRowStates)],
             WebhookIncludeRequesterName = c.WebhookIncludeRequesterName,
             GenericWebhookConfirmedHost = c.GenericWebhookConfirmedHost,
             PlaceholderRoot = c.PlaceholderRoot,
@@ -157,6 +165,12 @@ public sealed class SettingsUpdateDto
     /// <summary>Gets or sets the Sonarr address for links.</summary>
     public string? SonarrLinkUrl { get; set; }
 
+    /// <summary>Gets or sets the SABnzbd address for links.</summary>
+    public string? SabnzbdLinkUrl { get; set; }
+
+    /// <summary>Gets or sets the qBittorrent address for links.</summary>
+    public string? QbittorrentLinkUrl { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the requester is notified.</summary>
     public bool? NotifyRequester { get; set; }
 
@@ -207,11 +221,13 @@ public sealed class SettingsUpdateDto
             NotFoundAfterDays = NotFoundAfterDays ?? current.NotFoundAfterDays,
             RadarrLinkUrl = Url("Radarr link", RadarrLinkUrl ?? current.RadarrLinkUrl, errors),
             SonarrLinkUrl = Url("Sonarr link", SonarrLinkUrl ?? current.SonarrLinkUrl, errors),
+            SabnzbdLinkUrl = Url("SABnzbd link", SabnzbdLinkUrl ?? current.SabnzbdLinkUrl, errors),
+            QbittorrentLinkUrl = Url("qBittorrent link", QbittorrentLinkUrl ?? current.QbittorrentLinkUrl, errors),
             NotifyRequester = NotifyRequester ?? current.NotifyRequester,
             NotifyAdmins = NotifyAdmins ?? current.NotifyAdmins,
             ShowNotSearchedInHomeRow = ShowNotSearchedInHomeRow ?? current.ShowNotSearchedInHomeRow,
             DeleteSeerrRequestOnArrDelete = DeleteSeerrRequestOnArrDelete ?? current.DeleteSeerrRequestOnArrDelete,
-            HiddenRowStates = HiddenRowStates is null ? [.. current.HiddenRowStates] : [.. RowStates.All.Where(HiddenRowStates.Contains)],
+            HiddenRowStates = [.. RowStates.Normalize(HiddenRowStates ?? current.HiddenRowStates)],
             WebhookIncludeRequesterName = WebhookIncludeRequesterName ?? current.WebhookIncludeRequesterName,
             GenericWebhookConfirmedHost = (GenericWebhookConfirmedHost ?? current.GenericWebhookConfirmedHost).Trim().ToLowerInvariant(),
             PlaceholderRoot = (PlaceholderRoot ?? current.PlaceholderRoot).Trim(),

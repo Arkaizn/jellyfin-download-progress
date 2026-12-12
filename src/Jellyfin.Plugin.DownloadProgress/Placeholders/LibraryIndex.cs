@@ -86,7 +86,11 @@ public sealed class LibraryIndex : IJellyfinIndex
                 {
                     if (e.ParentIndexNumber is int season && e.IndexNumber is int number)
                     {
-                        result.TryAdd(ItemKeys.Episode(tvdb, season, number), e.Id);
+                        foreach (var n in EpisodeNumbers(number, e.IndexNumberEnd))
+                        {
+                            result.TryAdd(ItemKeys.Episode(tvdb, season, n), e.Id); // a double episode file holds each of them
+                        }
+
                         result.TryAdd(ItemKeys.Season(tvdb, season), e.SeasonId);
                     }
                 }
@@ -95,6 +99,13 @@ public sealed class LibraryIndex : IJellyfinIndex
 
         return result;
     }
+
+    /// <summary>The episode numbers one Jellyfin episode item holds: <c>IndexNumber</c> to <c>IndexNumberEnd</c>.</summary>
+    /// <param name="number">First episode number.</param>
+    /// <param name="end">Last episode number of a multi-episode file, if any.</param>
+    /// <returns>The numbers, at least <paramref name="number"/>.</returns>
+    internal static IEnumerable<int> EpisodeNumbers(int number, int? end) =>
+        end is int last && last > number && last - number < 50 ? Enumerable.Range(number, last - number + 1) : [number];
 
     /// <summary>Whether an item is a real file outside the placeholder folder.</summary>
     /// <param name="item">Item.</param>

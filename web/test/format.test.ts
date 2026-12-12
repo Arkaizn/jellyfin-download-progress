@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as f from '../src/format';
-import { actionsFor, arrLinks, externalUrl } from '../src/page';
+import { actionsFor, externalUrl, trouble } from '../src/page';
 import { order, rowCards } from '../src/homerow';
 import { card } from './fixtures';
 
@@ -25,6 +25,7 @@ describe('format', () => {
   it('problems win over the step and colour as problems', () => {
     const c = card({ Attention: 'ImportBlocked' });
     expect(f.posterLabel(c)).toBe('Import needs attention');
+    expect(f.posterLabel({ ...c, NoAccess: true })).toBe('No access');
     expect(f.tone(c)).toBe('problem');
   });
 
@@ -46,20 +47,28 @@ describe('format', () => {
     expect(actionsFor(card({ Step: 'WaitingForRelease', Tab: 'Waiting', OnHold: true, Downloads: [] })).map(a => a.label)).toEqual(['Search now']);
     expect(actionsFor(card({ Step: 'Ready', Tab: 'Ready' }))).toEqual([]);
     expect(actionsFor(card({ Step: 'WaitingForJellyfin', Tab: 'Active', Downloads: [], Attention: 'NotInJellyfin' })).map(a => a.label)).toEqual(['Scan now']);
+    // "Scan now" only on "Adding to Jellyfin", not on a season that still downloads with a scan state
     const season = actionsFor(card({ Step: 'Downloading', Tab: 'Active', Scan: { Attempts: 1, Running: false } }));
-    expect(season[0].action).toBe('Pause');
-    expect(season.at(-1)?.action).toBe('ScanNow');
-    const idle = actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }));
-    expect(idle.map(a => [a.action, a.label, a.danger])).toEqual([['RemoveRequest', 'Remove request', true]]);
-    expect(idle[0].ask).toContain('Files, Radarr/Sonarr and Jellyfin are not changed');
-    expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored' })).map(a => a.action)).toEqual(['RemoveRequest']);
-    expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored', ArrOnly: true }))).toEqual([]);
+    expect(season.map(a => a.action)).toEqual(['Pause', 'BlocklistAndSearch', 'Remove']);
+    // not searching: only in Seerr / missing get a way out; not monitored gets no buttons (monitoring never changes)
+    const seerrOnly = actionsFor(card({ Kind: 'movie', Step: 'Searching', Tab: 'Requested', Attention: 'NotInArr' }));
+    expect(seerrOnly.map(a => [a.action, a.label])).toEqual([['AddToArr', 'Add to Radarr'], ['RemoveRequest', 'Remove request']]);
+    expect(seerrOnly[1]?.ask).toContain('The Seerr request is deleted');
+    expect(seerrOnly[1]?.ask).toContain('Files are never deleted');
+    const missing = actionsFor(card({ Kind: 'season', Season: 2, Step: 'Searching', Tab: 'Requested', Attention: 'Missing' }));
+    expect(missing.map(a => [a.action, a.label])).toEqual([['SearchMissing', 'Search'], ['RemoveRequest', 'Remove request']]);
+    expect(missing[0]?.ask).toContain('Monitoring is not changed');
+    expect(missing[1]?.ask).toContain('the Sonarr entry are deleted');
+    expect(actionsFor(card({ Step: 'Searching', Tab: 'Requested', Attention: 'NotMonitored' }))).toEqual([]);
+    expect(actionsFor(card({ Kind: 'movie', Step: 'Searching', Tab: 'Requested', Attention: 'Missing', ArrOnly: true })).at(-1)?.action).toBe('RemoveFromArr');
     expect(actionsFor(card({ Step: 'Importing', Tab: 'Active', Downloads: [] })).map(a => a.action)).not.toContain('MarkWaiting');
-    const notFound = actionsFor(card({ Step: 'Searching', Tab: 'NotFound', Attention: 'NoReleaseFound', Downloads: [] }));
+    const notFound = actionsFor(card({ Step: 'Searching', Tab: 'Active', Attention: 'NoReleaseFound', Downloads: [] }));
     expect(notFound.map(a => [a.action, a.days ?? null])).toEqual([['SearchAgain', null], ['MarkWaiting', 90], ['MarkWaiting', 180], ['MarkWaiting', 365], ['RemoveRequest', null]]);
-    expect(notFound.at(-1)?.label).toBe('Remove request');
-    expect(notFound.at(-1)?.ask).toContain('No files are deleted');
-    expect(actionsFor(card({ Step: 'Searching', Tab: 'NotFound', Attention: 'NoReleaseFound', ArrOnly: true, Downloads: [] })).at(-1)?.label).toBe('Stop searching');
+    expect(notFound.at(-1)?.ask).toContain('Files are never deleted');
+    expect(actionsFor(card({ Kind: 'movie', Step: 'Searching', Tab: 'Active', Attention: 'NoReleaseFound', ArrOnly: true, Downloads: [] })).at(-1)?.label).toBe('Remove from Radarr');
+    expect(trouble(card({ Stalled: true }))).toBe(true);
+    expect(trouble(card({ NoProgress: true }))).toBe(true);
+    expect(trouble(card())).toBe(false);
   });
 
   it('says what the plugin does to bring an imported title into Jellyfin', () => {
@@ -77,23 +86,22 @@ describe('format', () => {
     expect(f.searchingFor('2026-12-10T08:00:00Z', now)).toBe('searching for 1 day');
     expect(f.searchingFor(undefined, now)).toBeNull();
     expect(f.tone({ Step: 'Searching', Attention: 'NoReleaseFound' })).toBe('wait');
-    expect(f.tone({ Step: 'Searching', Attention: 'NotInArr' })).toBe('problem');
+    expect(f.tone({ Step: 'Searching', Attention: 'NotInArr' })).toBe('wait');
   });
 
   it('home row leaves out "Not searching" titles unless the setting shows them', () => {
-    const items = [card({ Key: 'a' }), card({ Key: 'b', Attention: 'NotInArr' }), card({ Key: 'c', Attention: 'NotMonitored' }), card({ Key: 'd', Tab: 'NotFound' })];
+    const items = [card({ Key: 'a' }), card({ Key: 'b', Attention: 'NotInArr' }), card({ Key: 'c', Attention: 'NotMonitored' }), card({ Key: 'd', Step: 'Searching', Attention: 'NoReleaseFound' })];
     expect(rowCards({ Items: items }).map(c => c.Key)).toEqual(['a']);
     expect(rowCards({ Items: items, RowShowsNotSearched: false }).map(c => c.Key)).toEqual(['a']);
     expect(rowCards({ Items: items, RowShowsNotSearched: true }).map(c => c.Key)).toEqual(['a', 'b', 'c']);
   });
 
-  it('home row: ready, importing and errors, unpacking, downloading, grabbed, approved, requested, waiting by date', () => {
+  it('home row: importing and errors, unpacking, downloading (with starting), approved, requested, ready, waiting by date', () => {
     const list = order([
       card({ Key: 'wait-none', Tab: 'Waiting', Step: 'WaitingForRelease' }),
       card({ Key: 'requested', Tab: 'Requested', Step: 'PendingApproval' }),
-      card({ Key: 'approved', Tab: 'Requested', Step: 'Searching' }),
+      card({ Key: 'approved', Tab: 'Active', Step: 'Searching' }),
       card({ Key: 'wait-late', Tab: 'Waiting', Step: 'WaitingForRelease', ExpectedRelease: '2027-06-01T00:00:00Z' }),
-      card({ Key: 'grabbed', Tab: 'Active', Step: 'Grabbed' }),
       card({ Key: 'dl-other', Tab: 'Active', Step: 'Downloading', Mine: false }),
       card({ Key: 'dl-mine', Tab: 'Active', Step: 'Downloading', Mine: true }),
       card({ Key: 'unpacking', Tab: 'Active', Step: 'Unpacking' }),
@@ -102,7 +110,15 @@ describe('format', () => {
       card({ Key: 'wait-soon', Tab: 'Waiting', Step: 'WaitingForRelease', ExpectedRelease: '2027-01-15T00:00:00Z' }),
       card({ Key: 'ready', Tab: 'Ready', Step: 'Ready' }),
     ]);
-    expect(list.map(c => c.Key)).toEqual(['ready', 'failed', 'adding', 'unpacking', 'dl-mine', 'dl-other', 'grabbed', 'approved', 'requested', 'wait-soon', 'wait-late', 'wait-none']);
+    expect(list.map(c => c.Key)).toEqual(['failed', 'adding', 'unpacking', 'dl-mine', 'dl-other', 'approved', 'requested', 'ready', 'wait-soon', 'wait-late', 'wait-none']);
+  });
+
+  it('home row: a saved "Grabbed" hides downloading; ready opens the item for everyone; waiting shows its date', async () => {
+    const { rowHref } = await import('../src/homerow');
+    const items = [card({ Key: 'g', Step: 'Paused' }), card({ Key: 'd', Step: 'Downloading' }), card({ Key: 'u', Step: 'Unpacking' })];
+    expect(rowCards({ Items: items, RowHidden: ['Grabbed'] }).map(c => c.Key)).toEqual(['u']);
+    expect(rowHref(card({ Step: 'Ready', Tab: 'Ready', ItemId: 'abc', Mine: true }), true)).toBe('#/details?id=abc');
+    expect(f.posterLabel(card({ Step: 'WaitingForRelease', Tab: 'Waiting', ExpectedRelease: '2027-01-15T00:00:00Z' }))).toMatch(/^Expected .*2027/);
   });
 
   it('home row leaves out the hidden states', () => {
@@ -133,19 +149,51 @@ describe('episode air dates', () => {
   });
 });
 
-describe('open in radarr/sonarr', () => {
-  it('offers the title page and, while downloading, the queue', () => {
-    expect(arrLinks(card({ Kind: 'movie', ArrUrl: 'https://radarr.example.org/movie/603' })).map(l => l.text)).toEqual(['Open in Radarr']);
-    expect(arrLinks(card({ Kind: 'season', ArrUrl: 'http://sonarr:8989/series/pioneer-one', ArrQueueUrl: 'http://sonarr:8989/activity/queue' })).map(l => l.text))
-      .toEqual(['Open in Sonarr', 'Open Sonarr queue']);
-    expect(arrLinks(card({}))).toEqual([]);
+describe('step chain', () => {
+  const at = (c: Parameters<typeof f.chainIndex>[0]): string => f.CHAIN[f.chainIndex(c)];
+  it('puts every state on its step, as the spec table says', () => {
+    expect(at({ Step: 'PendingApproval' })).toBe('Requested');
+    expect(at({ Step: 'Approved' })).toBe('Approved');
+    expect(at({ Step: 'Searching', Attention: 'NotInArr' })).toBe('Approved');
+    expect(at({ Step: 'Searching', Attention: 'Missing' })).toBe('Approved');
+    expect(at({ Step: 'Searching' })).toBe('Searching');
+    expect(at({ Step: 'WaitingForRelease' })).toBe('Searching');
+    expect(at({ Step: 'Searching', Attention: 'NoReleaseFound' })).toBe('Searching');
+    expect(at({ Step: 'Paused' })).toBe('Downloading');
+    expect(at({ Step: 'Repairing' })).toBe('Unpacking');
+    expect(at({ Step: 'Importing', Attention: 'ImportBlocked' })).toBe('Importing');
+    expect(at({ Step: 'WaitingForJellyfin' })).toBe('Adding to Jellyfin');
+    expect(at({ Step: 'Ready' })).toBe('Ready');
   });
 
+  it('names and colours the pill', () => {
+    const p = (o: Partial<Parameters<typeof f.pillText>[0]>): [string, string] => {
+      const c = { Step: 'Downloading', Kind: 'movie' as const, Stalled: false, ...o };
+      return [f.pillText(c), f.pillKind(c)];
+    };
+    expect(p({ Step: 'PendingApproval' })).toEqual(['Waiting for approval', 'wait']);
+    expect(p({ Step: 'Approved' })).toEqual(['Approved', 'work']);
+    expect(p({ Step: 'Searching', Attention: 'NotInArr' })).toEqual(['Only in Seerr', 'warn']);
+    expect(p({ Step: 'Searching', Attention: 'NotMonitored', Kind: 'season' })).toEqual(['In Sonarr, not monitored', 'warn']);
+    expect(p({ Step: 'Searching', Attention: 'Missing' })).toEqual(['In Radarr, missing', 'warn']);
+    expect(p({ Step: 'Searching' })).toEqual(['Searching', 'wait']);
+    expect(p({ Step: 'WaitingForRelease', OnHold: true })).toEqual(['On hold', 'warn']);
+    expect(p({ Step: 'Searching', Attention: 'NoReleaseFound' })).toEqual(['Not found', 'warn']);
+    expect(p({ Step: 'Paused' })).toEqual(['Paused', 'warn']);
+    expect(p({ Stalled: true })).toEqual(['Stalled', 'warn']);
+    expect(p({ NoProgress: true })).toEqual(['No progress', 'warn']);
+    expect(p({ Attention: 'DownloadFailed' })).toEqual(['Download failed', 'problem']);
+    expect(p({ Step: 'WaitingForJellyfin' })).toEqual(['Adding to Jellyfin', 'work']);
+    expect(p({ Step: 'WaitingForJellyfin', Attention: 'NotInJellyfin' })).toEqual(['Imported, not in Jellyfin yet', 'problem']);
+    expect(p({ Step: 'Ready' })).toEqual(['Ready', 'done']);
+  });
+});
+
+describe('links to radarr/sonarr and the download clients', () => {
   it('accepts only plain http(s) addresses', () => {
     expect(externalUrl('https://radarr.example.org/movie/603')).toBe(true);
     expect(externalUrl('javascript:alert(1)')).toBe(false);
     expect(externalUrl('https://user@evil.example/')).toBe(false);
     expect(externalUrl('//evil.example/x')).toBe(false);
-    expect(arrLinks(card({ ArrUrl: 'javascript:alert(1)' }))).toEqual([]);
   });
 });

@@ -22,6 +22,7 @@ public sealed class JellyfinEnhancedCheck
 
     private readonly IPluginManager _plugins;
     private readonly IApplicationPaths _paths;
+    private (DateTime At, bool On) _calendar = (DateTime.MinValue, false);
 
     /// <summary>Initializes a new instance of the <see cref="JellyfinEnhancedCheck"/> class.</summary>
     /// <param name="plugins">Plugin manager.</param>
@@ -35,6 +36,33 @@ public sealed class JellyfinEnhancedCheck
     /// <summary>The overlapping features that are on right now.</summary>
     /// <returns>Notices, empty when JE is absent or its download features are off.</returns>
     public IReadOnlyList<OverlapNotice> Current()
+    {
+        var (active, xml) = Load();
+        return Evaluate(active, xml);
+    }
+
+    /// <summary>Whether Jellyfin Enhanced's Calendar page (<c>#/calendar</c>) is on; read at most once a minute.</summary>
+    /// <returns>True when on.</returns>
+    public bool CalendarPageOn()
+    {
+        var now = DateTime.UtcNow;
+        if (now - _calendar.At > TimeSpan.FromMinutes(1))
+        {
+            var (active, xml) = Load();
+            _calendar = (now, CalendarOn(active, xml));
+        }
+
+        return _calendar.On;
+    }
+
+    /// <summary>Whether JE's Calendar page is on (off by default in JE).</summary>
+    /// <param name="installed">Whether JE is installed and active.</param>
+    /// <param name="xml">Its settings file, or null.</param>
+    /// <returns>True when on.</returns>
+    public static bool CalendarOn(bool installed, string? xml) =>
+        installed && Read(xml).TryGetValue("CalendarPageEnabled", out var v) && string.Equals(v, "true", StringComparison.OrdinalIgnoreCase);
+
+    private (bool Active, string? Xml) Load()
     {
         var active = _plugins.Plugins.Any(p => p.Name == PluginName && p.Manifest.Status == PluginStatus.Active);
         var file = Path.Combine(_paths.PluginConfigurationsPath, ConfigFile);
@@ -51,7 +79,7 @@ public sealed class JellyfinEnhancedCheck
             }
         }
 
-        return Evaluate(active, xml);
+        return (active, xml);
     }
 
     /// <summary>Decides from JE's state and settings file.</summary>

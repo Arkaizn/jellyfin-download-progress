@@ -150,6 +150,9 @@ public sealed class RadarrMovie
     /// <summary>Gets or sets whether Radarr considers it released (minimum availability).</summary>
     public bool IsAvailable { get; set; }
 
+    /// <summary>Gets or sets when Radarr last searched for it; null when it never did.</summary>
+    public DateTimeOffset? LastSearchTime { get; set; }
+
     /// <summary>Gets or sets whether it is monitored.</summary>
     public bool Monitored { get; set; } = true;
 
@@ -254,6 +257,9 @@ public sealed class SonarrEpisode
 
     /// <summary>Gets or sets whether it is monitored.</summary>
     public bool Monitored { get; set; }
+
+    /// <summary>Gets or sets when Sonarr last searched for this episode; null when it never did.</summary>
+    public DateTimeOffset? LastSearchTime { get; set; }
 }
 
 /// <summary>A Radarr/Sonarr root folder.</summary>

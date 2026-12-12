@@ -20,30 +20,31 @@ public class BulkTargetsTests
     private static string[] Keys(AdminAction action, Tab tab) => AdminActions.BulkTargets(Items, action, tab).Select(i => i.Key).ToArray();
 
     [Fact]
-    public void Search_again_takes_the_searching_titles_of_the_requested_tab_that_radarr_or_sonarr_has()
-        => Assert.Equal(["movie:1", "tv:3:s1"], Keys(AdminAction.SearchAgain, Tab.Requested));
+    public void Search_again_on_active_takes_the_searching_and_not_found_titles_that_radarr_or_sonarr_has()
+        => Assert.Equal(["movie:1", "tv:3:s1", "movie:6"], Keys(AdminAction.SearchAgain, Tab.Active));
 
     [Fact]
-    public void Search_again_on_the_not_found_tab_takes_the_not_found_titles()
-        => Assert.Equal(["movie:6"], Keys(AdminAction.SearchAgain, Tab.NotFound));
+    public void Search_again_on_the_requested_tab_takes_nothing()
+        => Assert.Empty(Keys(AdminAction.SearchAgain, Tab.Requested));
 
     [Fact]
     public void Search_again_on_the_waiting_tab_takes_the_waiting_titles()
         => Assert.Equal(["tv:4:s2"], Keys(AdminAction.SearchAgain, Tab.Waiting));
 
     [Fact]
-    public void Remove_all_requests_takes_the_not_searching_titles_with_a_seerr_request()
+    public void Remove_all_requests_takes_the_not_searching_titles_with_a_seerr_request_except_not_monitored()
     {
         TrackedItem[] items =
         [
             new() { Key = "movie:1", IsMovie = true, Step = Step.Searching, Attention = AttentionReason.NotInArr, SeerrRequestIds = [1] },
-            new() { Key = "tv:2:s1", Step = Step.Searching, Attention = AttentionReason.NotMonitored, SeerrRequestIds = [2] },
+            new() { Key = "tv:2:s1", Step = Step.Searching, Attention = AttentionReason.Missing, SeerrRequestIds = [2] },
+            new() { Key = "tv:6:s1", Step = Step.Searching, Attention = AttentionReason.NotMonitored, SeerrRequestIds = [6] }, // no buttons, no bulk
             new() { Key = "movie:3", IsMovie = true, Step = Step.Searching, Attention = AttentionReason.NotInArr }, // no request
             new() { Key = "movie:4", IsMovie = true, Step = Step.Searching, ArrId = 4, SeerrRequestIds = [4] }, // searching
             new() { Key = "movie:5", IsMovie = true, Step = Step.PendingApproval, Attention = AttentionReason.NotInArr, SeerrRequestIds = [5] },
         ];
         Assert.Equal(["movie:1", "tv:2:s1"], AdminActions.BulkTargets(items, AdminAction.RemoveRequest, Tab.Requested).Select(i => i.Key));
-        Assert.Empty(AdminActions.BulkTargets(items, AdminAction.RemoveRequest, Tab.NotFound));
+        Assert.Empty(AdminActions.BulkTargets(items, AdminAction.RemoveRequest, Tab.Active));
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public class BulkTargetsTests
         => Assert.Equal(["movie:7"], Keys(AdminAction.Approve, Tab.Requested));
 
     [Theory]
-    [InlineData(AdminAction.SearchAgain, Tab.Active)]
+    [InlineData(AdminAction.SearchAgain, Tab.Requested)]
     [InlineData(AdminAction.SearchAgain, Tab.Ready)]
     [InlineData(AdminAction.Remove, Tab.Active)]
     [InlineData(AdminAction.BlocklistAndSearch, Tab.Active)]

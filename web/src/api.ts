@@ -1,4 +1,4 @@
-import type { ActionResult, CountResponse, ItemsResponse } from './types';
+import type { ActionResult, CountResponse, ItemsResponse, LibraryScan, TargetsResponse } from './types';
 
 interface JellyfinApiClient {
   getUrl(path: string, params?: Record<string, string>): string;
@@ -62,15 +62,32 @@ export async function bulk(act: 'SearchAgain' | 'Approve' | 'RemoveRequest', tab
   return (await res.json()) as ActionResult;
 }
 
-export async function action(key: string, act: string, days?: number): Promise<ActionResult> {
+/** Runs one admin action on a card; `rootFolder` and `profileId` for Approve / AddToArr (chosen in the dialog). */
+export async function action(key: string, act: string, days?: number, rootFolder?: string, profileId?: number): Promise<ActionResult> {
   const res = await fetch(url('DownloadProgress/Admin/Items/Action'), {
     method: 'POST',
     headers: headers({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ Key: key, Action: act, Days: days }),
+    body: JSON.stringify({ Key: key, Action: act, Days: days, RootFolder: rootFolder, ProfileId: profileId }),
   });
   if (res.status === 403) return { Ok: false, Message: 'Only admins can do this.' };
   if (!res.ok) return { Ok: false, Message: `Failed (HTTP ${res.status}).` };
   return (await res.json()) as ActionResult;
+}
+
+/** The root folders Approve / "Add to" can use for a card (Seerr's default server). */
+export async function targets(key: string): Promise<TargetsResponse> {
+  return getJson<TargetsResponse>('DownloadProgress/Admin/Items/Targets', { key });
+}
+
+/** Every Jellyfin library and its scan state. */
+export async function libraryScans(): Promise<LibraryScan[]> {
+  return getJson<LibraryScan[]>('DownloadProgress/Admin/Libraries/Scans');
+}
+
+/** Starts a scan of one library, or of all (no id). */
+export async function startScan(id?: string): Promise<LibraryScan[] | null> {
+  const r = await postJson<LibraryScan[]>('DownloadProgress/Admin/Libraries/Scan', { Id: id ?? null });
+  return r.ok ? r.data : null;
 }
 
 export function itemImage(id: string, height = 300): string {
@@ -84,8 +101,8 @@ export async function postJson<T>(path: string, body: unknown): Promise<{ ok: bo
   return { ok: res.ok, status: res.status, data };
 }
 
-export async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(url(path), { headers: headers(), cache: 'no-store' });
+export async function getJson<T>(path: string, params?: Record<string, string>): Promise<T> {
+  const res = await fetch(url(path, params), { headers: headers(), cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as T;
 }

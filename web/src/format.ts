@@ -3,8 +3,8 @@ import type { Card, Episode, Summary } from './types';
 const STEP: Record<string, string> = {
   PendingApproval: 'Waiting for approval',
   Searching: 'Searching',
+  Approved: 'Approved',
   WaitingForRelease: 'Waiting for release',
-  Grabbed: 'Grabbed',
   Downloading: 'Downloading',
   Paused: 'Paused',
   Verifying: 'Verifying',
@@ -18,21 +18,44 @@ const STEP: Record<string, string> = {
 const ATTENTION: Record<string, string> = {
   DownloadFailed: 'Download failed',
   ImportBlocked: 'Import needs attention',
-  NoReleaseFound: 'No release found',
+  NoReleaseFound: 'Not found',
   ClientUnavailable: 'Download client not reachable',
   ArrUnavailable: 'Radarr or Sonarr not reachable',
   NotInJellyfin: 'Imported, not in Jellyfin yet',
-  NotInArr: 'Not searching: not in Radarr/Sonarr',
-  NotMonitored: 'Not searching: not monitored',
+  NotInArr: 'Only in Seerr',
+  NotMonitored: 'Not monitored',
+  Missing: 'Missing',
 };
 
-/** Radarr/Sonarr will not search for this card (it is not there, or not monitored). */
+/** Radarr/Sonarr will not search for this card (it is not there, not monitored, or never searched). */
 export function notSearched(c: { Attention?: string | null }): boolean {
-  return c.Attention === 'NotInArr' || c.Attention === 'NotMonitored';
+  return c.Attention === 'NotInArr' || c.Attention === 'NotMonitored' || c.Attention === 'Missing';
+}
+
+/** Searched longer than NotFoundAfterDays: shown on Active in the "Not found" section. */
+export function notFound(c: { Attention?: string | null }): boolean {
+  return c.Attention === 'NoReleaseFound';
+}
+
+/** Radarr for films, Sonarr for seasons. */
+export function arrName(c: Pick<Card, 'Kind'>): 'Radarr' | 'Sonarr' {
+  return c.Kind === 'movie' ? 'Radarr' : 'Sonarr';
 }
 
 /** The chain shown on a card, in order. */
-export const CHAIN = ['Requested', 'Approved', 'Grabbed', 'Downloading', 'Unpacking', 'Importing', 'Ready'] as const;
+export const CHAIN = ['Requested', 'Approved', 'Searching', 'Downloading', 'Unpacking', 'Importing', 'Adding to Jellyfin', 'Ready'] as const;
+
+/** Hover text per step. */
+export const CHAIN_HELP: Record<(typeof CHAIN)[number], string> = {
+  Requested: 'Someone asked for it in Seerr',
+  Approved: 'Approved in Seerr and passed on to Radarr/Sonarr',
+  Searching: 'Radarr/Sonarr is looking for a release',
+  Downloading: 'A release was picked; the download client is downloading it',
+  Unpacking: 'The download client checks, repairs and unpacks the files',
+  Importing: 'Radarr/Sonarr moves the finished file into the library folder',
+  'Adding to Jellyfin': 'Jellyfin scans that library and adds the title',
+  Ready: 'In Jellyfin and ready to play',
+};
 
 export function stepLabel(step: string): string {
   return STEP[step] ?? step;
@@ -42,26 +65,43 @@ export function attentionLabel(reason: string | undefined): string | null {
   return reason ? ATTENTION[reason] ?? 'Needs attention' : null;
 }
 
-/** Index in CHAIN that the step has reached. */
-export function chainIndex(step: string): number {
-  switch (step) {
+/** Index in CHAIN that the card has reached; titles Radarr/Sonarr does not search for sit at Approved. */
+export function chainIndex(c: Pick<Card, 'Step' | 'Attention'>): number {
+  if (notSearched(c) && c.Step !== 'PendingApproval') return 1;
+  switch (c.Step) {
     case 'PendingApproval': return 0;
-    case 'Searching': case 'WaitingForRelease': return 1;
-    case 'Grabbed': return 2;
+    case 'Approved': return 1;
+    case 'Searching': case 'WaitingForRelease': return 2;
     case 'Downloading': case 'Paused': return 3;
     case 'Verifying': case 'Repairing': case 'Unpacking': return 4;
-    case 'Importing': case 'WaitingForJellyfin': return 5;
-    case 'Ready': return 6;
+    case 'Importing': return 5;
+    case 'WaitingForJellyfin': return 6;
+    case 'Ready': return 7;
     default: return 0;
   }
 }
 
+/** The word in the current step's pill. */
+export function pillText(c: Pick<Card, 'Step' | 'Attention' | 'Kind' | 'OnHold' | 'Stalled' | 'NoProgress'>): string {
+  if (c.Attention === 'NotMonitored') return `In ${arrName(c)}, not monitored`;
+  if (c.Attention === 'Missing') return `In ${arrName(c)}, missing`;
+  return attentionLabel(c.Attention) ?? (c.OnHold ? 'On hold' : c.Stalled ? 'Stalled' : c.NoProgress ? 'No progress' : stepLabel(c.Step));
+}
+
+/** The pill's colour: problem (red), warn (amber), or the step's tone. */
+export function pillKind(c: Pick<Card, 'Step' | 'Attention' | 'OnHold' | 'Stalled' | 'NoProgress'>): 'problem' | 'warn' | 'done' | 'work' | 'wait' {
+  if (c.Attention && !notFound(c) && !notSearched(c)) return 'problem';
+  if (notFound(c) || notSearched(c) || c.Step === 'Paused' || c.OnHold || c.Stalled || c.NoProgress) return 'warn';
+  return tone(c);
+}
+
 /** Kind of step for colouring: work, wait, done or problem. */
 export function tone(c: Pick<Card, 'Step' | 'Attention'>): 'problem' | 'done' | 'work' | 'wait' {
-  if (c.Attention === 'NoReleaseFound') return 'wait'; // the Not found tab: a slow state, not an error
+  if (notFound(c) || notSearched(c)) return 'wait'; // slow states, not errors
   if (c.Attention) return 'problem';
   if (c.Step === 'Ready') return 'done';
   if (['PendingApproval', 'Searching', 'WaitingForRelease', 'Paused'].includes(c.Step)) return 'wait';
+  // Approved (not yet in Radarr/Sonarr) is work in progress
   return 'work';
 }
 
@@ -123,11 +163,32 @@ export function seasonLines(s: Summary | undefined): { count: string; states: st
 }
 
 /** Short label under a poster. */
+/** The note on the caller's own card in a library they cannot open (no library name). */
+export function noAccessNote(c: Pick<Card, 'Step'>): string {
+  return `This title ${c.Step === 'Ready' ? 'went' : 'goes'} into a library you don't have access to. Ask the admin for access.`;
+}
+
 export function posterLabel(c: Card): string {
+  if (c.NoAccess) return 'No access';
   const problem = attentionLabel(c.Attention);
   if (problem) return problem;
   if (c.Step === 'Downloading') return `Downloading ${Math.floor(c.Progress * 100)} %`;
-  return stepLabel(c.Step);
+  const expected = c.Step === 'WaitingForRelease' && !c.OnHold ? date(c.ExpectedRelease) : null;
+  if (expected) return `Expected ${expected}`;
+  return c.OnHold ? 'On hold' : stepLabel(c.Step);
+}
+
+/** The time note at the top right of a card. */
+export function cardNote(c: Card, now = Date.now()): string | null {
+  if ((notFound(c) || c.Step === 'Searching') && !notSearched(c)) return searchingFor(c.SearchingSince, now);
+  if (c.Tab === 'Waiting') {
+    if (c.OnHold) return 'on hold, not searching';
+    const expected = date(c.ExpectedRelease);
+    if (expected) return `expected ${expected}`;
+    const retry = date(c.RetryAt);
+    return retry ? `next try ${retry}` : null;
+  }
+  return timeNote(c);
 }
 
 /** Jellyfin ids come with or without dashes; cards in the DOM carry them without. */

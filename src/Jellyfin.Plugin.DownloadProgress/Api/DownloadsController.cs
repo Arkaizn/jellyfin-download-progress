@@ -22,6 +22,7 @@ public class DownloadsController : ControllerBase
     private readonly ViewerRegistry _viewers;
     private readonly IConfigProvider _config;
     private readonly ILibraryAccess _access;
+    private readonly JellyfinEnhancedCheck? _enhanced;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DownloadsController"/> class.
@@ -31,8 +32,10 @@ public class DownloadsController : ControllerBase
     /// <param name="config">Configuration, for the admins' Radarr/Sonarr links.</param>
     /// <param name="scans">Scans of imported titles.</param>
     /// <param name="access">Library access of normal users.</param>
-    public DownloadsController(TrackingService tracking, ViewerRegistry viewers, IConfigProvider config, ILibraryAccess access, ImportScans scans)
+    /// <param name="enhanced">Jellyfin Enhanced check (its Calendar page).</param>
+    public DownloadsController(TrackingService tracking, ViewerRegistry viewers, IConfigProvider config, ILibraryAccess access, ImportScans scans, JellyfinEnhancedCheck? enhanced = null)
     {
+        _enhanced = enhanced;
         _scans = scans;
         _access = access;
         _tracking = tracking;
@@ -58,8 +61,10 @@ public class DownloadsController : ControllerBase
         var links = admin ? ArrLinks.From(_config.Current) : null;
         var (access, signature) = admin ? (UserAccess.Nothing, string.Empty) : _access.For(user);
         var config = _config.Current;
-        var row = (config.ShowNotSearchedInHomeRow ? "s" : "h") + string.Join(',', config.HiddenRowStates);
-        var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{row}{(admin ? "a" + (uint)links!.GetHashCode() + "s" + _scans.Version : "u" + signature)}\"");
+        var hidden = RowStates.Normalize(config.HiddenRowStates).ToList();
+        var calendar = _enhanced?.CalendarPageOn() == true ? "#/calendar" : null;
+        var row = (config.ShowNotSearchedInHomeRow ? "s" : "h") + (calendar is null ? "-" : "c") + string.Join(',', hidden);
+        var etag = string.Create(CultureInfo.InvariantCulture, $"W/\"{state.Version}-{row}{(admin ? "a" + (uint)links!.GetHashCode() + "s" + _scans.Version : "u" + signature + "-" + user.ToString("N"))}\"");
         Response.Headers.CacheControl = "private, no-cache";
         Response.Headers.ETag = etag;
         if (Request.Headers.IfNoneMatch.Contains(etag))
@@ -67,15 +72,27 @@ public class DownloadsController : ControllerBase
             return StatusCode(StatusCodes.Status304NotModified);
         }
 
-        var response = Projection.For(state, user, admin, links, admin ? null : i => Visibility.CanSee(i, access, config));
+        var response = Projection.For(state, user, admin, links,
+            admin ? null : i => Visibility.CanSee(i, access, config),
+            admin ? null : i => Visibility.See(i, access, config) == Sight.NoAccess);
         response.RowShowsNotSearched = config.ShowNotSearchedInHomeRow;
-        response.RowHidden = [.. config.HiddenRowStates];
+        response.RowHidden = hidden;
+        response.CalendarUrl = calendar;
+        if (!admin)
+        {
+            // the film or series a card links to: only when this user may open it in Jellyfin
+            foreach (var card in response.Items.Where(c => c.LibraryItemId is { } id && access.ItemVisible(id) != true))
+            {
+                card.LibraryItemId = null;
+            }
+        }
+
         if (admin)
         {
             var scans = _scans.Current;
             foreach (var card in response.Items)
             {
-                if (scans.TryGetValue(card.Key, out var x))
+                if (card.Step == nameof(Step.WaitingForJellyfin) && scans.TryGetValue(card.Key, out var x)) // "Scan now" only while adding to Jellyfin
                 {
                     card.Scan = new ScanDto(x.Attempts, x.LastAt, x.NextAt, x.Folder, x.Problem, x.Running);
                 }
@@ -94,7 +111,8 @@ public class DownloadsController : ControllerBase
     public ActionResult<object> GetCount()
     {
         var (user, admin) = Caller();
-        var items = _tracking.Current.Items.Where(i => i.Tab == Tab.Active).ToList();
+        // the badge counts the Active tab without the "Not found" section (titles that search for weeks)
+        var items = _tracking.Current.Items.Where(i => i.Tab == Tab.Active && !i.NotFound).ToList();
         if (!admin)
         {
             var access = _access.For(user).Access;

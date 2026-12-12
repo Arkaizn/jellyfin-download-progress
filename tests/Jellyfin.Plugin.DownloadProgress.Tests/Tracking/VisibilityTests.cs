@@ -43,6 +43,57 @@ public class VisibilityTests
     }
 
     [Fact]
+    public void While_the_library_is_unknown_only_the_requester_sees_their_own_request()
+    {
+        var alice = MoviesOnly with { UserId = Alice };
+        var bob = MoviesOnly with { UserId = Guid.NewGuid() };
+        var pending = Film("/media/movies");
+        pending.RootFolder = null; // pending approval, or not in Radarr/Sonarr yet
+        pending.Step = Step.PendingApproval;
+        Assert.True(Visibility.CanSee(pending, alice, Config));
+        Assert.False(Visibility.CanSee(pending, bob, Config));
+        Assert.True(Visibility.CanSee(Film("/media/unmapped"), alice, Config)); // no mapping for the folder: also unknown
+        Assert.False(Visibility.CanSee(Film("/media/unmapped"), bob, Config));
+    }
+
+    [Fact]
+    public void A_known_library_the_requester_cannot_open_hides_even_their_own_request()
+    {
+        var alice = MoviesOnly with { UserId = Alice };
+        Assert.False(Visibility.CanSee(Film("/media/anime-movies"), alice, Config)); // mapped to Anime Movies
+        var season = Film("/media/movies");
+        season.RootFolder = null;
+        season.LibraryItemId = InAnime; // a new season of a series in a library she cannot open
+        Assert.False(Visibility.CanSee(season, alice, Config));
+        season.LibraryItemId = InMovies;
+        Assert.True(Visibility.CanSee(season, alice, Config));
+    }
+
+    [Fact]
+    public void The_requester_keeps_their_card_in_a_closed_library_without_any_jellyfin_id_and_others_do_not()
+    {
+        var alice = MoviesOnly with { UserId = Alice };
+        var bob = MoviesOnly with { UserId = Guid.NewGuid() };
+        var mapped = Film("/media/anime-movies"); // mapped to Anime Movies, which neither can open
+        var real = Film("/media/movies", InAnime); // Jellyfin has it in Anime Movies
+        Assert.Equal(Sight.NoAccess, Visibility.See(mapped, alice, Config));
+        Assert.Equal(Sight.NoAccess, Visibility.See(real, alice, Config));
+        Assert.Equal(Sight.Hidden, Visibility.See(mapped, bob, Config));
+        Assert.Equal(Sight.Hidden, Visibility.See(real, bob, Config));
+        Assert.False(Visibility.CanSee(real, alice, Config)); // counters and alerts leave it out
+
+        var state = new TrackingState(1, [real], new HashSet<string>());
+        var card = Assert.Single(Projection.For(state, Alice, isAdmin: false,
+            canSee: i => Visibility.CanSee(i, alice, Config), noAccess: i => Visibility.See(i, alice, Config) == Sight.NoAccess).Items);
+        Assert.True(card.NoAccess);
+        Assert.Null(card.ItemId);
+        Assert.Null(card.LibraryItemId);
+        Assert.Empty(card.BarItemIds);
+        Assert.Empty(Projection.For(state, Admin, isAdmin: false,
+            canSee: i => Visibility.CanSee(i, bob, Config), noAccess: i => Visibility.See(i, bob, Config) == Sight.NoAccess).Items);
+    }
+
+    [Fact]
     public void Jellyfin_decides_for_titles_it_already_has()
     {
         // mapped to Movies, but the placeholder or old copy lies in Anime Movies: Jellyfin says no

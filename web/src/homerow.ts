@@ -11,12 +11,13 @@ const ROW = 'jdp-home-row';
 
 /** The cards the row shows: not those given up on (Not found), and "Not searching" ones only when the setting asks. */
 export function rowCards(s: { Items: Card[]; RowShowsNotSearched?: boolean; RowHidden?: string[] }): Card[] {
-  const hidden = new Set(s.RowHidden ?? []);
-  return s.Items.filter(c => c.Tab !== 'NotFound' && (s.RowShowsNotSearched === true || !f.notSearched(c)) && !hidden.has(rowState(c)));
+  // a saved "Grabbed" (before 0.4) hides "Downloading", which now holds it
+  const hidden = new Set((s.RowHidden ?? []).map(x => (x === 'Grabbed' ? 'Downloading' : x)));
+  return s.Items.filter(c => !f.notFound(c) && (s.RowShowsNotSearched === true || !f.notSearched(c)) && !hidden.has(rowState(c)));
 }
 
-/** The row's states, left to right (the settings page lists the same names to hide). */
-export const ROW_STATES = ['Ready', 'Importing', 'Unpacking', 'Downloading', 'Grabbed', 'Approved', 'Requested', 'Waiting'] as const;
+/** The row's states, left to right (the settings page lists the same names to hide; server: RowStates.All). */
+export const ROW_STATES = ['Importing', 'Unpacking', 'Downloading', 'Approved', 'Requested', 'Ready', 'Waiting'] as const;
 export type RowState = typeof ROW_STATES[number];
 
 /**
@@ -31,7 +32,6 @@ export function rowState(c: Card): RowState {
   if (c.Step === 'Importing' || c.Step === 'WaitingForJellyfin' || f.tone(c) === 'problem') return 'Importing';
   if (['Verifying', 'Repairing', 'Unpacking'].includes(c.Step)) return 'Unpacking';
   if (['Downloading', 'Paused'].includes(c.Step)) return 'Downloading';
-  if (c.Step === 'Grabbed') return 'Grabbed';
   return 'Approved';
 }
 
@@ -65,10 +65,12 @@ function rowBar(c: Card): HTMLElement {
 }
 
 /**
- * Where a poster leads. Own titles (and every title for admins) open the Downloads page at the card; a normal
- * user's page lists only their own requests, so someone else's title opens its Jellyfin item, or nothing.
+ * Where a poster leads. A ready title opens itself in Jellyfin, for everyone. Otherwise own titles (and every
+ * title for admins) open the Downloads page at the card; a normal user's page lists only their own requests,
+ * so someone else's title opens its Jellyfin item, or nothing.
  */
 export function rowHref(c: Card, isAdmin: boolean): string | null {
+  if (c.Step === 'Ready' && c.ItemId) return `#/details?id=${encodeURIComponent(c.ItemId)}`;
   if (c.Mine || isAdmin) return pageHref(c.Key);
   const id = c.ItemId ?? c.BarItemIds?.[0];
   return id ? `#/details?id=${encodeURIComponent(id)}` : null;

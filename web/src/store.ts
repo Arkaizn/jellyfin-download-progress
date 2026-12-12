@@ -59,15 +59,18 @@ function watched(): boolean {
   return false;
 }
 
-function moving(cards: Card[]): boolean {
-  return cards.some(c => c.Tab === 'Active' && !c.Attention && c.Step !== 'Paused');
+const MOVING = ['Downloading', 'Verifying', 'Repairing', 'Unpacking', 'Importing', 'WaitingForJellyfin'];
+
+/** Something changes by the second: a download, unpacking, an import or a scan (not a search, which takes days). */
+export function moving(cards: Card[]): boolean {
+  return cards.some(c => MOVING.includes(c.Step) && !c.Attention);
 }
 
 /** Hands cards to every view (the poller's path; also used by tests). */
 export function publish(data: ItemsResponse): void {
   state = data;
   lastVersion = data.Version;
-  setCount(data.Items.filter(c => c.Tab === 'Active' && (data.IsAdmin || c.Mine)).length);
+  setCount(data.Items.filter(c => c.Tab === 'Active' && c.Attention !== 'NoReleaseFound' && !c.NoAccess && (data.IsAdmin || c.Mine)).length);
   for (const l of listeners) l(data);
 }
 

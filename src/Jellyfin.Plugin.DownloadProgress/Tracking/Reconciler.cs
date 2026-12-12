@@ -28,6 +28,13 @@ public sealed class ReconcileOptions
 
     /// <summary>Gets or sets the unpack estimate: size and time spent so far → time left, or null without history.</summary>
     public Func<long, TimeSpan, TimeSpan?>? UnpackEstimate { get; set; }
+
+    /// <summary>Gets or sets after how long without new bytes a running download shows "No progress".</summary>
+    public TimeSpan NoProgressAfter { get; set; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>Gets or sets the bytes left per downloading item and since when they have not changed, kept by the
+    /// caller between reconciles (not saved: the bytes change every second; after a restart the wait starts again).</summary>
+    public IDictionary<string, BytesSeen> ProgressSeen { get; set; } = new Dictionary<string, BytesSeen>();
 }
 
 /// <summary>Result of one reconcile.</summary>
@@ -186,6 +193,7 @@ public static class Reconciler
             }
 
             Remember(item, d, mem, s.Now);
+            Progressing(item, options, s.Now);
             if (item.Step is Step.Verifying or Step.Repairing or Step.Unpacking)
             {
                 // a client's download time means nothing here; unpacking gets an estimate only with history
@@ -201,6 +209,11 @@ public static class Reconciler
             }
 
             items.Add(item);
+        }
+
+        foreach (var stale in options.ProgressSeen.Keys.Where(k => !items.Any(i => i.Key == k && i.Step == Step.Downloading)).ToList())
+        {
+            options.ProgressSeen.Remove(stale);
         }
 
         items.Sort(static (a, b) => a.FirstSeen.CompareTo(b.FirstSeen));
@@ -273,10 +286,15 @@ public static class Reconciler
             if (movie is null)
             {
                 NotSearched(item, s, mem, o, ServiceNames.Radarr, AttentionReason.NotInArr, "Radarr does not have this film, so nothing searches for it. It was probably removed there: send the request again from Seerr or add the film in Radarr.");
+                StillApproved(item);
             }
             else if (!movie.Monitored)
             {
                 NotSearched(item, s, mem, o, ServiceNames.Radarr, AttentionReason.NotMonitored, "Radarr does not monitor this film, so it never searches for it. Turn monitoring on in Radarr.");
+            }
+            else if (movie.LastSearchTime is null)
+            {
+                NotSearched(item, s, mem, o, ServiceNames.Radarr, AttentionReason.Missing, "Radarr has this film and monitors it, but never searched for it. Start a search.");
             }
         }
 
@@ -386,6 +404,7 @@ public static class Reconciler
             if (!pending)
             {
                 NotSearched(item, s, mem, o, ServiceNames.Sonarr, AttentionReason.NotInArr, "Sonarr does not have this show, so nothing searches for it. It was probably removed there: send the request again from Seerr or add the show in Sonarr.");
+                StillApproved(item);
             }
 
             Unavailable(item, s, null);
@@ -436,9 +455,14 @@ public static class Reconciler
                 var firstAired = states.Where(x => x.Step == Step.Searching).Min(x => x.AirDate);
                 Searching(item, mem, o, s.Now, series.Added is null ? null : Later(series.Added, firstAired));
                 var season = series.Seasons.FirstOrDefault(x => x.SeasonNumber == seasonNo);
+                var searching = states.Where(x => x.Step == Step.Searching).Select(x => x.EpisodeNumber).ToHashSet();
                 if (!series.Monitored || season is { Monitored: false })
                 {
                     NotSearched(item, s, mem, o, ServiceNames.Sonarr, AttentionReason.NotMonitored, $"Sonarr does not monitor season {seasonNo} of this show, so it never searches for it. Turn monitoring on in Sonarr.");
+                }
+                else if (searching.Count > 0 && episodes.Where(e => searching.Contains(e.EpisodeNumber)).All(e => e.LastSearchTime is null))
+                {
+                    NotSearched(item, s, mem, o, ServiceNames.Sonarr, AttentionReason.Missing, $"Sonarr has season {seasonNo} of this show and monitors it, but never searched for its missing episodes. Start a search.");
                 }
             }
         }
@@ -584,6 +608,43 @@ public static class Reconciler
 
         item.Attention = reason; // replaces "no release found": a search cannot find anything here
         item.AttentionDetail = detail;
+    }
+
+    /// <summary>
+    /// Approved in Seerr but not in Radarr/Sonarr yet, and not long enough to count as "only in Seerr": Seerr is
+    /// still passing it on, so the card sits at "Approved" instead of "Searching".
+    /// </summary>
+    private static void StillApproved(TrackedItem item)
+    {
+        if (item.Attention == AttentionReason.NotInArr)
+        {
+            return;
+        }
+
+        item.Step = Step.Approved;
+        item.SearchingSince = null;
+        if (item.Attention == AttentionReason.NoReleaseFound)
+        {
+            item.Attention = AttentionReason.None;
+        }
+    }
+
+    /// <summary>A running download whose bytes left have not changed for <see cref="ReconcileOptions.NoProgressAfter"/> shows "No progress".</summary>
+    private static void Progressing(TrackedItem item, ReconcileOptions o, DateTimeOffset now)
+    {
+        if (item.Step != Step.Downloading || item.Attention != AttentionReason.None || item.TotalBytes <= 0)
+        {
+            o.ProgressSeen.Remove(item.Key);
+            return;
+        }
+
+        if (!o.ProgressSeen.TryGetValue(item.Key, out var seen) || seen.LeftBytes != item.LeftBytes)
+        {
+            o.ProgressSeen[item.Key] = new BytesSeen(item.LeftBytes, now);
+            return;
+        }
+
+        item.NoProgress = now - seen.Since >= o.NoProgressAfter;
     }
 
     private static void Apply(TrackedItem item, Snapshot d)
@@ -844,6 +905,11 @@ public static class Reconciler
         public bool FromMemoryOnly { get; set; }
     }
 }
+
+/// <summary>The bytes left of a running download and since when they have been the same.</summary>
+/// <param name="LeftBytes">Bytes left.</param>
+/// <param name="Since">First seen with this value.</param>
+public sealed record BytesSeen(long LeftBytes, DateTimeOffset Since);
 
 /// <summary>An item the reconciler stopped following: when, and the latest arr grab it knew then.</summary>
 /// <param name="RemovedAt">When it was removed.</param>

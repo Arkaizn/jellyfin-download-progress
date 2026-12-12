@@ -25,7 +25,7 @@ public class ReconcilerSeasonTests
         Enumerable.Range(1, count).Select(n => new SonarrEpisode
         {
             Id = 100 + n, SeriesId = SeriesId, SeasonNumber = 1, EpisodeNumber = n, Title = $"Episode {n}",
-            HasFile = hasFile?.Invoke(n) ?? false, AirDateUtc = aired is null ? T0.AddYears(-10) : aired(n), Monitored = true,
+            HasFile = hasFile?.Invoke(n) ?? false, AirDateUtc = aired is null ? T0.AddYears(-10) : aired(n), Monitored = true, LastSearchTime = T0.AddYears(-1),
         }).ToList();
 
     private static ArrQueueRecord Rec(int episode, string downloadId, double size = 100, double left = 50) => new()
@@ -102,7 +102,8 @@ public class ReconcilerSeasonTests
         var s = Snap(T0, Episodes(3));
         s.Series[SeriesId].Added = T0.AddDays(-50);
         var item = One(s);
-        Assert.Equal(Tab.NotFound, item.Tab);
+        Assert.Equal(Tab.Active, item.Tab);
+        Assert.True(item.NotFound);
         Assert.Equal(AttentionReason.NoReleaseFound, item.Attention);
         Assert.Equal(T0.AddDays(-50), item.SearchingSince);
 
@@ -111,7 +112,7 @@ public class ReconcilerSeasonTests
         s = Snap(T0, Episodes(3, aired: n => T0.AddDays(-6 + n)));
         s.Series[SeriesId].Added = T0.AddDays(-50);
         item = One(s);
-        Assert.Equal(Tab.Requested, item.Tab);
+        Assert.Equal(Tab.Active, item.Tab);
         Assert.Equal(T0.AddDays(-5), item.SearchingSince);
     }
 
@@ -223,6 +224,27 @@ public class ReconcilerSeasonTests
         One(Snap(T0, Episodes(6), queue: [Rec(3, "SAB3")], jobs: [new ClientDownload("SAB3", ClientKind.Sabnzbd, ClientPhase.Downloading, 0.5, 100, 50, null, null)]));
         var item = One(Snap(T0.AddMinutes(1), Episodes(6, hasFile: n => n == 3)));
         Assert.Equal(Step.WaitingForJellyfin, item.Step);
+        Assert.Equal(Tab.Active, item.Tab);
+    }
+
+    [Fact]
+    public void Season_whose_missing_episodes_sonarr_never_searched_is_missing()
+    {
+        var eps = Episodes(3, hasFile: n => n == 1);
+        eps[1].LastSearchTime = null;
+        eps[2].LastSearchTime = null;
+        var s = Snap(T0, eps, inJellyfin: [1]);
+        s.ArrRead.Add(ServiceNames.Sonarr);
+        One(s);
+        s.Now = T0.AddMinutes(11);
+        var item = One(s);
+        Assert.Equal(AttentionReason.Missing, item.Attention);
+        Assert.Equal(Tab.Requested, item.Tab);
+
+        eps[2].LastSearchTime = T0.AddMinutes(12); // one of them was searched: Sonarr works on it
+        s.Now = T0.AddMinutes(13);
+        item = One(s);
+        Assert.Equal(AttentionReason.None, item.Attention);
         Assert.Equal(Tab.Active, item.Tab);
     }
 }

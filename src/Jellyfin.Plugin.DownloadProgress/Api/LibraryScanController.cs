@@ -1,0 +1,52 @@
+using System.Net.Mime;
+using Jellyfin.Plugin.DownloadProgress.Placeholders;
+using MediaBrowser.Common.Api;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Jellyfin.Plugin.DownloadProgress.Api;
+
+/// <summary>"Scan library" on the Downloads page (admins).</summary>
+[ApiController]
+[Route("DownloadProgress/Admin/Libraries")]
+[Authorize(Policy = Policies.RequiresElevation)]
+[Produces(MediaTypeNames.Application.Json)]
+public class LibraryScanController : ControllerBase
+{
+    private readonly LibraryScans _scans;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LibraryScanController"/> class.
+    /// </summary>
+    /// <param name="scans">Library scans.</param>
+    public LibraryScanController(LibraryScans scans) => _scans = scans;
+
+    /// <summary>Gets every library and its scan (Jellyfin's own percent while it scans).</summary>
+    /// <returns>The libraries.</returns>
+    [HttpGet("Scans")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<IReadOnlyList<LibraryScan>> Get()
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(_scans.Current());
+    }
+
+    /// <summary>Starts a scan of one library, or of all of them when no id is given.</summary>
+    /// <param name="body">The library id, or none for all.</param>
+    /// <returns>The libraries after starting.</returns>
+    [HttpPost("Scan")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<IReadOnlyList<LibraryScan>> Start([FromBody] ScanRequest body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return Ok(_scans.Start(body.Id));
+    }
+}
+
+/// <summary>A scan request.</summary>
+public sealed class ScanRequest
+{
+    /// <summary>Gets or sets the library id; null scans every library.</summary>
+    public Guid? Id { get; set; }
+}

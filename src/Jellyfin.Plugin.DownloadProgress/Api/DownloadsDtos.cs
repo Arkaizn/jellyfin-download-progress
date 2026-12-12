@@ -19,6 +19,9 @@ public sealed class DownloadsResponse
     /// <summary>Gets or sets whether the "On its way" home row also shows titles nothing searches for.</summary>
     public bool RowShowsNotSearched { get; set; }
 
+    /// <summary>Gets or sets the address of a calendar page in Jellyfin (Jellyfin Enhanced's), or null when there is none.</summary>
+    public string? CalendarUrl { get; set; }
+
     /// <summary>Gets or sets the states the home row leaves out.</summary>
 #pragma warning disable CA1002, CA2227
     public List<string> RowHidden { get; set; } = [];
@@ -34,7 +37,7 @@ public sealed class CardDto
     /// <summary>Gets or sets the key.</summary>
     public string Key { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the film or series as it is already in Jellyfin, for a title nothing searches for.</summary>
+    /// <summary>Gets or sets the real film or series already in Jellyfin (never a placeholder), for the card's Jellyfin link.</summary>
     public Guid? LibraryItemId { get; set; }
 
     /// <summary>Gets or sets, for admins, where bringing an imported title into Jellyfin stands (null otherwise).</summary>
@@ -91,8 +94,14 @@ public sealed class CardDto
     /// <summary>Gets or sets whether the torrent has no peers.</summary>
     public bool Stalled { get; set; }
 
+    /// <summary>Gets or sets whether the downloaded bytes have not grown for 30 minutes while downloading.</summary>
+    public bool NoProgress { get; set; }
+
     /// <summary>Gets or sets whether the caller requested it.</summary>
     public bool Mine { get; set; }
+
+    /// <summary>Gets or sets whether the caller's own request went into a library they cannot open (no Jellyfin ids then).</summary>
+    public bool NoAccess { get; set; }
 
     /// <summary>Gets or sets whether it came only from Radarr/Sonarr.</summary>
     public bool ArrOnly { get; set; }
@@ -117,6 +126,12 @@ public sealed class CardDto
 
     /// <summary>Gets or sets the Radarr/Sonarr queue page while it downloads (admins only).</summary>
     public string? ArrQueueUrl { get; set; }
+
+    /// <summary>Gets or sets the download client's name ("SABnzbd", "qBittorrent") while a download exists (admins only).</summary>
+    public string? ClientName { get; set; }
+
+    /// <summary>Gets or sets the download client's web address (admins only).</summary>
+    public string? ClientUrl { get; set; }
 
     /// <summary>Gets or sets the retry date.</summary>
     public DateTimeOffset? RetryAt { get; set; }

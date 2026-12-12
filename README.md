@@ -3,26 +3,31 @@
 A Jellyfin server plugin that shows where every requested film or show stands, inside Jellyfin. It follows each
 request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the import, up to "ready to watch".
 
-- A **Downloads** page in the sidebar with the tabs *Active*, *Requested*, *Not found*, *Waiting* and *Ready*.
-  *Not found* collects released titles that were searched for 30 days (adjustable) without a release.
-  Users see their own requests there; admins see everyone's, with an All / Mine / Others switch.
+- A **Downloads** page in the sidebar with the tabs *Active*, *Requested*, *Waiting* and *Ready*. Each card shows
+  where its title stands on one chain: Requested › Approved › Searching › Downloading › Unpacking › Importing ›
+  Adding to Jellyfin › Ready; the step pill slides along as it moves. Released titles searched for 30 days
+  (adjustable) without a release stay on *Active* in a *Not found* section. Poster and title open the title in
+  Jellyfin when it is there; small round buttons open it in Jellyfin, Radarr/Sonarr (and their queue) or the
+  download client. Users see their own requests there; admins see everyone's, with an All / Mine / Others switch.
 - A **placeholder** in the right library as soon as a released title is approved. It has the cover and a
   progress bar on the poster, and when played it shows a short "not ready yet" clip. The real file replaces it
   without a full library scan.
 - An **"On its way"** row on the home screen and progress bars on posters, for every user and every title in
   the libraries their account can open (other users see no names; titles of other libraries are left out).
-  Left to right: ready, importing (with errors), unpacking, downloading, grabbed, approved, requested, then
-  waiting for release by release date. Each of these states can be hidden from the row in the settings. Titles
+  Left to right: importing (with errors), unpacking, downloading, approved, requested, ready, then waiting for
+  release by release date. A ready title opens in Jellyfin. Each of these states can be hidden from the row in the settings. Titles
   nothing searches for ("Not searching") stay off the row unless the setting *Show "Not searching" titles in the
   "On its way" home row* is on.
 - **"Ready to watch"** alerts as an in-app message, a web push and an optional Discord or other webhook.
-- **Admin actions** on the page: approve or decline, blocklist and search again, search again, pause or resume,
-  remove, "search again in" 20 days, 1 month or 3 months, or "put on hold". On *Not found*: keep waiting 3 months,
-  6 months or 1 year, or remove the request (Radarr/Sonarr stop monitoring it, the Seerr request is deleted, no
-  files are deleted). On a *Not searching* card (not in Radarr/Sonarr, or not monitored there): remove the
-  request (only the Seerr request and Seerr's data for the title are deleted), and *Open in Jellyfin* when the
-  title is already there. A "…" next to the tabs searches again for, approves, or (on Requested) removes the
-  requests of all "Not searching" titles on the tab at once.
+- **Admin actions** on the page: approve or decline (with a choice of root folder and quality profile when Seerr
+  offers more than one folder; "Add to Radarr/Sonarr" for a title only in Seerr requests it again for the same user), pause or resume, blocklist and search again, remove the download, search again, "search again in" 20 days,
+  1 month or 3 months, or "put on hold". On *Not found*: keep waiting 3 months, 6 months or 1 year, or remove the
+  request. On a *Not searching* card: "Add to Radarr/Sonarr" (only in Seerr) or "Search" (monitored but never
+  searched), and remove the request. *Remove request* deletes the Seerr request and the Radarr/Sonarr entry, but
+  only when nothing is downloaded for the title yet. **The plugin never changes monitoring in Radarr/Sonarr and
+  never deletes files.** "Scan library" scans one or all Jellyfin libraries and shows each scan's progress. A "…"
+  next to the tabs searches again for, approves, or (on Requested) removes the requests of all "Not searching"
+  titles on the tab at once (titles with downloaded files are skipped).
 - **Optional Seerr clean-up:** with *When a title is deleted in Radarr or Sonarr, delete its Seerr request too*
   on, deleting a film or series in Radarr/Sonarr also deletes its Seerr request. Off by default.
 
@@ -54,6 +59,7 @@ You need Jellyfin **12.4**, plus Seerr, Radarr and/or Sonarr, and SABnzbd and/or
   - **File Transformation** 3.0.3.0 or newer: injects the poster bars and the home row.
   - **Plugin Pages** 3.0.3.0 or newer: adds the Downloads page to the sidebar.
 - Seerr, Radarr and Sonarr. Each one is optional, but without Seerr there are no requests, only downloads.
+  4K requests in Seerr (its separate 4K Radarr/Sonarr) are not shown.
 - SABnzbd and/or qBittorrent for live progress. Downloads in any other client still show up through the
   Radarr/Sonarr queue, refreshed about once a minute.
 - Optional: Jellyfin on **HTTPS** and outbound internet for web push.
@@ -88,10 +94,11 @@ leads to each section.
    writes to, at least two levels deep and never inside a media folder (for example `/data/placeholders`).
    Here you also set the grace period for downloads started directly in Radarr/Sonarr (default 30 s), how
    long finished items stay on the Ready tab (default 24 h), after how many days of searching a released title
-   moves to *Not found* (default 30), and who gets the "ready to watch" alert. If your browser reaches Radarr or
+   shows as *Not found* (default 30), and who gets the "ready to watch" alert. If your browser reaches Radarr or
    Sonarr at another address than the server does (for example `https://radarr.example.com` instead of
-   `http://radarr:7878`), enter it under *address for links*: admins get "Open in Radarr/Sonarr" in each card's
-   "…" menu and in Jellyfin's own "…" menu of every film and series that Radarr/Sonarr has.
+   `http://radarr:7878`), enter it under *address for links*: admins get the Radarr/Sonarr button on each card
+   and "Open in Radarr/Sonarr" in Jellyfin's own "…" menu of every film and series that Radarr/Sonarr has. The same
+   goes for SABnzbd and qBittorrent (the download client button on cards that are downloading).
 3. **Library mappings** (under *Placeholders*). Add one mapping per Radarr/Sonarr root folder: the Jellyfin library it belongs to and the
    same folder as Jellyfin sees it. The page reads the root folders and quality profiles from Radarr and
    Sonarr. A quality profile is only needed when one root folder feeds two libraries, for example anime.

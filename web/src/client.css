@@ -8,8 +8,7 @@
 .jdp-tabs, .jdp-scope { display: flex; flex-wrap: wrap; gap: .5em; }
 .jdp-pill { min-height: 2.75em; padding: 0 1.1em; border-radius: 1.4em; margin: 0; border: 1px solid rgba(128, 128, 128, .35); background: transparent; color: inherit; font-size: .95em; }
 .jdp-pill-small { min-height: 2.5em; font-size: .88em; }
-.jdp-pill-on { background: currentColor; border-color: transparent; }
-.jdp-pill-on { color: inherit; background: rgba(128, 128, 128, .28); font-weight: 600; }
+.jdp-pill-on { color: inherit; background: rgba(128, 128, 128, .28); border-color: transparent; font-weight: 600; }
 .jdp-notice { display: flex; gap: .4em; align-items: center; opacity: .85; }
 .jdp-empty { margin-top: 2em; }
 
@@ -19,35 +18,45 @@
 .jdp-cover { flex: 0 0 4.2em; aspect-ratio: 2 / 3; border-radius: .3em; overflow: hidden; background: rgba(128, 128, 128, .2); display: flex; align-items: center; justify-content: center; }
 .jdp-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .jdp-card-body { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: .5em; }
-.jdp-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
 .jdp-card-title { margin: 0; font-size: 1.05em; font-weight: 600; overflow-wrap: anywhere; }
 .jdp-card-note { white-space: nowrap; opacity: .75; font-size: .88em; }
 .jdp-card-line { margin: 0; display: flex; flex-wrap: wrap; gap: .35em .8em; align-items: center; font-size: .9em; }
 .jdp-bit { opacity: .78; }
-.jdp-step { padding: .15em .7em; border-radius: 1em; font-weight: 600; background: rgba(128, 128, 128, .2); }
 .jdp-detail, .jdp-meta { margin: 0; font-size: .85em; opacity: .75; overflow-wrap: anywhere; }
 .jdp-card-actions { display: flex; flex-wrap: wrap; gap: .5em; margin-top: .2em; }
 .jdp-action, .jdp-play { margin: 0; min-height: 2.6em; font-size: .88em; display: inline-flex; align-items: center; gap: .3em; }
 .jdp-link { margin: 0; padding: .2em 0; font-size: .88em; text-decoration: underline; }
 .jdp-result { margin: 0; font-size: .88em; }
 /* problems: a filled pill with white text reads on dark and light skins alike */
-.jdp-tone-problem .jdp-step, .jdp-row-step.jdp-tone-problem > span { background: #b3261e; color: #fff; }
+.jdp-row-step.jdp-tone-problem > span { background: var(--jf-palette-error-main, #b3261e); color: var(--jf-palette-error-contrastText, #fff); }
 .jdp-row-step.jdp-tone-problem > span { display: inline-block; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; padding: .05em .55em; border-radius: 1em; font-weight: 600; }
 .jdp-fail { font-weight: 600; }
+.jdp-result.jdp-fail { color: var(--jf-palette-error-light, #f0776c); }
 .jdp-danger { color: inherit; opacity: .9; }
 
-/* chain of steps */
-.jdp-chain { list-style: none; display: flex; flex-wrap: wrap; gap: .25em; margin: 0; padding: 0; font-size: .78em; }
-.jdp-chain li { padding: .1em .5em; border-radius: .8em; opacity: .45; }
-.jdp-chain li + li::before { content: "›"; margin-right: .45em; opacity: .7; }
-.jdp-chain .jdp-chain-done { opacity: .75; }
-.jdp-chain .jdp-chain-now { opacity: 1; font-weight: 700; }
+/* chain of steps, greyed; the current step is a pill holding only its word */
+.jdp-chain { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: .25em; margin: 0; padding: 0; font-size: .74em; position: relative; isolation: isolate; }
+.jdp-chain li { padding: .1em .5em; border-radius: .8em; opacity: .38; }
+.jdp-chain li[title] { cursor: help; }
+.jdp-chain .jdp-chain-done { opacity: .55; }
+.jdp-chain .jdp-chain-sep { padding: .1em .1em; opacity: .4; }
+.jdp-chain .jdp-chain-now { opacity: 1; }
+.jdp-chain .jdp-chain-pill { display: inline-flex; align-items: center; justify-content: center; line-height: 1.25; font-weight: 700; padding: .12em .7em; border-radius: 1em; border: 1px solid rgba(128, 128, 128, .55); }
+.jdp-chain .jdp-pill-wait { background: rgba(128, 128, 128, .15); }
+.jdp-chain .jdp-pill-work { background: rgba(128, 128, 128, .22); border-color: currentColor; }
+.jdp-chain .jdp-pill-done { border-color: var(--jf-palette-success-main, #66bb6a); color: var(--jf-palette-success-light, #81c784); }
+.jdp-chain .jdp-pill-warn { border-color: var(--jf-palette-warning-main, #e3902c); color: var(--jf-palette-warning-light, #f2a54a); }
+.jdp-chain .jdp-pill-problem { background: var(--jf-palette-error-main, #b3261e); border-color: var(--jf-palette-error-main, #b3261e); color: var(--jf-palette-error-contrastText, #fff); }
+/* a changed step: the outline slides from the old place to the new one, the word appears in place */
+.jdp-chain .jdp-chain-slide { position: absolute; z-index: -1; box-sizing: border-box; border: 1px solid; pointer-events: none; padding: 0; opacity: 1; }
+.jdp-chain .jdp-chain-slide-go { transition: left 240ms cubic-bezier(.2, .8, .2, 1), top 240ms cubic-bezier(.2, .8, .2, 1), width 240ms cubic-bezier(.2, .8, .2, 1), height 240ms cubic-bezier(.2, .8, .2, 1); }
+.jdp-chain .jdp-pill-sliding { border-color: transparent !important; background: transparent !important; }
 
 /* bars reuse Jellyfin's watch-progress bar, so the theme colours them */
 .jdp-bar.itemProgressBar { position: relative; height: .4em; border-radius: .2em; overflow: hidden; margin: 0; }
 .jdp-bar .itemProgressBarForeground { height: 100%; transition: width .6s linear; }
 .jdp-bar-wait .itemProgressBarForeground { opacity: .45; }
-.jdp-bar-problem .itemProgressBarForeground { background: #d2463c; }
+.jdp-bar-problem .itemProgressBarForeground { background: var(--jf-palette-error-main, #d2463c); }
 
 .jdp-episodes { font-size: .9em; }
 .jdp-episode-list { list-style: none; margin: .4em 0 0; padding: 0; display: grid; gap: .25em; }
@@ -87,7 +96,6 @@
 @media (max-width: 40em) {
   .jdp-card { gap: .8em; }
   .jdp-cover { flex-basis: 3.2em; }
-  .jdp-card-head { flex-direction: column; gap: .2em; }
 }
 
 /* top app bar link (12.x desktop layout) */
@@ -115,3 +123,96 @@
 .jdp-group { list-style: none; margin: .6em 0 0; }
 .jdp-group:first-child { margin-top: 0; }
 .jdp-group-title { margin: 0; font-size: .95em; font-weight: 600; opacity: .8; }
+
+/* ---------- card head: title line (title, size, next episode), the chain under it, pills and time top right ---------- */
+a.jdp-cover-link { color: inherit; transition: transform .15s ease, box-shadow .15s ease; }
+a.jdp-cover-link:hover, a.jdp-cover-link:focus-visible { transform: scale(1.04); box-shadow: 0 0 0 2px currentColor; outline: none; }
+.jdp-card-title-link { color: inherit; text-decoration: none; }
+.jdp-card-title-link:hover, .jdp-card-title-link:focus-visible { text-decoration: underline; outline: none; }
+.jdp-card-head { position: relative; display: block; min-height: 2.2em; }
+.jdp-head-main { display: flex; flex-direction: column; align-items: stretch; row-gap: .3em; }
+.jdp-title-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .9em; row-gap: .1em; min-height: 2.2em; align-content: center; }
+.jdp-title-bit { font-size: .88em; opacity: .6; white-space: nowrap; }
+.jdp-head-end { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: .8em; }
+
+/* ---------- quick-open pills: the slot sits in the row and animates its width, so the neighbours move aside ---------- */
+.jdp-quick { display: flex; gap: 0; }
+/* invisible hit area: .25em to each side (meets the neighbour's in the middle of the gap) and half the icon height
+   (2.2em / 2) above and below */
+.jdp-quick-hit { padding: 1.1em .25em; margin: -1.1em 0; cursor: pointer; display: flex; }
+.jdp-quick-slot { --jdp-q: 2.2em; position: relative; flex: 0 0 auto; width: var(--jdp-q); height: var(--jdp-q); overflow: hidden; border-radius: calc(var(--jdp-q) / 2);
+  transition: width 280ms cubic-bezier(.33, 1, .68, 1), background-color 200ms ease-out; }
+.jdp-quick-slot.jdp-quick-wide { background: rgba(128, 128, 128, .22); } /* the look accepted in the mockup (its later rule) */
+.jdp-quick-pill { position: absolute; right: 0; top: 0; height: 100%; width: max-content; display: flex; align-items: stretch; }
+.jdp-quick-seg { all: unset; box-sizing: border-box; flex: 0 0 auto; height: 100%; display: flex; align-items: center; cursor: pointer; white-space: nowrap;
+  font-size: .85em; font-weight: 600; color: inherit; }
+.jdp-quick-main { --jdp-logo: 1.3em; gap: .9em; padding: 0 calc((var(--jdp-q) / .85 - var(--jdp-logo)) / 2) 0 1em; }
+.jdp-quick-logo { width: var(--jdp-logo); height: var(--jdp-logo); flex: 0 0 auto; display: block; }
+.jdp-quick-icon.material-icons { font-size: var(--jdp-logo); line-height: 1; }
+.jdp-quick-label { opacity: 0; transition: opacity 120ms ease-in; }
+.jdp-quick-wide .jdp-quick-label { opacity: 1; transition: opacity 200ms ease-out 80ms; }
+.jdp-quick-extra { padding: 0 1em; border-right: 1px solid rgba(128, 128, 128, .45); opacity: 0; transition: opacity 120ms ease-in; }
+.jdp-quick-open .jdp-quick-extra { opacity: 1; transition: opacity 200ms ease-out 80ms; }
+.jdp-quick-main:hover, .jdp-quick-main:focus-visible, .jdp-quick-extra:hover, .jdp-quick-extra:focus-visible { background: rgba(128, 128, 128, .2); }
+
+/* ---------- card buttons: one style; risky ones coloured only on hover or keyboard focus ---------- */
+.jdp-card-actions .jdp-action, .jdp-card-actions .jdp-play, .jdp-card-actions .jdp-more-toggle { margin: 0; min-height: 2.6em; padding: 0 1.1em; border-radius: .3em; border: 1px solid transparent;
+  font-size: .88em; font-weight: 600; display: inline-flex; align-items: center; gap: .3em; }
+/* skins or user CSS must not put heavy shadows on the plugin's own buttons */
+.jdp-page .jdp-card-actions .emby-button, .jdp-page .jdp-toolbar .emby-button, .jdp-page .jdp-push .emby-button { box-shadow: none; filter: none; }
+/* !important: skins (Ultrachromic) force a button colour on hover; this hint is the only warning before the dialog */
+.jdp-card-actions .jdp-action.jdp-act-warn:hover, .jdp-card-actions .jdp-action.jdp-act-warn:focus-visible { color: var(--jf-palette-warning-main, #f2a54a) !important; }
+.jdp-card-actions .jdp-action.jdp-act-danger:hover, .jdp-card-actions .jdp-action.jdp-act-danger:focus-visible { color: var(--jf-palette-error-light, #f0776c) !important; }
+/* Jellyfin fills every focused raised button blue (.raised:focus). After a click or a focus set by code that looks like a
+   second "Yes": keep the rest look then, and the blue only for keyboard focus (TV remotes, Tab). */
+.jdp-page .raised:focus:not(:focus-visible), .jdp-dialog .raised:focus:not(:focus-visible) { background: var(--jf-palette-Button-inheritContainedBg, #424242); color: var(--jf-palette-text-secondary, hsla(0, 0%, 100%, .7)); }
+.jdp-page .button-submit.jdp-play:focus:not(:focus-visible), .jdp-dialog .button-submit:focus:not(:focus-visible) { background: var(--jf-palette-primary-main, #00a4dc); color: var(--jf-palette-primary-contrastText, rgba(0, 0, 0, .87)); }
+.jdp-dialog .button-submit.jdp-yes-warn, .jdp-dialog .button-submit.jdp-yes-warn:focus:not(:focus-visible) { background: var(--jf-palette-warning-main, #e3902c); color: var(--jf-palette-warning-contrastText, rgba(0, 0, 0, .87)); }
+.jdp-dialog .button-submit.jdp-yes-danger, .jdp-dialog .button-submit.jdp-yes-danger:focus:not(:focus-visible) { background: var(--jf-palette-error-main, #d32f2f); color: var(--jf-palette-error-contrastText, #fff); }
+.jdp-card-actions .jdp-drop-toggle { padding-right: .5em; gap: .1em; }
+.jdp-drop-icon { font-size: 1.4em; margin: 0 -.15em; }
+.jdp-act-logo { width: 1.25em; height: 1.25em; }
+/* busy: a spinner on the clicked button, no "Working…" text */
+.jdp-card-actions .jdp-action.jdp-busy[disabled], .jdp-card-actions .jdp-more > button.jdp-busy[disabled] { opacity: 1; cursor: progress; }
+.jdp-busy-icon { font-size: 1.1em; margin-right: .35em; vertical-align: -.15em; }
+.jdp-spin { animation: jdp-spin 1.2s linear infinite; }
+@keyframes jdp-spin { to { transform: rotate(-360deg); } }
+@media (prefers-reduced-motion: reduce) { .jdp-spin, .jdp-scanning .jdp-scan-icon { animation: none; } .jdp-quick-slot { transition: none; } }
+
+/* ---------- root folder choice on Approve ---------- */
+.jdp-approve-list { display: flex; flex-direction: column; gap: .3em; margin: -.4em 0 .6em; }
+.jdp-approve-option { display: grid; grid-template-columns: auto 1fr; column-gap: .6em; align-items: center; padding: .45em .6em; border-radius: .4em; cursor: pointer; }
+.jdp-approve-option:hover { background: rgba(128, 128, 128, .15); }
+.jdp-approve-option:has(input:checked) { background: rgba(128, 128, 128, .22); }
+.jdp-approve-option input { grid-row: span 2; margin: 0; accent-color: var(--jf-palette-primary-main, #00a4dc); width: 1.1em; height: 1.1em; }
+.jdp-approve-name { font-weight: 600; }
+.jdp-approve-path { font-size: .85em; opacity: .7; font-family: monospace; overflow-wrap: anywhere; }
+.jdp-approve-profile { margin: 0 0 1.1em; }
+.jdp-approve-label { display: block; font-size: .9em; opacity: .8; margin-bottom: .3em; }
+.jdp-approve-select { width: 100%; }
+
+/* ---------- scan state on "Adding to Jellyfin", and library scans ---------- */
+.jdp-scan-live { display: flex; align-items: center; gap: .35em; opacity: .9; }
+.jdp-scan-icon { font-size: 1.15em; }
+.jdp-scanning .jdp-scan-icon { animation: jdp-spin 1.2s linear infinite; }
+.jdp-libscan-toggle { margin: 0; display: inline-flex; align-items: center; gap: .2em; }
+.jdp-push .jdp-libscan-menu.dialog { left: 0; right: auto; }
+.jdp-libscans { display: flex; flex-wrap: wrap; gap: .5em; margin: -.3em 0 1em; }
+.jdp-libscans[hidden] { display: none; }
+.jdp-libscan-chip { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: .35em; padding: .3em .8em .35em .6em; border-radius: 1em; background: rgba(128, 128, 128, .18); font-size: .88em; font-variant-numeric: tabular-nums; }
+.jdp-libscan-icon { font-size: 1.15em; }
+.jdp-libscan-bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--jf-palette-primary-main, #00a4dc); transition: width .25s linear; }
+.jdp-libscan-done .jdp-libscan-bar { background: var(--jf-palette-success-main, #66bb6a); }
+
+/* ---------- toast ("X moved to Waiting.") ---------- */
+.jdp-toast { position: fixed; left: 50%; bottom: 1.5em; transform: translateX(-50%); z-index: 2001; max-width: min(36em, 90vw); padding: .7em 1.2em; border-radius: .5em;
+  background: var(--jf-palette-background-paper, #2b3a46); color: var(--jf-palette-text-primary, #fff); box-shadow: 0 .4em 1.2em rgba(0, 0, 0, .5); }
+.jdp-toast[hidden] { display: none; }
+
+/* ---------- phone width: the pills and the time go to their own row under the title (after the rules above) ---------- */
+@media (max-width: 40em) {
+  .jdp-head-end { position: static; justify-content: flex-end; margin-top: .3em; }
+  .jdp-card-head, .jdp-head-main, .jdp-title-line { min-height: 0; }
+  .jdp-card-actions .jdp-action, .jdp-card-actions .jdp-play { padding: 0 .8em; }
+  .jdp-push { gap: .5em; }
+}
