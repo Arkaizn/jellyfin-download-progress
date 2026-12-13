@@ -12,3 +12,6 @@ test/stack/.env
 test/**/out/
 __pycache__/
 artifacts/
+
+# local notes and mockups, never committed
+temp/
