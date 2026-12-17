@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.5.0.0",
+        "changelog": "Films now show their digital release date (else the physical one) instead of the cinema date, labelled Digital, Physical or Estimated; series are unchanged. A film without a home release date says \"No digital date yet\" with its cinema date, sorts behind dated titles and keeps waiting for 90 days after its cinema date before it is searched. Optional setting: estimate the digital release as the cinema date plus a number of days. Library scans started on the Downloads page run one at a time and each has an abort button; a waiting scan can be taken out, and Jellyfin's own scan of all libraries can be stopped with one button.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Arkaizn/jellyfin-download-progress/releases/download/v0.5.0.0/download-progress_0.5.0.0.zip",
+        "checksum": "c6d7d32ca55675b10f03aa0fb1274417",
+        "timestamp": "2026-12-17T18:07:46Z"
+      },
+      {
         "version": "0.4.0.0",
         "changelog": "Redesigned Downloads page: an eight-step chain per card (Requested to Ready) whose step pill slides on every change, four tabs (Active with a \"Not found\" section, Requested, Waiting by release date, Ready), and round buttons that open the title in Jellyfin, Radarr/Sonarr (and their queue) or the download client. Approve and \"Add to Radarr/Sonarr\" let you pick the root folder and the quality profile. \"Remove request\" also deletes the Radarr/Sonarr entry, but only when nothing is downloaded; the plugin never changes monitoring and never deletes files. Scan whole libraries from the page with live progress. Multi-episode files count every episode they hold. A requester keeps their own card in a library they cannot open, with a note. New settings: SABnzbd and qBittorrent addresses for links.",
         "targetAbi": "12.4.0.0",
