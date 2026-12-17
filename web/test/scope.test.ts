@@ -86,6 +86,24 @@ describe('requested tab and bulk actions', () => {
       w('hold', { OnHold: true }), w('late', { ExpectedRelease: '2027-06-01T00:00:00Z' }), w('retry', { RetryAt: '2027-01-01T00:00:00Z' }),
       w('soon', { ExpectedRelease: '2027-01-15T00:00:00Z' }), w('none', {}),
     ])).toEqual([['By release date', ['soon', 'late']], ['No release date yet', ['retry', 'none', 'hold']]]);
+    // a film with only a cinema date (even an early one) has no release date yet; an estimated date counts as a date
+    expect(keys('Waiting', [
+      w('hold', { OnHold: true, CinemaRelease: '2026-12-01T00:00:00Z' }), w('cinema', { CinemaRelease: '2026-12-20T00:00:00Z' }),
+      w('late', { ExpectedRelease: '2027-06-01T00:00:00Z', ExpectedReleaseKind: 'Digital' }),
+      w('est', { ExpectedRelease: '2027-03-01T00:00:00Z', ExpectedReleaseKind: 'Estimated', CinemaRelease: '2026-12-25T00:00:00Z' }),
+      w('soon', { ExpectedRelease: '2027-01-15T00:00:00Z', ExpectedReleaseKind: 'Digital' }), w('retry', { RetryAt: '2027-01-01T00:00:00Z' }),
+    ])).toEqual([['By release date', ['soon', 'est', 'late']], ['No release date yet', ['retry', 'cinema', 'hold']]]);
+  });
+
+  it('home row: films without a digital date come behind every dated title; an estimate counts as a date', async () => {
+    const { order } = await import('../src/homerow');
+    const w = (Key: string, o: Partial<ReturnType<typeof card>>): ReturnType<typeof card> => card({ Key, Step: 'WaitingForRelease', Tab: 'Waiting', ...o });
+    const list = order([
+      w('cinema', { CinemaRelease: '2026-12-20T00:00:00Z' }), w('late', { ExpectedRelease: '2027-06-01T00:00:00Z' }),
+      w('est', { ExpectedRelease: '2027-03-01T00:00:00Z', ExpectedReleaseKind: 'Estimated', CinemaRelease: '2026-12-25T00:00:00Z' }),
+      w('retry', { RetryAt: '2027-01-01T00:00:00Z' }), w('soon', { ExpectedRelease: '2027-01-15T00:00:00Z', ExpectedReleaseKind: 'Digital' }),
+    ]);
+    expect(list.map(c => c.Key)).toEqual(['soon', 'est', 'late', 'cinema', 'retry']); // undated keep their order, as before
   });
 });
 

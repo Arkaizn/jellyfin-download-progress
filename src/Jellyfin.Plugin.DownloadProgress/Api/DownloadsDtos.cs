@@ -118,6 +118,12 @@ public sealed class CardDto
     /// <summary>Gets or sets the expected release.</summary>
     public DateTimeOffset? ExpectedRelease { get; set; }
 
+    /// <summary>Gets or sets what a film's expected release is: Digital, Physical or Estimated.</summary>
+    public string? ExpectedReleaseKind { get; set; }
+
+    /// <summary>Gets or sets a film's cinema date, while it is not out digitally or physically.</summary>
+    public DateTimeOffset? CinemaRelease { get; set; }
+
     /// <summary>Gets or sets since when Radarr/Sonarr have searched without finding a release.</summary>
     public DateTimeOffset? SearchingSince { get; set; }
 

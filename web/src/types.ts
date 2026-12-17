@@ -35,6 +35,10 @@ export interface Card {
   Summary?: Summary;
   Episodes?: Episode[];
   ExpectedRelease?: string;
+  /** Films only: which home release ExpectedRelease is; absent for series and undated cards. */
+  ExpectedReleaseKind?: 'Digital' | 'Physical' | 'Estimated';
+  /** Films only: the cinema date (past or future), while the film is not out at home yet. */
+  CinemaRelease?: string;
   OnHold?: boolean;
   RetryAt?: string;
   SearchingSince?: string;
@@ -55,4 +59,16 @@ export interface TargetFolder { Name: string; Path: string; Profile: string; Pro
 export interface TargetProfile { Id: number; Name: string }
 export interface TargetsResponse { Folders: TargetFolder[]; Profiles: TargetProfile[] }
 /** A Jellyfin library and, while it scans, how far. */
-export interface LibraryScan { Id: string; Name: string; Scanning: boolean; Percent?: number | null; Since?: string | null }
+export interface LibraryScan {
+  Id: string; Name: string; Scanning: boolean; Percent?: number | null; Since?: string | null;
+  /** Started on the Downloads page and still waiting or running: only then can it be aborted. */
+  CanAbort?: boolean;
+  /** Waits for the scans started before it. */
+  Queued?: boolean;
+  /** Told to stop, not stopped yet. */
+  Aborting?: boolean;
+  /** Not scanning, and its last scan from the Downloads page was aborted. */
+  Aborted?: boolean;
+  /** Scanned by Jellyfin's own scan of all libraries, which only stops as a whole. */
+  FullScan?: boolean;
+}

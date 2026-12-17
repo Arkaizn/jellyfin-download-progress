@@ -61,7 +61,10 @@ def main() -> int:
     time.sleep(8)  # a placeholder would be written within seconds of approval
     c = card(key)
     check(c["Tab"] == "Waiting" and c["Step"] == "WaitingForRelease", f"on Waiting for release ({c['Tab']}/{c['Step']})")
-    check(bool(c.get("ExpectedRelease")), f"expected release shown: {c.get('ExpectedRelease')}")
+    # the expected date of a film is its digital (else physical) release, never the cinema date
+    check(bool(c.get("CinemaRelease")), f"cinema date known: {c.get('CinemaRelease')}")
+    check(not c.get("ExpectedRelease") or c.get("ExpectedReleaseKind") in ("Digital", "Physical", "Estimated"),
+          f"expected release is a home release or empty: {c.get('ExpectedRelease')} ({c.get('ExpectedReleaseKind')})")
     check(not has_placeholder(title), "no placeholder for an unreleased film")
     forget(tmdb)
 

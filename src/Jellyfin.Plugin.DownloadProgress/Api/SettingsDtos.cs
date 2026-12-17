@@ -35,6 +35,12 @@ public sealed class SettingsDto
     /// <summary>Gets or sets after how many days without a release a title moves to Not found.</summary>
     public int NotFoundAfterDays { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether a film without a digital or physical release date gets an estimated digital release.</summary>
+    public bool EstimateDigitalRelease { get; set; }
+
+    /// <summary>Gets or sets how many days after the cinema release the estimated digital release lies.</summary>
+    public int EstimateDigitalAfterDays { get; set; }
+
     /// <summary>Gets or sets the Radarr address for links (empty: the Radarr URL).</summary>
     public string RadarrLinkUrl { get; set; } = string.Empty;
 
@@ -101,6 +107,8 @@ public sealed class SettingsDto
             GracePeriodSeconds = c.GracePeriodSeconds,
             ReadyRetentionHours = c.ReadyRetentionHours,
             NotFoundAfterDays = c.NotFoundAfterDays,
+            EstimateDigitalRelease = c.EstimateDigitalRelease,
+            EstimateDigitalAfterDays = c.EstimateDigitalAfterDays,
             RadarrLinkUrl = c.RadarrLinkUrl,
             SonarrLinkUrl = c.SonarrLinkUrl,
             SabnzbdLinkUrl = c.SabnzbdLinkUrl,
@@ -158,6 +166,12 @@ public sealed class SettingsUpdateDto
 
     /// <summary>Gets or sets after how many days without a release a title moves to Not found.</summary>
     public int? NotFoundAfterDays { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether a film without a digital or physical release date gets an estimated digital release.</summary>
+    public bool? EstimateDigitalRelease { get; set; }
+
+    /// <summary>Gets or sets how many days after the cinema release the estimated digital release lies.</summary>
+    public int? EstimateDigitalAfterDays { get; set; }
 
     /// <summary>Gets or sets the Radarr address for links.</summary>
     public string? RadarrLinkUrl { get; set; }
@@ -219,6 +233,8 @@ public sealed class SettingsUpdateDto
             GracePeriodSeconds = GracePeriodSeconds ?? current.GracePeriodSeconds,
             ReadyRetentionHours = ReadyRetentionHours ?? current.ReadyRetentionHours,
             NotFoundAfterDays = NotFoundAfterDays ?? current.NotFoundAfterDays,
+            EstimateDigitalRelease = EstimateDigitalRelease ?? current.EstimateDigitalRelease,
+            EstimateDigitalAfterDays = EstimateDigitalAfterDays ?? current.EstimateDigitalAfterDays,
             RadarrLinkUrl = Url("Radarr link", RadarrLinkUrl ?? current.RadarrLinkUrl, errors),
             SonarrLinkUrl = Url("Sonarr link", SonarrLinkUrl ?? current.SonarrLinkUrl, errors),
             SabnzbdLinkUrl = Url("SABnzbd link", SabnzbdLinkUrl ?? current.SabnzbdLinkUrl, errors),
@@ -242,6 +258,11 @@ public sealed class SettingsUpdateDto
         if (updated.NotFoundAfterDays is < 1 or > 365)
         {
             errors.Add("Not found after must be between 1 and 365 days.");
+        }
+
+        if (updated.EstimateDigitalAfterDays is < 1 or > 365)
+        {
+            errors.Add("Digital release estimate must be between 1 and 365 days after the cinema release.");
         }
 
         if (updated.ReadyRetentionHours is < 1 or > 720)

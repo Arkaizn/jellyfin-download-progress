@@ -482,10 +482,10 @@ function jellyfinIcon(): string {
 
 function quickIcons(c: Card, target: { id: string } | null, isAdmin: boolean, view: View): HTMLElement | null {
   const box = h('div', { class: 'jdp-quick' });
-  // waiting titles with a date open the calendar page Jellyfin Enhanced adds (when it is on)
-  if (view.calendar && c.Tab === 'Waiting' && f.date(c.ExpectedRelease)) {
+  // waiting titles with a date open the calendar page Jellyfin Enhanced adds (when it is on); an estimate is not in it
+  if (view.calendar && c.Tab === 'Waiting' && f.date(c.ExpectedRelease) && c.ExpectedReleaseKind !== 'Estimated') {
     const href = view.calendar;
-    box.append(quick('calendar', 'icon:calendar_month', [{ text: `Show in calendar (${f.date(c.ExpectedRelease)})`, label: 'Calendar', go: () => { location.hash = href; } }]));
+    box.append(quick('calendar', 'icon:calendar_month', [{ text: `Show in calendar (${f.releasePhrase(c) ?? f.date(c.ExpectedRelease)})`, label: 'Calendar', go: () => { location.hash = href; } }]));
   }
   if (target) box.append(quick('jf', jellyfinIcon(), [{ text: 'Open in Jellyfin', label: 'Jellyfin', go: () => { location.hash = detailsHref(target.id); } }]));
   if (isAdmin) {

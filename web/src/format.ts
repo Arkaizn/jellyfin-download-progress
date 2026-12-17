@@ -81,11 +81,17 @@ export function chainIndex(c: Pick<Card, 'Step' | 'Attention'>): number {
   }
 }
 
+/** A film that waits with a cinema date but no digital or physical date yet (and no "search again" date). */
+export function awaitsDigital(c: Pick<Card, 'Step' | 'OnHold' | 'ExpectedRelease' | 'RetryAt' | 'CinemaRelease'>): boolean {
+  return c.Step === 'WaitingForRelease' && !c.OnHold && !date(c.ExpectedRelease) && !c.RetryAt && !!date(c.CinemaRelease);
+}
+
 /** The word in the current step's pill. */
-export function pillText(c: Pick<Card, 'Step' | 'Attention' | 'Kind' | 'OnHold' | 'Stalled' | 'NoProgress'>): string {
+export function pillText(c: Pick<Card, 'Step' | 'Attention' | 'Kind' | 'OnHold' | 'Stalled' | 'NoProgress' | 'ExpectedRelease' | 'RetryAt' | 'CinemaRelease'>): string {
   if (c.Attention === 'NotMonitored') return `In ${arrName(c)}, not monitored`;
   if (c.Attention === 'Missing') return `In ${arrName(c)}, missing`;
-  return attentionLabel(c.Attention) ?? (c.OnHold ? 'On hold' : c.Stalled ? 'Stalled' : c.NoProgress ? 'No progress' : stepLabel(c.Step));
+  return attentionLabel(c.Attention) ?? (c.OnHold ? 'On hold' : c.Stalled ? 'Stalled' : c.NoProgress ? 'No progress'
+    : awaitsDigital(c) ? 'No digital date yet' : stepLabel(c.Step));
 }
 
 /** The pill's colour: problem (red), warn (amber), or the step's tone. */
@@ -173,9 +179,19 @@ export function posterLabel(c: Card): string {
   const problem = attentionLabel(c.Attention);
   if (problem) return problem;
   if (c.Step === 'Downloading') return `Downloading ${Math.floor(c.Progress * 100)} %`;
-  const expected = c.Step === 'WaitingForRelease' && !c.OnHold ? date(c.ExpectedRelease) : null;
-  if (expected) return `Expected ${expected}`;
+  const waiting = c.Step === 'WaitingForRelease' && !c.OnHold;
+  const expected = waiting ? date(c.ExpectedRelease) : null;
+  if (expected) return `${c.ExpectedReleaseKind ?? 'Expected'} ${expected}`;
+  if (awaitsDigital(c)) return 'No digital date yet';
   return c.OnHold ? 'On hold' : stepLabel(c.Step);
+}
+
+/** "digital release 15 Jan 2027" for a film's home release date; null without a date or kind (series). */
+export function releasePhrase(c: Pick<Card, 'ExpectedRelease' | 'ExpectedReleaseKind'>): string | null {
+  const expected = date(c.ExpectedRelease);
+  if (!expected || !c.ExpectedReleaseKind) return null;
+  const kind = { Digital: 'digital', Physical: 'physical', Estimated: 'estimated digital' }[c.ExpectedReleaseKind];
+  return kind ? `${kind} release ${expected}` : null;
 }
 
 /** The time note at the top right of a card. */
@@ -184,9 +200,12 @@ export function cardNote(c: Card, now = Date.now()): string | null {
   if (c.Tab === 'Waiting') {
     if (c.OnHold) return 'on hold, not searching';
     const expected = date(c.ExpectedRelease);
-    if (expected) return `expected ${expected}`;
+    if (expected) return releasePhrase(c) ?? `expected ${expected}`;
     const retry = date(c.RetryAt);
-    return retry ? `next try ${retry}` : null;
+    if (retry) return `next try ${retry}`;
+    const cinema = date(c.CinemaRelease);
+    if (!cinema || c.RetryAt) return null;
+    return new Date(c.CinemaRelease as string).getTime() > now ? `in cinemas ${cinema}` : `in cinemas since ${cinema}`;
   }
   return timeNote(c);
 }

@@ -88,6 +88,8 @@ public static class Projection
             Summary = i.IsMovie ? null : SeasonSummary.From(i.Episodes),
             Episodes = i.IsMovie ? null : i.Episodes.Select(e => new EpisodeDto(e.EpisodeNumber, e.Title, SeasonSummary.StateName(e.Step), Math.Round(e.Progress, 4), e.AirDate)).ToList(),
             ExpectedRelease = i.ExpectedRelease,
+            ExpectedReleaseKind = i.ExpectedReleaseKind,
+            CinemaRelease = i.CinemaRelease,
             SearchingSince = i.Step == Step.Searching ? i.SearchingSince : null,
             RetryAt = AdminActions.IsOnHold(i.RetryAt) ? null : i.RetryAt,
             OnHold = AdminActions.IsOnHold(i.RetryAt),

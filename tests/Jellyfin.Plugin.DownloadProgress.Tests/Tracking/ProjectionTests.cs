@@ -77,6 +77,18 @@ public class ProjectionTests
     }
 
     [Fact]
+    public void A_films_release_kind_and_cinema_date_reach_the_card()
+    {
+        var item = Item("movie:1", Alice);
+        var day = new DateTimeOffset(2027, 1, 15, 0, 0, 0, TimeSpan.Zero);
+        (item.ExpectedRelease, item.ExpectedReleaseKind, item.CinemaRelease) = (day, ReleaseKinds.Digital, day.AddDays(-60));
+        var card = Projection.Card(item, Bob, false);
+        Assert.Equal(day, card.ExpectedRelease);
+        Assert.Equal("Digital", card.ExpectedReleaseKind);
+        Assert.Equal(day.AddDays(-60), card.CinemaRelease);
+    }
+
+    [Fact]
     public void Play_link_only_when_ready()
     {
         var item = Item("movie:1", Alice);

@@ -121,6 +121,48 @@ describe('format', () => {
     expect(f.posterLabel(card({ Step: 'WaitingForRelease', Tab: 'Waiting', ExpectedRelease: '2027-01-15T00:00:00Z' }))).toMatch(/^Expected .*2027/);
   });
 
+  it('films name their home release; series keep "Expected"', () => {
+    const iso = '2027-01-15T00:00:00Z';
+    const d = f.date(iso);
+    const w = (o: Parameters<typeof card>[0] = {}): ReturnType<typeof card> => card({ Step: 'WaitingForRelease', Tab: 'Waiting', ...o });
+    for (const [kind, label, note] of [['Digital', 'Digital', 'digital release'], ['Physical', 'Physical', 'physical release'], ['Estimated', 'Estimated', 'estimated digital release']] as const) {
+      const c = w({ ExpectedRelease: iso, ExpectedReleaseKind: kind });
+      expect(f.posterLabel(c)).toBe(`${label} ${d}`);
+      expect(f.cardNote(c)).toBe(`${note} ${d}`);
+      expect(f.releasePhrase(c)).toBe(`${note} ${d}`);
+    }
+    const season = w({ Kind: 'season', Season: 2, ExpectedRelease: iso });
+    expect(f.posterLabel(season)).toBe(`Expected ${d}`);
+    expect(f.cardNote(season)).toBe(`expected ${d}`);
+    expect(f.releasePhrase(season)).toBeNull();
+    const held = w({ OnHold: true, ExpectedRelease: iso, ExpectedReleaseKind: 'Digital', CinemaRelease: '2026-11-15T00:00:00Z' });
+    expect(f.posterLabel(held)).toBe('On hold');
+    expect(f.cardNote(held)).toBe('on hold, not searching');
+  });
+
+  it('a film without a home release date says where it is in cinemas', () => {
+    const now = Date.parse('2026-12-11T12:00:00Z');
+    const w = (o: Parameters<typeof card>[0] = {}): ReturnType<typeof card> => card({ Step: 'WaitingForRelease', Tab: 'Waiting', ...o });
+    const soon = w({ CinemaRelease: '2027-01-15T00:00:00Z' });
+    expect(f.posterLabel(soon)).toBe('No digital date yet');
+    expect(f.pillText(soon)).toBe('No digital date yet');
+    expect(f.pillText(w({ CinemaRelease: '2027-01-15T00:00:00Z', RetryAt: '2027-01-01T00:00:00Z' }))).toBe('Waiting for release');
+    expect(f.pillText(w({ CinemaRelease: '2027-01-15T00:00:00Z', ExpectedRelease: '2027-03-01T00:00:00Z', ExpectedReleaseKind: 'Digital' }))).toBe('Waiting for release');
+    expect(f.pillText(w({ Kind: 'season', ExpectedRelease: '2027-03-01T00:00:00Z' }))).toBe('Waiting for release');
+    expect(f.cardNote(soon, now)).toBe(`in cinemas ${f.date('2027-01-15T00:00:00Z')}`);
+    const out = w({ CinemaRelease: '2026-11-15T00:00:00Z' });
+    expect(f.posterLabel(out)).toBe('No digital date yet');
+    expect(f.cardNote(out, now)).toBe(`in cinemas since ${f.date('2026-11-15T00:00:00Z')}`);
+    expect(f.posterLabel(w())).toBe('Waiting for release');
+    expect(f.cardNote(w(), now)).toBeNull();
+    const retry = w({ CinemaRelease: '2027-01-15T00:00:00Z', RetryAt: '2027-01-01T00:00:00Z' });
+    expect(f.posterLabel(retry)).toBe('Waiting for release');
+    expect(f.cardNote(retry, now)).toBe(`next try ${f.date('2027-01-01T00:00:00Z')}`);
+    const held = w({ OnHold: true, CinemaRelease: '2027-01-15T00:00:00Z' });
+    expect(f.posterLabel(held)).toBe('On hold');
+    expect(f.cardNote(held, now)).toBe('on hold, not searching');
+  });
+
   it('home row leaves out the hidden states', () => {
     const items = [card({ Key: 'r', Tab: 'Ready', Step: 'Ready' }), card({ Key: 'd', Tab: 'Active', Step: 'Downloading' }), card({ Key: 'w', Tab: 'Waiting', Step: 'WaitingForRelease' })];
     expect(rowCards({ Items: items, RowHidden: ['Ready', 'Waiting'] }).map(c => c.Key)).toEqual(['d']);

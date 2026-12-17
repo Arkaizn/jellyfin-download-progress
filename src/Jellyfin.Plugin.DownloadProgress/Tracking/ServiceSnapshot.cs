@@ -61,9 +61,11 @@ public sealed class ServiceSnapshot
 /// <param name="Title">Title.</param>
 /// <param name="Year">Year.</param>
 /// <param name="PosterPath">TMDB poster path (for example /abc.jpg), public.</param>
-/// <param name="ReleaseDate">Expected release, when known.</param>
+/// <param name="ReleaseDate">A film's cinema release, when known (series: none).</param>
 /// <param name="Overview">Plot (for the placeholder NFO).</param>
-public sealed record TitleInfo(string Title, int? Year, string? PosterPath, DateTimeOffset? ReleaseDate, string? Overview = null);
+/// <param name="Digital">A film's digital release, when known.</param>
+/// <param name="Physical">A film's physical release, when known.</param>
+public sealed record TitleInfo(string Title, int? Year, string? PosterPath, DateTimeOffset? ReleaseDate, string? Overview = null, DateTimeOffset? Digital = null, DateTimeOffset? Physical = null);
 
 /// <summary>Names used in <see cref="ServiceSnapshot.Unavailable"/>.</summary>
 public static class ServiceNames

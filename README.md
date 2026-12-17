@@ -15,7 +15,7 @@ request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the impor
 - An **"On its way"** row on the home screen and progress bars on posters, for every user and every title in
   the libraries their account can open (other users see no names; titles of other libraries are left out).
   Left to right: importing (with errors), unpacking, downloading, approved, requested, ready, then waiting for
-  release by release date. A ready title opens in Jellyfin. Each of these states can be hidden from the row in the settings. Titles
+  release by release date. For films that date is the digital release (else the physical one), not the cinema date. A ready title opens in Jellyfin. Each of these states can be hidden from the row in the settings. Titles
   nothing searches for ("Not searching") stay off the row unless the setting *Show "Not searching" titles in the
   "On its way" home row* is on.
 - **"Ready to watch"** alerts as an in-app message, a web push and an optional Discord or other webhook.
@@ -94,7 +94,9 @@ leads to each section.
    writes to, at least two levels deep and never inside a media folder (for example `/data/placeholders`).
    Here you also set the grace period for downloads started directly in Radarr/Sonarr (default 30 s), how
    long finished items stay on the Ready tab (default 24 h), after how many days of searching a released title
-   shows as *Not found* (default 30), and who gets the "ready to watch" alert. If your browser reaches Radarr or
+   shows as *Not found* (default 30), and who gets the "ready to watch" alert. Optionally (off by default) a film
+   without a digital or physical release date gets an estimated digital release, its cinema date plus a number of
+   days (default 60), shown as estimated. If your browser reaches Radarr or
    Sonarr at another address than the server does (for example `https://radarr.example.com` instead of
    `http://radarr:7878`), enter it under *address for links*: admins get the Radarr/Sonarr button on each card
    and "Open in Radarr/Sonarr" in Jellyfin's own "…" menu of every film and series that Radarr/Sonarr has. The same

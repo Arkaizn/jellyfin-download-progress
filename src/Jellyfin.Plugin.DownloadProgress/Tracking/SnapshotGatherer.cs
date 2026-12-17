@@ -26,6 +26,9 @@ public sealed class SnapshotGatherer
     // While every download is still in SABnzbd's queue its history has nothing new for the cards; read it now and then.
     private static readonly TimeSpan SabHistoryEvery = TimeSpan.FromSeconds(15);
 
+    // A film without a digital or physical date is asked for again: those dates are announced late.
+    private static readonly TimeSpan HomeDateRecheck = TimeSpan.FromHours(24);
+
     private readonly IServiceApi _api;
     private readonly IJellyfinIndex _index;
     private readonly TimeProvider _time;
@@ -33,6 +36,7 @@ public sealed class SnapshotGatherer
     private readonly ILogger<SnapshotGatherer> _logger;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, TitleInfo> _titles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _titlesReadAt = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unavailable = new(StringComparer.Ordinal);
     private readonly HashSet<string> _arrRead = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _failures = new(StringComparer.Ordinal);
@@ -72,6 +76,9 @@ public sealed class SnapshotGatherer
         _logger = logger;
         _unpack = unpack;
     }
+
+    /// <summary>Gets or sets the country (for example US) whose release dates a film takes from Seerr; without one, or without dates for it: US, then any.</summary>
+    public string? Region { get; set; }
 
     /// <summary>Gets the services that failed in their last read.</summary>
     /// <returns>Service names.</returns>
@@ -449,7 +456,8 @@ public sealed class SnapshotGatherer
                 wanted.Add((ItemKeys.Series(s.TvdbId), false, s.TmdbId!.Value));
             }
 
-            wanted.RemoveAll(w => _titles.ContainsKey(w.Key));
+            var now = _time.GetUtcNow();
+            wanted.RemoveAll(w => _titles.TryGetValue(w.Key, out var known) && !(w.Movie && HomeDateMissing(known, w.TmdbId, w.Key, now)));
         }
 
         if (wanted.Count == 0 || !_api.IsConfigured(ServiceKind.Seerr))
@@ -465,7 +473,8 @@ public sealed class SnapshotGatherer
                 if (movie)
                 {
                     var d = await _api.GetAsync<SeerrMovieDetails>(ServiceKind.Seerr, "/api/v1/movie/" + tmdb.ToString(CultureInfo.InvariantCulture), null, ct).ConfigureAwait(false);
-                    info = new TitleInfo(d.Title ?? string.Empty, Year(d.ReleaseDate), d.PosterPath, Date(d.ReleaseDate), d.Overview);
+                    info = new TitleInfo(d.Title ?? string.Empty, Year(d.ReleaseDate), d.PosterPath, ReleaseOf(d, SeerrReleaseDate.Theatrical, Region) ?? Date(d.ReleaseDate), d.Overview,
+                        ReleaseOf(d, SeerrReleaseDate.Digital, Region), ReleaseOf(d, SeerrReleaseDate.Physical, Region));
                 }
                 else
                 {
@@ -476,15 +485,37 @@ public sealed class SnapshotGatherer
                 lock (_lock)
                 {
                     _titles[key] = info;
+                    _titlesReadAt[key] = _time.GetUtcNow();
                 }
             }
             catch (ServiceException)
             {
-                // Titles are cosmetic; the arr app's title is used meanwhile. Seerr not answering: try next time.
+                // Titles are cosmetic; the arr app's title is used meanwhile (or the last answer). Seerr not answering: try next time.
                 break;
             }
         }
     }
+
+    /// <summary>The earliest date of one kind for a film: in the country, else in the US, else anywhere.</summary>
+    /// <param name="details">Seerr's film details.</param>
+    /// <param name="type">TMDB release type.</param>
+    /// <param name="region">Country code, or none.</param>
+    /// <returns>The date, or null when Seerr lists none of this kind.</returns>
+    internal static DateTimeOffset? ReleaseOf(SeerrMovieDetails details, int type, string? region)
+    {
+        var countries = details.Releases?.Results ?? [];
+        DateTimeOffset? In(Func<SeerrCountryReleases, bool> which) => countries.Where(which)
+            .SelectMany(c => c.ReleaseDates).Where(r => r.Type == type).Select(r => Date(r.ReleaseDate)).Min();
+        return (string.IsNullOrEmpty(region) ? null : In(c => string.Equals(c.Country, region, StringComparison.OrdinalIgnoreCase)))
+            ?? In(c => string.Equals(c.Country, "US", StringComparison.OrdinalIgnoreCase))
+            ?? In(_ => true);
+    }
+
+    // Called under the lock. Not asked again while Radarr already knows a home date or has the file.
+    private bool HomeDateMissing(TitleInfo known, int tmdb, string key, DateTimeOffset now) =>
+        known.Digital is null && known.Physical is null
+        && (!_titlesReadAt.TryGetValue(key, out var readAt) || now - readAt >= HomeDateRecheck)
+        && !_movies.Values.Any(m => m.TmdbId == tmdb && (m.HasFile || m.DigitalRelease is not null || m.PhysicalRelease is not null));
 
     private async Task Guard(string service, Func<Task> read)
     {

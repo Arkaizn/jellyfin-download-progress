@@ -142,7 +142,7 @@ export function sampleItems() {
     {
       Key: 'movie:30', Mock: 'Not released yet (placeholder only)', Kind: 'movie', Title: 'Starlight Ferry', Year: 2027, Hue: 280,
       Tab: 'Waiting', Step: 'WaitingForRelease', Progress: 0, TotalBytes: 0, LeftBytes: 0,
-      ExpectedRelease: at(64), Mine: false, Requesters: ['Sam'], PlaceholderId: 'ph-starlight', ArrUrl: radarr + '30',
+      ExpectedRelease: at(64), ExpectedReleaseKind: 'Digital', Mine: false, Requesters: ['Sam'], PlaceholderId: 'ph-starlight', ArrUrl: radarr + '30',
     },
     {
       Key: 'season:31:4', Mock: 'On hold, show already in Jellyfin', Kind: 'season', Title: 'Harbour Lights', Year: 2021, Season: 4, Hue: 150,
@@ -153,7 +153,7 @@ export function sampleItems() {
     {
       Key: 'movie:32', Mock: 'Release in 9 days', Kind: 'movie', Title: 'Orchid Station', Year: 2026, Hue: 320,
       Tab: 'Waiting', Step: 'WaitingForRelease', Progress: 0, TotalBytes: 0, LeftBytes: 0,
-      ExpectedRelease: at(9), Mine: true, Requesters: ['Alex'], ArrUrl: radarr + '32',
+      ExpectedRelease: at(9), ExpectedReleaseKind: 'Physical', Mine: true, Requesters: ['Alex'], ArrUrl: radarr + '32',
     },
     {
       Key: 'season:33:2', Mock: 'Season 2 airs in 23 days, show in Jellyfin', Kind: 'season', Title: 'Brass Meridian', Year: 2024, Season: 2, Hue: 30,
@@ -163,12 +163,17 @@ export function sampleItems() {
     {
       Key: 'movie:34', Mock: 'Release in half a year', Kind: 'movie', Title: 'Nightjar Road', Year: 2027, Hue: 250,
       Tab: 'Waiting', Step: 'WaitingForRelease', Progress: 0, TotalBytes: 0, LeftBytes: 0,
-      ExpectedRelease: at(180), Mine: false, Requesters: ['Sam'], ArrUrl: radarr + '34',
+      ExpectedRelease: at(180), ExpectedReleaseKind: 'Estimated', Mine: false, Requesters: ['Sam'], ArrUrl: radarr + '34',
     },
     {
       Key: 'movie:35', Mock: 'No release date, next try in 14 days', Kind: 'movie', Title: 'Kites over Kiln', Year: 2019, Hue: 80,
       Tab: 'Waiting', Step: 'WaitingForRelease', Progress: 0, TotalBytes: 0, LeftBytes: 0,
       RetryAt: at(14), Mine: true, Requesters: ['Alex'], ArrUrl: radarr + '35',
+    },
+    {
+      Key: 'movie:36', Mock: 'In cinemas in 40 days, no home release date yet', Kind: 'movie', Title: 'Salt and Starlings', Year: 2027, Hue: 210,
+      Tab: 'Waiting', Step: 'WaitingForRelease', Progress: 0, TotalBytes: 0, LeftBytes: 0,
+      CinemaRelease: at(40), Mine: false, Requesters: ['Robin'], ArrUrl: radarr + '36',
     },
 
     // ---------- Ready ----------

@@ -44,6 +44,7 @@ public class SnapshotGathererTests
                 "empty-requests" => "{\"results\":[]}",
                 "empty-list" => "[]",
                 "empty-object" => "{}",
+                _ when file.StartsWith('{') => file, // inline JSON
                 _ => Fixtures.Read(file),
             };
             return Task.FromResult(Json.Parse<T>(json));
@@ -56,7 +57,90 @@ public class SnapshotGathererTests
             new Dictionary<string, Guid>();
     }
 
-    private static SnapshotGatherer Gatherer(FakeApi api) => new(api, new NoIndex(), TimeProvider.System, NullLogger<SnapshotGatherer>.Instance);
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private const string DatesFilm = "Seerr /api/v1/movie/990001";
+    private const string DatesFilmRequested = "{\"results\":[{\"id\":1,\"status\":2,\"type\":\"movie\",\"media\":{\"tmdbId\":990001}}]}";
+    private const string DatesFilmCinemaOnly = "{\"title\":\"Paper Lanterns\",\"posterPath\":\"/paperlanterns.jpg\",\"releaseDate\":\"2027-01-08\"}";
+
+    private static SnapshotGatherer Gatherer(FakeApi api, TimeProvider? time = null) => new(api, new NoIndex(), time ?? TimeProvider.System, NullLogger<SnapshotGatherer>.Instance);
+
+    private static DateTimeOffset Day(int month, int day) => new(2027, month, day, 0, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData("DE", 4, 4, 2)] // the country's own date, the earliest of several of one kind
+    [InlineData("de", 4, 4, 2)]
+    [InlineData("DE", 5, 5, 4)] // none in the country: the US date, per kind
+    [InlineData("CH", 4, 3, 16)]
+    [InlineData(null, 4, 3, 16)]
+    [InlineData("CH", 3, 1, 20)]
+    [InlineData("FR", 3, 1, 15)]
+    public void A_films_seerr_date_comes_from_the_country_then_the_us(string? region, int type, int month, int day)
+    {
+        var film = Json.Parse<SeerrMovieDetails>(Fixtures.Read("api-seerr-movie-dates.json"));
+        Assert.Equal(Day(month, day), SnapshotGatherer.ReleaseOf(film, type, region));
+    }
+
+    [Fact]
+    public void A_films_seerr_date_falls_back_to_any_country_and_is_empty_without_one()
+    {
+        var film = Json.Parse<SeerrMovieDetails>(Fixtures.Read("api-seerr-movie-dates.json"));
+        Assert.Equal(Day(2, 1), SnapshotGatherer.ReleaseOf(film, 6, "CH")); // only Japan lists it
+        Assert.Null(SnapshotGatherer.ReleaseOf(film, 2, "CH"));
+        Assert.Null(SnapshotGatherer.ReleaseOf(new SeerrMovieDetails(), SeerrReleaseDate.Digital, "CH"));
+    }
+
+    [Fact]
+    public async Task A_film_gets_its_cinema_digital_and_physical_dates_from_seerr()
+    {
+        var api = new FakeApi();
+        api.Responses["Seerr /api/v1/request"] = DatesFilmRequested;
+        api.Responses[DatesFilm] = "api-seerr-movie-dates.json";
+        var g = Gatherer(api);
+        g.Region = "DE";
+        var title = (await g.FullAsync([], CancellationToken.None)).Titles["movie:990001"];
+        Assert.Equal("Paper Lanterns", title.Title);
+        Assert.Equal(Day(1, 21), title.ReleaseDate);
+        Assert.Equal(Day(4, 2), title.Digital);
+        Assert.Equal(Day(5, 4), title.Physical);
+    }
+
+    [Fact]
+    public async Task A_film_without_a_home_date_is_asked_for_again_after_a_day_and_keeps_its_title_when_seerr_fails()
+    {
+        var api = new FakeApi();
+        var clock = new Clock();
+        api.Responses["Seerr /api/v1/request"] = DatesFilmRequested;
+        api.Responses[DatesFilm] = DatesFilmCinemaOnly;
+        var g = Gatherer(api, clock);
+        var first = (await g.FullAsync([], CancellationToken.None)).Titles["movie:990001"];
+        Assert.Equal(Day(1, 8), first.ReleaseDate); // no typed dates: the plain release date is the cinema date
+        Assert.Null(first.Digital);
+
+        clock.Now = clock.Now.AddHours(23);
+        await g.FullAsync([], CancellationToken.None);
+        Assert.Single(api.Calls, c => c == DatesFilm);
+
+        clock.Now = clock.Now.AddHours(2);
+        api.Down.Add(ServiceKind.Seerr);
+        var kept = (await g.FullAsync([], CancellationToken.None)).Titles["movie:990001"];
+        Assert.Equal("Paper Lanterns", kept.Title);
+        Assert.Equal(2, api.Calls.Count(c => c == DatesFilm));
+
+        api.Down.Clear();
+        api.Responses[DatesFilm] = "api-seerr-movie-dates.json";
+        var found = (await g.FullAsync([], CancellationToken.None)).Titles["movie:990001"];
+        Assert.Equal(Day(3, 16), found.Digital);
+
+        clock.Now = clock.Now.AddDays(3); // it has a home date now: not asked again
+        await g.FullAsync([], CancellationToken.None);
+        Assert.Equal(3, api.Calls.Count(c => c == DatesFilm));
+    }
 
     [Fact]
     public async Task Idle_means_no_calls_to_download_clients()

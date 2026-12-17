@@ -35,6 +35,9 @@ public sealed class ReconcileOptions
     /// <summary>Gets or sets the bytes left per downloading item and since when they have not changed, kept by the
     /// caller between reconciles (not saved: the bytes change every second; after a restart the wait starts again).</summary>
     public IDictionary<string, BytesSeen> ProgressSeen { get; set; } = new Dictionary<string, BytesSeen>();
+
+    /// <summary>Gets or sets how many days after its cinema date a film without a digital or physical date is expected (null: no estimate).</summary>
+    public int? EstimateAfterDays { get; set; }
 }
 
 /// <summary>Result of one reconcile.</summary>
@@ -54,6 +57,9 @@ public sealed record ReconcileResult(IReadOnlyList<TrackedItem> Items, IReadOnly
 public static class Reconciler
 {
     private static readonly TimeSpan RemovedGrace = TimeSpan.FromMinutes(10);
+
+    // Radarr's own rule: a film without a digital or physical date counts as released 90 days after its cinema date.
+    private static readonly TimeSpan CinemaOnlyWait = TimeSpan.FromDays(90);
 
     /// <summary>Runs one reconcile.</summary>
     /// <param name="s">Snapshot.</param>
@@ -247,8 +253,10 @@ public static class Reconciler
             item.RootFolder = RootOf(movie.RootFolderPath, movie.Path);
             item.ArrPath = movie.Path;
             item.QualityProfileId = movie.QualityProfileId;
-            item.ExpectedRelease = NextRelease(movie, s.Now) ?? item.ExpectedRelease;
         }
+
+        var title = s.Titles.GetValueOrDefault(item.Key);
+        HomeRelease(item, movie, title, s.Now, o);
 
         item.AlreadyInLibrary = mem?.AlreadyInLibrary
             ?? ((movie?.HasFile == true || s.InJellyfin.ContainsKey(item.Key)) && d.Records.Count > 0);
@@ -276,13 +284,14 @@ public static class Reconciler
             item.Step = Step.WaitingForRelease;
             item.RetryAt = until;
         }
-        else if (movie is not null && !movie.IsAvailable)
+        else if (movie is not null && (!movie.IsAvailable || (CinemaOnlyUntil(movie, title) > s.Now && !ShowsItsState(movie, s, mem, o))))
         {
             item.Step = Step.WaitingForRelease;
         }
         else
         {
-            Searching(item, mem, o, s.Now, movie?.Added is null ? null : Later(movie.Added, ReleasedAt(movie, s.Now)));
+            // a film held back as "cinema only" starts its search when that wait ends, not on its cinema day
+            Searching(item, mem, o, s.Now, movie?.Added is null ? null : Later(movie.Added, CinemaOnlyUntil(movie, title) ?? ReleasedAt(movie, s.Now)));
             if (movie is null)
             {
                 NotSearched(item, s, mem, o, ServiceNames.Radarr, AttentionReason.NotInArr, "Radarr does not have this film, so nothing searches for it. It was probably removed there: send the request again from Seerr or add the film in Radarr.");
@@ -516,7 +525,6 @@ public static class Reconciler
             item.Year = t.Year ?? item.Year;
             item.PosterPath = t.PosterPath ?? item.PosterPath;
             item.Overview = t.Overview;
-            item.ExpectedRelease = t.ReleaseDate > s.Now ? t.ReleaseDate : null;
         }
 
         var bars = new List<Guid>(mem?.PlaceholderItemIds ?? []);
@@ -596,12 +604,27 @@ public static class Reconciler
         return home ?? (movie.InCinemas <= now ? movie.InCinemas : null);
     }
 
+    /// <summary>
+    /// Until when a film without a file and without a digital or physical date anywhere (Radarr, Seerr) keeps waiting,
+    /// also when Radarr already calls it available: <see cref="CinemaOnlyWait"/> after its cinema date. Null for any other film.
+    /// </summary>
+    private static DateTimeOffset? CinemaOnlyUntil(RadarrMovie movie, TitleInfo? title) =>
+        !movie.HasFile
+        && (movie.DigitalRelease ?? movie.PhysicalRelease ?? title?.Digital ?? title?.Physical) is null
+        && (movie.InCinemas ?? title?.ReleaseDate) is { } cinema
+            ? cinema + CinemaOnlyWait
+            : null;
+
+    /// <summary>A film whose card says "download failed", "not monitored" or "missing": that wins over waiting as "cinema only".</summary>
+    private static bool ShowsItsState(RadarrMovie movie, ServiceSnapshot s, ItemMemory? mem, ReconcileOptions o) =>
+        mem?.FailedAt is not null || ((!movie.Monitored || movie.LastSearchTime is null) && NotSearchedShows(s, mem, o, ServiceNames.Radarr));
+
     private static DateTimeOffset? Later(DateTimeOffset? a, DateTimeOffset? b) => a is null ? b : b is null ? a : a > b ? a : b;
 
     /// <summary>Marks a card Radarr/Sonarr will not search for, once that app was read and the title had time to arrive there.</summary>
     private static void NotSearched(TrackedItem item, ServiceSnapshot s, ItemMemory? mem, ReconcileOptions o, string arr, AttentionReason reason, string detail)
     {
-        if (!s.ArrRead.Contains(arr) || s.Unavailable.Contains(arr) || mem is null || s.Now - mem.FirstSeen < o.ArrMissingAfter)
+        if (!NotSearchedShows(s, mem, o, arr))
         {
             return;
         }
@@ -609,6 +632,9 @@ public static class Reconciler
         item.Attention = reason; // replaces "no release found": a search cannot find anything here
         item.AttentionDetail = detail;
     }
+
+    private static bool NotSearchedShows(ServiceSnapshot s, ItemMemory? mem, ReconcileOptions o, string arr) =>
+        s.ArrRead.Contains(arr) && !s.Unavailable.Contains(arr) && mem is not null && s.Now - mem.FirstSeen >= o.ArrMissingAfter;
 
     /// <summary>
     /// Approved in Seerr but not in Radarr/Sonarr yet, and not long enough to count as "only in Seerr": Seerr is
@@ -852,8 +878,32 @@ public static class Reconciler
         return cut > 0 ? trimmed[..cut] : null;
     }
 
-    private static DateTimeOffset? NextRelease(RadarrMovie m, DateTimeOffset now) =>
-        new[] { m.DigitalRelease, m.PhysicalRelease, m.InCinemas }.Where(x => x > now).Min();
+    /// <summary>
+    /// A film is expected at home: on its digital release (Radarr's, else Seerr's), else on its physical one. The cinema
+    /// date is never the expected date; it is kept beside it, and can give an estimate while no home date is known.
+    /// </summary>
+    private static void HomeRelease(TrackedItem item, RadarrMovie? m, TitleInfo? t, DateTimeOffset now, ReconcileOptions o)
+    {
+        var (home, kind) = (m?.DigitalRelease ?? t?.Digital) is { } digital ? (digital, ReleaseKinds.Digital)
+            : (m?.PhysicalRelease ?? t?.Physical) is { } physical ? (physical, ReleaseKinds.Physical)
+            : ((DateTimeOffset?)null, (string?)null);
+        var cinema = m?.InCinemas ?? t?.ReleaseDate;
+        if (home is null && cinema is not null && o.EstimateAfterDays is { } days)
+        {
+            (home, kind) = (cinema.Value.AddDays(days), ReleaseKinds.Estimated);
+        }
+        else if (home <= now)
+        {
+            return; // already out at home: no date and no cinema note
+        }
+
+        item.CinemaRelease = cinema;
+        if (home > now)
+        {
+            item.ExpectedRelease = home;
+            item.ExpectedReleaseKind = kind;
+        }
+    }
 
     private static string? Messages(ArrQueueRecord r)
     {

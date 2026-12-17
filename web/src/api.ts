@@ -90,6 +90,18 @@ export async function startScan(id?: string): Promise<LibraryScan[] | null> {
   return r.ok ? r.data : null;
 }
 
+/** Aborts the scan of one library (one started on the Downloads page; anything else is left alone). */
+export async function cancelScan(id: string): Promise<LibraryScan[] | null> {
+  const r = await postJson<LibraryScan[]>('DownloadProgress/Admin/Libraries/Scan/Cancel', { Id: id });
+  return r.ok ? r.data : null;
+}
+
+/** Stops Jellyfin's own scan of all libraries, as a whole. */
+export async function stopFullScan(): Promise<LibraryScan[] | null> {
+  const r = await postJson<LibraryScan[]>('DownloadProgress/Admin/Libraries/Scan/StopFull', {});
+  return r.ok ? r.data : null;
+}
+
 export function itemImage(id: string, height = 300): string {
   return url(`Items/${id}/Images/Primary`, { fillHeight: String(height), quality: '90' });
 }

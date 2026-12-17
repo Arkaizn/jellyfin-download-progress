@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Jellyfin.Plugin.DownloadProgress.Clients.Models;
 
 #pragma warning disable CA1002, CA2227, CA1056 // plain DTOs mirroring the Seerr API
@@ -162,6 +164,48 @@ public sealed class SeerrMovieDetails
 
     /// <summary>Gets or sets the plot.</summary>
     public string? Overview { get; set; }
+
+    /// <summary>Gets or sets the release dates per country and kind (TMDB).</summary>
+    public SeerrReleases? Releases { get; set; }
+}
+
+/// <summary>Release dates of a film per country.</summary>
+public sealed class SeerrReleases
+{
+    /// <summary>Gets or sets the countries.</summary>
+    public List<SeerrCountryReleases> Results { get; set; } = [];
+}
+
+/// <summary>Release dates of a film in one country.</summary>
+public sealed class SeerrCountryReleases
+{
+    /// <summary>Gets or sets the country code (for example US).</summary>
+    [JsonPropertyName("iso_3166_1")]
+    public string? Country { get; set; }
+
+    /// <summary>Gets or sets the dates.</summary>
+    [JsonPropertyName("release_dates")]
+    public List<SeerrReleaseDate> ReleaseDates { get; set; } = [];
+}
+
+/// <summary>One release date of a film.</summary>
+public sealed class SeerrReleaseDate
+{
+    /// <summary>TMDB release type: in cinemas.</summary>
+    public const int Theatrical = 3;
+
+    /// <summary>TMDB release type: digital.</summary>
+    public const int Digital = 4;
+
+    /// <summary>TMDB release type: physical.</summary>
+    public const int Physical = 5;
+
+    /// <summary>Gets or sets the TMDB release type (1 premiere, 2 limited cinema, 3 cinema, 4 digital, 5 physical, 6 TV).</summary>
+    public int Type { get; set; }
+
+    /// <summary>Gets or sets the date.</summary>
+    [JsonPropertyName("release_date")]
+    public string? ReleaseDate { get; set; }
 }
 
 /// <summary>Seerr series details.</summary>

@@ -48,6 +48,37 @@ public class SettingsValidationTests
     }
 
     [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(365, true)]
+    [InlineData(366, false)]
+    public void Digital_release_estimate_days_must_be_between_1_and_365(int days, bool valid)
+    {
+        var errors = new SettingsUpdateDto { EstimateDigitalRelease = true, EstimateDigitalAfterDays = days }.ApplyTo(new PluginConfiguration(), out var updated);
+        Assert.Equal(valid, errors.Count == 0);
+        Assert.True(updated.EstimateDigitalRelease);
+        Assert.Equal(days, updated.EstimateDigitalAfterDays);
+    }
+
+    [Fact]
+    public void Update_without_the_digital_release_estimate_keeps_it()
+    {
+        var current = new PluginConfiguration { EstimateDigitalRelease = true, EstimateDigitalAfterDays = 90 };
+        var errors = new SettingsUpdateDto { RadarrUrl = "http://radarr:7878/" }.ApplyTo(current, out var updated);
+        Assert.Empty(errors);
+        Assert.True(updated.EstimateDigitalRelease);
+        Assert.Equal(90, updated.EstimateDigitalAfterDays);
+    }
+
+    [Fact]
+    public void The_digital_release_estimate_is_off_by_default_with_60_days()
+    {
+        var fresh = new PluginConfiguration();
+        Assert.False(fresh.EstimateDigitalRelease);
+        Assert.Equal(60, fresh.EstimateDigitalAfterDays);
+    }
+
+    [Theory]
     [InlineData("https://discord.com/api/webhooks/123456789012345678/AbCdEfGhIjKlMnOpQrStUvWxYz_-0123456789", true)]
     [InlineData("https://discordapp.com/api/webhooks/123456789012345678/AbCdEfGhIjKlMnOpQrStUvWx", true)]
     [InlineData("http://discord.com/api/webhooks/123456789012345678/AbCdEfGhIjKlMnOpQrStUvWx", false)]

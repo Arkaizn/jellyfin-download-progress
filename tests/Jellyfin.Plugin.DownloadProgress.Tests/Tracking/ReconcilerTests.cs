@@ -664,4 +664,285 @@ public class ReconcilerTests
         Assert.Contains("\"Step\":\"Ready\"", json, StringComparison.Ordinal);
         Assert.Equal(Step.Ready, JsonSerializer.Deserialize<ItemMemory>(json)!.Last!.Step);
     }
+
+    private TrackedItem Waiting(RadarrMovie? movie, TitleInfo? title = null)
+    {
+        var s = Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie);
+        if (title is not null)
+        {
+            s.Titles = new Dictionary<string, TitleInfo> { [Key] = title };
+        }
+
+        return One(s);
+    }
+
+    private static TitleInfo Title(DateTimeOffset? cinema = null, DateTimeOffset? digital = null, DateTimeOffset? physical = null) =>
+        new("Tears of Steel", 2012, "/poster.jpg", cinema, null, digital, physical);
+
+    [Fact]
+    public void A_film_is_expected_on_its_digital_release_even_when_the_physical_or_cinema_date_is_earlier()
+    {
+        var movie = Movie(available: false);
+        movie.InCinemas = T0.AddDays(5);
+        movie.PhysicalRelease = T0.AddDays(30);
+        movie.DigitalRelease = T0.AddDays(40);
+        var item = Waiting(movie);
+        Assert.Equal(T0.AddDays(40), item.ExpectedRelease);
+        Assert.Equal(ReleaseKinds.Digital, item.ExpectedReleaseKind);
+        Assert.Equal(T0.AddDays(5), item.CinemaRelease);
+    }
+
+    [Fact]
+    public void A_film_without_a_digital_date_is_expected_on_its_physical_release()
+    {
+        var movie = Movie(available: false);
+        movie.InCinemas = T0.AddDays(-20);
+        movie.PhysicalRelease = T0.AddDays(30);
+        var item = Waiting(movie);
+        Assert.Equal(T0.AddDays(30), item.ExpectedRelease);
+        Assert.Equal(ReleaseKinds.Physical, item.ExpectedReleaseKind);
+    }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(-20)]
+    public void A_film_with_only_a_cinema_date_has_no_expected_release(int cinemaInDays)
+    {
+        var movie = Movie(available: false);
+        movie.InCinemas = T0.AddDays(cinemaInDays);
+        var item = Waiting(movie);
+        Assert.Equal(Step.WaitingForRelease, item.Step);
+        Assert.Null(item.ExpectedRelease);
+        Assert.Null(item.ExpectedReleaseKind);
+        Assert.Equal(T0.AddDays(cinemaInDays), item.CinemaRelease);
+    }
+
+    [Fact]
+    public void A_film_already_out_at_home_that_still_waits_has_no_date_and_no_cinema_date()
+    {
+        var movie = Movie(available: false);
+        movie.InCinemas = T0.AddDays(-90);
+        movie.DigitalRelease = T0.AddDays(-5);
+        movie.PhysicalRelease = T0.AddDays(20); // digital is out: the later disc is not waited for
+        _options.EstimateAfterDays = 200;
+        var item = Waiting(movie);
+        Assert.Equal(Step.WaitingForRelease, item.Step);
+        Assert.Null(item.ExpectedRelease);
+        Assert.Null(item.ExpectedReleaseKind);
+        Assert.Null(item.CinemaRelease);
+    }
+
+    [Fact]
+    public void The_estimate_is_the_cinema_date_plus_the_days_only_when_switched_on_and_still_ahead()
+    {
+        var movie = Movie(available: false);
+        movie.InCinemas = T0.AddDays(-20);
+        Assert.Null(Waiting(movie).ExpectedRelease); // off by default
+
+        _options.EstimateAfterDays = 60;
+        var item = Waiting(movie);
+        Assert.Equal(T0.AddDays(40), item.ExpectedRelease);
+        Assert.Equal(ReleaseKinds.Estimated, item.ExpectedReleaseKind);
+        Assert.Equal(T0.AddDays(-20), item.CinemaRelease);
+
+        _options.EstimateAfterDays = 10; // the estimate has passed: no date, the cinema date stays
+        item = Waiting(movie);
+        Assert.Null(item.ExpectedRelease);
+        Assert.Null(item.ExpectedReleaseKind);
+        Assert.Equal(T0.AddDays(-20), item.CinemaRelease);
+
+        _options.EstimateAfterDays = 60; // a real date wins over the estimate
+        movie.DigitalRelease = T0.AddDays(75);
+        item = Waiting(movie);
+        Assert.Equal(T0.AddDays(75), item.ExpectedRelease);
+        Assert.Equal(ReleaseKinds.Digital, item.ExpectedReleaseKind);
+    }
+
+    [Fact]
+    public void A_film_only_in_seerr_uses_seerrs_digital_then_physical_date_and_never_its_cinema_date()
+    {
+        var item = Waiting(null, Title(cinema: T0.AddDays(10), digital: T0.AddDays(50), physical: T0.AddDays(45)));
+        Assert.Equal(T0.AddDays(50), item.ExpectedRelease);
+        Assert.Equal(ReleaseKinds.Digital, item.ExpectedReleaseKind);
+        Assert.Equal(T0.AddDays(10), item.CinemaRelease);
+
+        _memory.Clear();
+        item = Waiting(null, Title(cinema: T0.AddDays(10), physical: T0.AddDays(45)));
+        Assert.Equal(T0.AddDays(45), item.ExpectedRelease);
+        Assert.Equal(ReleaseKinds.Physical, item.ExpectedReleaseKind);
+
+        _memory.Clear();
+        item = Waiting(null, Title(cinema: T0.AddDays(10)));
+        Assert.Null(item.ExpectedRelease);
+        Assert.Equal(T0.AddDays(10), item.CinemaRelease);
+    }
+
+    [Fact]
+    public void A_digital_date_from_radarr_or_seerr_beats_a_physical_date_from_either()
+    {
+        var movie = Movie(available: false);
+        movie.InCinemas = T0.AddDays(3);
+        var item = Waiting(movie, Title(cinema: T0.AddDays(4), digital: T0.AddDays(50)));
+        Assert.Equal(T0.AddDays(50), item.ExpectedRelease);
+        Assert.Equal(ReleaseKinds.Digital, item.ExpectedReleaseKind);
+        Assert.Equal(T0.AddDays(3), item.CinemaRelease);
+
+        movie.PhysicalRelease = T0.AddDays(30); // Radarr's disc date does not beat Seerr's digital date
+        item = Waiting(movie, Title(digital: T0.AddDays(50)));
+        Assert.Equal(T0.AddDays(50), item.ExpectedRelease);
+        Assert.Equal(ReleaseKinds.Digital, item.ExpectedReleaseKind);
+
+        movie.DigitalRelease = T0.AddDays(60); // Radarr's own digital date before Seerr's
+        item = Waiting(movie, Title(digital: T0.AddDays(50), physical: T0.AddDays(20)));
+        Assert.Equal(T0.AddDays(60), item.ExpectedRelease);
+
+        movie.DigitalRelease = null; // no digital date anywhere: Radarr's physical before Seerr's
+        item = Waiting(movie, Title(physical: T0.AddDays(20)));
+        Assert.Equal(T0.AddDays(30), item.ExpectedRelease);
+        Assert.Equal(ReleaseKinds.Physical, item.ExpectedReleaseKind);
+    }
+
+    [Fact]
+    public void A_film_past_its_cinema_day_without_a_home_date_keeps_waiting_for_90_days()
+    {
+        var movie = Movie();
+        movie.Added = T0.AddDays(-200);
+        movie.InCinemas = T0.AddDays(-10);
+        var item = Waiting(movie);
+        Assert.Equal(Step.WaitingForRelease, item.Step);
+        Assert.Equal(Tab.Waiting, item.Tab);
+        Assert.Equal(T0.AddDays(-10), item.CinemaRelease);
+        Assert.Null(item.ExpectedRelease);
+        Assert.Null(item.SearchingSince);
+        Assert.False(item.NotFound);
+        Assert.Equal(AttentionReason.None, item.Attention);
+
+        movie.InCinemas = T0.AddDays(20); // not in cinemas yet, though Radarr calls it available
+        item = Waiting(movie);
+        Assert.Equal(Step.WaitingForRelease, item.Step);
+        Assert.Equal(T0.AddDays(20), item.CinemaRelease);
+
+        movie.InCinemas = null; // the cinema date from Seerr counts as well
+        item = Waiting(movie, Title(cinema: T0.AddDays(-10)));
+        Assert.Equal(Step.WaitingForRelease, item.Step);
+        Assert.Equal(T0.AddDays(-10), item.CinemaRelease);
+
+        movie.InCinemas = T0.AddDays(-10); // a release turned up: the normal flow
+        item = One(Snap(T0, [Request(1, SeerrRequestStatus.Approved)], movie, [Record("SAB1")], [Job("SAB1", ClientPhase.Downloading)]));
+        Assert.Equal(Step.Downloading, item.Step);
+
+        item = One(Snap(T0, [Request(1, SeerrRequestStatus.Pending)], movie)); // a pending request still asks for approval
+        Assert.Equal(Step.PendingApproval, item.Step);
+
+        _memory.Clear();
+        movie.InCinemas = T0.AddDays(-91); // the 90 days are over: a normal search, counted from their end
+        item = Waiting(movie);
+        Assert.Equal(Step.Searching, item.Step);
+        Assert.Equal(Tab.Active, item.Tab);
+        Assert.Equal(T0.AddDays(-1), item.SearchingSince);
+        Assert.False(item.NotFound);
+
+        movie.InCinemas = T0.AddDays(-90).Add(-_options.NotFoundAfter).AddHours(1);
+        Assert.False(Waiting(movie).NotFound);
+        movie.InCinemas = T0.AddDays(-90).Add(-_options.NotFoundAfter); // not found only that long after the 90 days
+        item = Waiting(movie);
+        Assert.Equal(Step.Searching, item.Step);
+        Assert.True(item.NotFound);
+    }
+
+    [Fact]
+    public void A_film_with_a_home_date_keeps_its_search_clock_at_that_date()
+    {
+        var movie = Movie();
+        movie.Added = T0.AddDays(-200);
+        movie.InCinemas = T0.AddDays(-91);
+        movie.DigitalRelease = T0.AddDays(-40);
+        var item = Waiting(movie);
+        Assert.Equal(T0.AddDays(-40), item.SearchingSince);
+        Assert.True(item.NotFound);
+    }
+
+    [Fact]
+    public void In_the_90_days_a_film_radarr_does_not_monitor_or_never_searched_or_that_failed_says_so()
+    {
+        RadarrMovie CinemaOnly()
+        {
+            var m = Movie();
+            m.Added = T0.AddDays(-200);
+            m.InCinemas = T0.AddDays(-10);
+            return m;
+        }
+
+        TrackedItem After(RadarrMovie m, Action? between = null)
+        {
+            _memory.Clear();
+            var s = Snap(T0, [Request(1, SeerrRequestStatus.Approved)], m);
+            s.ArrRead.Add(ServiceNames.Radarr);
+            One(s);
+            between?.Invoke();
+            s.Now = T0.AddHours(1); // Radarr had its time
+            return One(s);
+        }
+
+        var item = After(CinemaOnly());
+        Assert.Equal(Step.WaitingForRelease, item.Step); // nothing to say: it waits
+        Assert.Equal(AttentionReason.None, item.Attention);
+
+        var unmonitored = CinemaOnly();
+        unmonitored.Monitored = false;
+        item = After(unmonitored);
+        Assert.Equal(AttentionReason.NotMonitored, item.Attention);
+        Assert.Equal(Tab.Requested, item.Tab);
+
+        var neverSearched = CinemaOnly();
+        neverSearched.LastSearchTime = null;
+        item = After(neverSearched);
+        Assert.Equal(AttentionReason.Missing, item.Attention);
+        Assert.Equal(Tab.Requested, item.Tab);
+
+        item = After(CinemaOnly(), () => _memory[Key].FailedAt = T0.AddMinutes(1));
+        Assert.Equal(Step.Searching, item.Step);
+        Assert.Equal(AttentionReason.DownloadFailed, item.Attention);
+
+        // a film not yet in cinemas (Radarr: not available) waits as before, whatever else is true
+        var early = Movie(available: false);
+        early.InCinemas = T0.AddDays(20);
+        early.Monitored = false;
+        item = After(early);
+        Assert.Equal(Step.WaitingForRelease, item.Step);
+        Assert.Equal(AttentionReason.None, item.Attention);
+    }
+
+    [Theory]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(false, false, false, true)]
+    public void A_film_with_a_home_date_that_radarr_calls_available_is_searched(bool radarrDigital, bool radarrPhysical, bool seerrDigital, bool seerrPhysical)
+    {
+        DateTimeOffset? past = T0.AddDays(-3);
+        var movie = Movie();
+        movie.InCinemas = T0.AddDays(-10);
+        movie.DigitalRelease = radarrDigital ? past : null;
+        movie.PhysicalRelease = radarrPhysical ? past : null;
+        var item = Waiting(movie, Title(digital: seerrDigital ? past : null, physical: seerrPhysical ? past : null));
+        Assert.Equal(Step.Searching, item.Step);
+        Assert.Equal(Tab.Active, item.Tab);
+    }
+
+    [Fact]
+    public void A_film_past_its_cinema_day_that_radarr_does_not_have_does_not_wait()
+    {
+        var s = Snap(T0, [Request(1, SeerrRequestStatus.Approved)]);
+        s.Titles = new Dictionary<string, TitleInfo> { [Key] = Title(cinema: T0.AddDays(-10)) };
+        s.ArrRead.Add(ServiceNames.Radarr);
+        var item = One(s);
+        Assert.Equal(Step.Approved, item.Step);
+        Assert.Equal(Tab.Active, item.Tab);
+
+        s.Now = T0.AddMinutes(11);
+        item = One(s);
+        Assert.Equal(AttentionReason.NotInArr, item.Attention);
+        Assert.Equal(Tab.Requested, item.Tab);
+    }
 }

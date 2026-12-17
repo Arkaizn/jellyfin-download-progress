@@ -42,6 +42,23 @@ public class LibraryScanController : ControllerBase
         ArgumentNullException.ThrowIfNull(body);
         return Ok(_scans.Start(body.Id));
     }
+
+    /// <summary>Aborts the scan of one library, when it was started here and still waits or runs. Otherwise nothing happens.</summary>
+    /// <param name="body">The library id.</param>
+    /// <returns>The libraries afterwards.</returns>
+    [HttpPost("Scan/Cancel")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<IReadOnlyList<LibraryScan>> Cancel([FromBody] ScanRequest body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return Ok(body.Id is { } id ? _scans.Cancel(id) : _scans.Current());
+    }
+
+    /// <summary>Stops Jellyfin's own scan of all libraries, as a whole, when it runs.</summary>
+    /// <returns>The libraries afterwards.</returns>
+    [HttpPost("Scan/StopFull")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<IReadOnlyList<LibraryScan>> StopFull() => Ok(_scans.StopFullScan());
 }
 
 /// <summary>A scan request.</summary>

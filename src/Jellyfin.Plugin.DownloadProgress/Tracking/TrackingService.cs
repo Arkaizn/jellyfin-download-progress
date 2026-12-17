@@ -1,5 +1,6 @@
 using Jellyfin.Plugin.DownloadProgress.Configuration;
 using Jellyfin.Plugin.DownloadProgress.Webhooks;
+using MediaBrowser.Controller.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -28,6 +29,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
     private readonly TrackingStore _store;
     private readonly ViewerRegistry _viewers;
     private readonly IConfigProvider _config;
+    private readonly IServerConfigurationManager? _serverConfig;
     private readonly TimeProvider _time;
     private readonly ILogger<TrackingService> _logger;
     private readonly SemaphoreSlim _wake = new(0);
@@ -48,8 +50,10 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
     /// <param name="time">Clock.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="unpack">Unpack estimator (optional in tests).</param>
-    public TrackingService(SnapshotGatherer gatherer, TrackingStore store, ViewerRegistry viewers, IConfigProvider config, TimeProvider time, ILogger<TrackingService> logger, UnpackEstimator? unpack = null)
+    /// <param name="serverConfig">Jellyfin's configuration, for the metadata country (optional in tests).</param>
+    public TrackingService(SnapshotGatherer gatherer, TrackingStore store, ViewerRegistry viewers, IConfigProvider config, TimeProvider time, ILogger<TrackingService> logger, UnpackEstimator? unpack = null, IServerConfigurationManager? serverConfig = null)
     {
+        _serverConfig = serverConfig;
         _unpack = unpack;
         _gatherer = gatherer;
         _store = store;
@@ -253,6 +257,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
             known = [.. _memory.Values];
         }
 
+        _gatherer.Region = _serverConfig?.Configuration.MetadataCountryCode;
         var snapshot = full
             ? await _gatherer.FullAsync(known, cancellationToken).ConfigureAwait(false)
             : await _gatherer.ClientsAsync(cancellationToken).ConfigureAwait(false);
@@ -274,6 +279,7 @@ public sealed class TrackingService : IHostedService, IWebhookSink, IDisposable
             UnpackEstimate = _unpack is null ? null : _unpack.Remaining,
             RecentlyRemoved = _recentlyRemoved,
             ProgressSeen = _progressSeen,
+            EstimateAfterDays = cfg.EstimateDigitalRelease ? Math.Clamp(cfg.EstimateDigitalAfterDays, 1, 365) : null,
         };
         ReconcileResult result;
         lock (_lock)

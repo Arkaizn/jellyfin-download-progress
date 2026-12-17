@@ -20,7 +20,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} [${where}] ${
 
 /** Fake server state behind the routes. */
 function fakeServer() {
-  const s = { items: sampleItems(), version: 1000, actions: [], scans: new Map(), opened: [] };
+  const s = { items: sampleItems(), version: 1000, actions: [], scans: new Map(), aborted: new Set(), opened: [] };
   s.bump = () => { s.version += 1; };
   s.set = (key, patch) => { const c = s.items.find(x => x.Key === key); Object.assign(c, patch); s.bump(); };
   return s;
@@ -59,12 +59,18 @@ async function routes(page, s) {
   const scans = () => LIBS.map(([Id, Name]) => {
     const st = s.scans.get(Id);
     const pct = st ? Math.min(100, (Date.now() - st) / 40) : null; // 4 s per library
-    return { Id, Name, Scanning: !!st && pct < 100, Percent: st && pct < 100 ? pct : null, Since: st ? new Date(st).toISOString() : null };
+    const on = !!st && pct < 100;
+    return { Id, Name, Scanning: on, Percent: on ? pct : null, Since: st ? new Date(st).toISOString() : null, CanAbort: on, Aborted: !on && s.aborted.has(Id) };
   });
   await page.route('**/DownloadProgress/Admin/Libraries/Scans', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(scans()) }));
   await page.route('**/DownloadProgress/Admin/Libraries/Scan', route => {
     const id = route.request().postDataJSON().Id;
-    for (const [lid] of LIBS) if (!id || id === lid) s.scans.set(lid, Date.now());
+    for (const [lid] of LIBS) if (!id || id === lid) { s.scans.set(lid, Date.now()); s.aborted.delete(lid); }
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(scans()) });
+  });
+  await page.route('**/DownloadProgress/Admin/Libraries/Scan/Cancel', route => {
+    const id = route.request().postDataJSON().Id;
+    if (s.scans.delete(id)) s.aborted.add(id);
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(scans()) });
   });
   // record new tabs instead of opening them (also in the page already loaded: a hash change does not reload it)
@@ -191,7 +197,7 @@ async function desktop() {
   // 4: Waiting sorted by release date, undated below; calendar pill
   await tab(page, 'Waiting');
   const waiting = await page.$$eval(`${P}.jdp-cards > li`, n => n.map(x => x.classList.contains('jdp-group') ? `#${x.textContent.replace(/ \(\d+\)$/, '')}` : x.querySelector('.jdp-card-title')?.textContent.split(' (')[0]));
-  check(JSON.stringify(waiting) === JSON.stringify(['#By release date', 'Orchid Station', 'Brass Meridian', 'Starlight Ferry', 'Nightjar Road', '#No release date yet', 'Kites over Kiln', 'Harbour Lights']),
+  check(JSON.stringify(waiting) === JSON.stringify(['#By release date', 'Orchid Station', 'Brass Meridian', 'Starlight Ferry', 'Nightjar Road', '#No release date yet', 'Kites over Kiln', 'Salt and Starlings', 'Harbour Lights']),
     `waiting order: ${waiting.join(', ')}`);
   await clickPill(page, cardOf(page, 'Orchid Station').locator('.jdp-quick-calendar .jdp-quick-main'));
   await page.waitForTimeout(500);
@@ -282,6 +288,31 @@ async function desktop() {
   check(done.some(t => /^Movies: done \(0:0\d\)$/.test(t)), `scan ends as done: ${done.join(' | ')}`);
   await page.waitForTimeout(7000);
   check(await page.locator(`${P}.jdp-libscan-chip`).count() === 0, 'done chips go away');
+
+  // abort: a button on the chip of a scan started here, also at phone width
+  await page.click(`${P}.jdp-libscan-toggle`);
+  await page.locator(`${P}.jdp-libscan-menu .jdp-more-item`, { hasText: 'Movies' }).click();
+  await page.waitForTimeout(1200);
+  const abort = page.locator(`${P}.jdp-libscan-chip .jdp-libscan-abort`);
+  check(await abort.getAttribute('aria-label') === 'Abort scan of Movies', 'abort button on the chip, named after the library');
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.waitForTimeout(300);
+  const fit = await page.locator(`${P}.jdp-libscan-chip`).evaluate(el => {
+    const c = el.getBoundingClientRect(); const b = el.querySelector('.jdp-libscan-abort').getBoundingClientRect(); const t = el.querySelector('.jdp-libscan-text');
+    return { inChip: b.left >= c.left && b.right <= c.right + 1, onScreen: c.right <= window.innerWidth, oneLine: t.getClientRects().length === 1, button: Math.round(b.width) };
+  });
+  check(fit.inChip && fit.onScreen && fit.oneLine, `390 px: chip and abort button fit (${JSON.stringify(fit)})`);
+  await page.screenshot({ path: `${out}${skin}-scan-abort-390.png` });
+  await page.setViewportSize(size);
+  await abort.click();
+  await page.waitForTimeout(500);
+  const aborted = await page.$$eval(`${P}.jdp-libscan-chip`, n => n.map(x => x.textContent));
+  check(aborted.length === 1 && /^Movies: aborted \(0:0\d\)$/.test(aborted[0]), `aborted chip: ${aborted.join(' | ')}`);
+  check(await page.locator(`${P}.jdp-libscan-chip .jdp-libscan-abort`).count() === 0, 'no abort button on the aborted chip');
+  await page.screenshot({ path: `${out}${skin}-scan-aborted.png` });
+  await page.waitForTimeout(7000);
+  check(await page.locator(`${P}.jdp-libscan-chip`).count() === 0, 'the aborted chip goes away like a done one');
 
   await page.screenshot({ path: `${out}${skin}-active.png`, fullPage: true });
   check(errors.length === 0, `no page errors ${errors.join(' | ')}`);

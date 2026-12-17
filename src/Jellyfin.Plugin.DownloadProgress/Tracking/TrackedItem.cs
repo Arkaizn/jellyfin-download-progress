@@ -101,8 +101,14 @@ public sealed class TrackedItem
     /// <summary>Gets or sets the episodes of a season card.</summary>
     public List<EpisodeState> Episodes { get; set; } = [];
 
-    /// <summary>Gets or sets the expected release date, when known.</summary>
+    /// <summary>Gets or sets the expected release date, when known and still ahead. Films: the digital, else physical release (or an estimate), never the cinema date.</summary>
     public DateTimeOffset? ExpectedRelease { get; set; }
+
+    /// <summary>Gets or sets what <see cref="ExpectedRelease"/> of a film is (see <see cref="ReleaseKinds"/>); empty for series and without a date.</summary>
+    public string? ExpectedReleaseKind { get; set; }
+
+    /// <summary>Gets or sets a film's cinema date, past or future, while it is not out digitally or physically.</summary>
+    public DateTimeOffset? CinemaRelease { get; set; }
 
     /// <summary>Gets or sets since when Radarr/Sonarr have been searching for it without a release (released and added).</summary>
     public DateTimeOffset? SearchingSince { get; set; }
@@ -180,3 +186,16 @@ public sealed record DownloadRef(
 /// <param name="Progress">Progress 0..1.</param>
 /// <param name="AirDate">Air date.</param>
 public sealed record EpisodeState(int EpisodeNumber, string? Title, Step Step, double Progress, DateTimeOffset? AirDate);
+
+/// <summary>What a film's expected release date is.</summary>
+public static class ReleaseKinds
+{
+    /// <summary>The digital release.</summary>
+    public const string Digital = "Digital";
+
+    /// <summary>The physical release.</summary>
+    public const string Physical = "Physical";
+
+    /// <summary>Estimated from the cinema date.</summary>
+    public const string Estimated = "Estimated";
+}

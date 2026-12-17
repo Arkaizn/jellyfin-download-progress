@@ -203,6 +203,12 @@ a.jdp-cover-link:hover, a.jdp-cover-link:focus-visible { transform: scale(1.04);
 .jdp-libscan-icon { font-size: 1.15em; }
 .jdp-libscan-bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--jf-palette-primary-main, #00a4dc); transition: width .25s linear; }
 .jdp-libscan-done .jdp-libscan-bar { background: var(--jf-palette-success-main, #66bb6a); }
+.jdp-libscan-aborted .jdp-libscan-bar { background: rgba(128, 128, 128, .7); }
+.jdp-libscan-abort { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 1.5em; height: 1.5em; margin: -.15em -.45em -.15em .1em; border-radius: 50%; cursor: pointer; opacity: .75; }
+.jdp-libscan-abort:hover, .jdp-libscan-abort:focus-visible { opacity: 1; background: rgba(128, 128, 128, .35); }
+.jdp-libscan-abort:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.jdp-libscan-abort .material-icons { font-size: 1.1em; }
+.jdp-libscan-stopfull { margin: 0; font-size: .88em; padding: .3em .9em; }
 
 /* ---------- toast ("X moved to Waiting.") ---------- */
 .jdp-toast { position: fixed; left: 50%; bottom: 1.5em; transform: translateX(-50%); z-index: 2001; max-width: min(36em, 90vw); padding: .7em 1.2em; border-radius: .5em;

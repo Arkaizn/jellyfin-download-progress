@@ -106,6 +106,22 @@ describe('card head', () => {
     root.querySelector<HTMLElement>('.jdp-quick-calendar .jdp-quick-main')!.click();
     expect(location.hash).toBe('#/calendar');
   });
+
+  it('the calendar pill names the kind of release and is left out for an estimate', async () => {
+    const iso = '2027-03-01T00:00:00Z';
+    const w = (Key: string, o: Partial<Card> = {}): Card => card({ Key, Step: 'WaitingForRelease', Tab: 'Waiting', ExpectedRelease: iso, ...o });
+    await show([w('digital', { ExpectedReleaseKind: 'Digital' }), w('physical', { ExpectedReleaseKind: 'Physical' }), w('estimated', { ExpectedReleaseKind: 'Estimated' }), w('series', { Kind: 'season', Season: 2 }),
+      w('cinema', { ExpectedRelease: undefined, CinemaRelease: iso })], { CalendarUrl: '#/calendar' });
+    root.querySelectorAll<HTMLElement>('.jdp-tabs button')[2]!.click();
+    const d = new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    const tip = (key: string): string | null => root.querySelector(`.jdp-card[data-key="${key}"] .jdp-quick-calendar .jdp-quick-main`)?.getAttribute('aria-label') ?? null;
+    expect(root.querySelectorAll('.jdp-card')).toHaveLength(5);
+    expect(tip('digital')).toBe(`Show in calendar (digital release ${d})`);
+    expect(tip('physical')).toBe(`Show in calendar (physical release ${d})`);
+    expect(tip('series')).toBe(`Show in calendar (${d})`);
+    expect(tip('estimated')).toBeNull();
+    expect(tip('cinema')).toBeNull();
+  });
 });
 
 describe('admin buttons', () => {

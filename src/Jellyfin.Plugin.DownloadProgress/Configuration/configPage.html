@@ -140,6 +140,13 @@
                                     <input is="emby-input" type="number" min="1" max="365" data-setting="NotFoundAfterDays" name="NotFoundAfterDays" label="Show as Not found after (days without a release)" />
                                     <div class="fieldDescription">A released title Radarr/Sonarr have searched for this long without finding a release shows as "Not found", in its own section at the bottom of the Active tab.</div>
                                 </div>
+                                <div class="checkboxContainer checkboxContainer-withDescription">
+                                    <label><input is="emby-checkbox" type="checkbox" data-setting="EstimateDigitalRelease" name="EstimateDigitalRelease" /><span>Estimate a film's digital release from its cinema date</span></label>
+                                    <div class="fieldDescription checkboxFieldDescription">Used only while no digital or physical date is known. Shown as estimated.</div>
+                                </div>
+                                <div class="inputContainer">
+                                    <input is="emby-input" type="number" min="1" max="365" data-setting="EstimateDigitalAfterDays" name="EstimateDigitalAfterDays" label="Days after the cinema release" />
+                                </div>
                             </div>
                             <div class="jdp-block">
                                 <h3 data-sub="Home row">"On its way" home row</h3>
@@ -567,6 +574,7 @@
                 card('Downloads page', 'download', 'downloads', [
                     ['Ready tab keeps titles', chip(settings.ReadyRetentionHours + ' h')],
                     ['Not found after', chip(settings.NotFoundAfterDays + ' days')],
+                    ['Digital release estimate', chip(settings.EstimateDigitalRelease ? 'cinema + ' + settings.EstimateDigitalAfterDays + ' days' : 'off')],
                     ['"Not searching" in home row', chip(settings.ShowNotSearchedInHomeRow ? 'Shown' : 'Hidden')],
                     ['States hidden from home row', chip((settings.HiddenRowStates || []).length ? settings.HiddenRowStates.join(', ') : 'None')],
                     ['Delete in Radarr/Sonarr removes request', chip(settings.DeleteSeerrRequestOnArrDelete ? 'On' : 'Off')]

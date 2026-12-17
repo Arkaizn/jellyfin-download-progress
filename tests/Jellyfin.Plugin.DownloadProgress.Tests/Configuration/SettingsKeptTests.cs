@@ -15,6 +15,7 @@ public class SettingsKeptTests
         SabnzbdLinkUrl = "https://sab.example.org", QbittorrentLinkUrl = "https://qb.example.org",
         SabnzbdUrl = "http://sab.test:8080", QbittorrentUrl = "http://qb.test:8080", QbittorrentUsername = "someone",
         GracePeriodSeconds = 77, ReadyRetentionHours = 48, NotFoundAfterDays = 45, ShowNotSearchedInHomeRow = true,
+        EstimateDigitalRelease = true, EstimateDigitalAfterDays = 90,
         DeleteSeerrRequestOnArrDelete = true, HiddenRowStates = ["Ready", "Waiting"], NotifyRequester = false, NotifyAdmins = false, WebhookIncludeRequesterName = false,
         GenericWebhookConfirmedHost = "ntfy.example.org", PlaceholderRoot = "/srv/placeholders",
         LibraryMappings = [new LibraryMapping { Source = "radarr", RootFolder = "/movies", LibraryName = "Movies", JellyfinPath = "/data/movies" }],
