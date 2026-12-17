@@ -9,23 +9,33 @@ request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the impor
   (adjustable) without a release stay on *Active* in a *Not found* section. Poster and title open the title in
   Jellyfin when it is there; small round buttons open it in Jellyfin, Radarr/Sonarr (and their queue) or the
   download client. Users see their own requests there; admins see everyone's, with an All / Mine / Others switch.
+- **Release dates for films** on *Waiting*: a film is expected on its digital release, else its physical one,
+  never on its cinema date, and the card says which ("digital release …", "physical release …"). A film with
+  neither date says *No digital date yet* with its cinema date as a note, sorts behind the dated titles, and
+  keeps waiting for 90 days after its cinema date before it counts as searched for. An optional setting estimates
+  the digital release as the cinema date plus a number of days, shown as "estimated". Series are expected on
+  their air date.
 - A **placeholder** in the right library as soon as a released title is approved. It has the cover and a
   progress bar on the poster, and when played it shows a short "not ready yet" clip. The real file replaces it
   without a full library scan.
 - An **"On its way"** row on the home screen and progress bars on posters, for every user and every title in
   the libraries their account can open (other users see no names; titles of other libraries are left out).
   Left to right: importing (with errors), unpacking, downloading, approved, requested, ready, then waiting for
-  release by release date. For films that date is the digital release (else the physical one), not the cinema date. A ready title opens in Jellyfin. Each of these states can be hidden from the row in the settings. Titles
-  nothing searches for ("Not searching") stay off the row unless the setting *Show "Not searching" titles in the
+  release by release date (for films the digital or physical one; films without it come last). A ready title
+  opens in Jellyfin. Each of these states can be hidden from the row in the settings. Titles nothing searches for ("Not searching") stay off the row unless the setting *Show "Not searching" titles in the
   "On its way" home row* is on.
 - **"Ready to watch"** alerts as an in-app message, a web push and an optional Discord or other webhook.
 - **Admin actions** on the page: approve or decline (with a choice of root folder and quality profile when Seerr
-  offers more than one folder; "Add to Radarr/Sonarr" for a title only in Seerr requests it again for the same user), pause or resume, blocklist and search again, remove the download, search again, "search again in" 20 days,
+  offers more than one folder; "Add to Radarr/Sonarr" for a title only in Seerr requests it again for the same
+  user), pause or resume, blocklist and search again, remove the download, search again, "search again in" 20 days,
   1 month or 3 months, or "put on hold". On *Not found*: keep waiting 3 months, 6 months or 1 year, or remove the
   request. On a *Not searching* card: "Add to Radarr/Sonarr" (only in Seerr) or "Search" (monitored but never
   searched), and remove the request. *Remove request* deletes the Seerr request and the Radarr/Sonarr entry, but
   only when nothing is downloaded for the title yet. **The plugin never changes monitoring in Radarr/Sonarr and
-  never deletes files.** "Scan library" scans one or all Jellyfin libraries and shows each scan's progress. A "…"
+  never deletes files.** "Scan library" scans one or all Jellyfin libraries, one after the other, and shows each
+  scan's progress. Each scan started there, running or still queued, has its own abort button; an aborted scan
+  stops where it is and keeps what it already found. A scan started in Jellyfin's own menu cannot be aborted;
+  while Jellyfin's scan of all libraries runs, *Stop Jellyfin's full scan* stops it as a whole. A "…"
   next to the tabs searches again for, approves, or (on Requested) removes the requests of all "Not searching"
   titles on the tab at once (titles with downloaded files are skipped).
 - **Optional Seerr clean-up:** with *When a title is deleted in Radarr or Sonarr, delete its Seerr request too*
@@ -33,15 +43,25 @@ request from Seerr through Radarr/Sonarr and SABnzbd/qBittorrent, then the impor
 
 API keys and passwords stay on the server. See [SECURITY.md](SECURITY.md).
 
-> **Status:** version 0.3, tested on Jellyfin 12.4 with the Docker test stack in `test/stack`.
+> **Status:** version 0.5, tested on Jellyfin 12.4 with the Docker test stack in `test/stack`.
 
 ## Quick start
 
 You need Jellyfin **12.4**, plus Seerr, Radarr and/or Sonarr, and SABnzbd and/or qBittorrent.
 
-1. In Jellyfin open *Dashboard › Plugins › Repositories* (*Catalog › ⚙* on some versions) and add two repositories:
-   - `https://raw.githubusercontent.com/Arkaizn/jellyfin-download-progress/main/manifest.json`
-   - `https://www.iamparadox.dev/jellyfin/plugins/manifest.json` (File Transformation and Plugin Pages)
+1. In Jellyfin open *Dashboard › Plugins › Repositories* (*Catalog › ⚙* on some versions) and add two repositories.
+   Download Progress:
+
+   ```text
+   https://raw.githubusercontent.com/Arkaizn/jellyfin-download-progress/main/manifest.json
+   ```
+
+   File Transformation and Plugin Pages:
+
+   ```text
+   https://www.iamparadox.dev/jellyfin/plugins/manifest.json
+   ```
+
 2. In *Catalog* install **Download Progress**, **File Transformation** and **Plugin Pages**.
 3. Restart Jellyfin.
 4. Open *Dashboard › Plugins › Download Progress*. For Seerr, Radarr, Sonarr, SABnzbd and qBittorrent, enter
@@ -74,8 +94,8 @@ The [quick start](#quick-start) installs from the plugin catalog. To build and i
    scripts/build.sh build   # writes dist/plugin/Jellyfin.Plugin.DownloadProgress.dll
    ```
 
-2. Copy the DLL into a new folder `Download Progress_0.1.0.0` inside Jellyfin's `plugins` folder,
-   for example `/config/plugins/Download Progress_0.1.0.0/` in the official Docker image.
+2. Copy the DLL into a new folder `Download Progress_0.5.0.0` inside Jellyfin's `plugins` folder,
+   for example `/config/plugins/Download Progress_0.5.0.0/` in the official Docker image.
 3. Install File Transformation and Plugin Pages from *Dashboard › Plugins › Catalog* (add IAmParadox27's
    repository under *Repositories* first), or unzip their `Release-12.4.0.zip` from GitHub into a folder each
    in `plugins`, as the test stack does.
@@ -90,18 +110,20 @@ leads to each section.
 1. **Connections.** For each service enter the URL as the Jellyfin server reaches it (for example
    `http://radarr:7878`) and its API key, or the user name and password for qBittorrent. Press *Save*, then
    *Test connection*. Keys are write-only: once saved, the page shows only "set".
-2. **Downloads page** and **Placeholders.** Set the **placeholder folder**: an absolute path on the Jellyfin server that only this plugin
-   writes to, at least two levels deep and never inside a media folder (for example `/data/placeholders`).
-   Here you also set the grace period for downloads started directly in Radarr/Sonarr (default 30 s), how
+2. **Downloads page and home row**, **Placeholders in the library** and **Alerts.** Set the **placeholder
+   folder**: an absolute path on the Jellyfin server that only this plugin writes to, at least two levels deep
+   and never inside a media folder (for example `/data/placeholders`). In these sections you also set the grace
+   period for downloads started directly in Radarr/Sonarr (default 30 s), how
    long finished items stay on the Ready tab (default 24 h), after how many days of searching a released title
-   shows as *Not found* (default 30), and who gets the "ready to watch" alert. Optionally (off by default) a film
-   without a digital or physical release date gets an estimated digital release, its cinema date plus a number of
-   days (default 60), shown as estimated. If your browser reaches Radarr or
+   shows as *Not found* (default 30), and who gets the "ready to watch" alert. *Estimate a film's digital release
+   from its cinema date* (off by default) gives a film without a digital or physical release date an estimated
+   digital release, its cinema date plus *Days after the cinema release* (default 60), shown as estimated. If
+   your browser reaches Radarr or
    Sonarr at another address than the server does (for example `https://radarr.example.com` instead of
    `http://radarr:7878`), enter it under *address for links*: admins get the Radarr/Sonarr button on each card
    and "Open in Radarr/Sonarr" in Jellyfin's own "…" menu of every film and series that Radarr/Sonarr has. The same
    goes for SABnzbd and qBittorrent (the download client button on cards that are downloading).
-3. **Library mappings** (under *Placeholders*). Add one mapping per Radarr/Sonarr root folder: the Jellyfin library it belongs to and the
+3. **Library mappings** (under *Placeholders in the library*). Add one mapping per Radarr/Sonarr root folder: the Jellyfin library it belongs to and the
    same folder as Jellyfin sees it. The page reads the root folders and quality profiles from Radarr and
    Sonarr. A quality profile is only needed when one root folder feeds two libraries, for example anime.
    *Save mappings*, then press **Add placeholder folder** for each library. Jellyfin's library setup does not
@@ -154,7 +176,7 @@ library, before Jellyfin restarts. Your real films and shows are never touched. 
 plugin did not write stays (with the plugin's marker file), and the Jellyfin log names it.
 
 - **Disabling** the plugin does not do this. Before you disable it, press *Dashboard › Plugins › Download
-  Progress › Before uninstalling › **Remove all placeholders***, which does the same and lists any folder left
+  Progress › Maintenance › Before uninstalling › **Remove all placeholders***, which does the same and lists any folder left
   behind.
 - Optional, after uninstalling: delete the placeholder folder itself, the plugin's data folder
   (`plugins/configurations/DownloadProgress`, which holds the saved keys) and the webhooks in Seerr, Radarr and
